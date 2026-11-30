@@ -34,8 +34,9 @@ export class WaveScheduler {
 
   canStart(): boolean { return !this.allStarted && !this.spawning; }
 
-  start(): ActiveWave | null {
-    if (!this.canStart()) return null;
+  /** Starts the next wave. `overlap` lets it start while the previous wave is still arriving (wave timer). */
+  start(overlap = false): ActiveWave | null {
+    if (this.allStarted || (!overlap && this.spawning)) return null;
     const w: ActiveWave = { wave: this.started + 1, spawns: WaveScheduler.expand(this.waves[this.started]), cursor: 0, time: 0, alive: 0 };
     this.started++;
     this.active.push(w);

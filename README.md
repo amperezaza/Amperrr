@@ -43,7 +43,9 @@ Two players on two devices defend one base together. It works two ways:
 
 ## Wave timer and skip
 
-After wave 1 (which waits for you), the next wave starts by itself once the current one has finished arriving and a countdown runs out: 30s on Recruit, 25s on Regular, 20s on Veteran. The wave button shows the countdown; press it (or Space) to **skip** and call the wave now for a cash bonus (the full early-call bonus while enemies are still on the road, up to half of it on an empty field, by time saved). In co-op either player can skip, and the host's timer runs for both. Turn it off under Settings > Wave timer to start every wave yourself.
+Wave 1 waits for you. From then on every wave runs on its own timer, which starts with the wave: 50s on Regular (60s Recruit, 45s Veteran), longer for waves that take a while to arrive (25s after their last enemy) and +20s for boss waves. When it runs out the next wave comes even if enemies are still on the road, so waves can overlap. **Skip** opens 10 seconds into a wave (at 40s on a 50s timer): it calls the next wave now and pays the early-call bonus, the full amount if you skip right away and less as the timer runs down. The wave button shows the timer. In co-op the host's timer runs for both and either player can skip. Settings > Wave timer turns it off.
+
+In bot tests the timer didn't change results (Recruit 9/9 wins either way, Regular 2/9, Veteran 0/9): the bots clear most waves inside the timer and skip as soon as the road is clear.
 
 ## Tower abilities
 

@@ -34,8 +34,8 @@ const parse = (p: PlanItem): [TowerId, 0 | 1] => { const [id, path] = p.split(':
  * uncovered road), keeps the tower count growing with the wave number, and otherwise buys the cheapest
  * available upgrade, preferring each tower's chosen path and topping the other path up to tier 2.
  */
-export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowers = 30, difficulty: DifficultyId = 'regular', seed = 1, smart = false): BotResult {
-  const w = new World(map, { difficulty, seed });
+export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowers = 30, difficulty: DifficultyId = 'regular', seed = 1, smart = false, autoWaves = false): BotResult {
+  const w = new World(map, { difficulty, seed, autoWaves });
   const pref = new Map<Tower, 0 | 1>();
   let next = 0;
   const nextUp = (t: Tower): [0 | 1, number] | null => {

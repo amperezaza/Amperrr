@@ -25,7 +25,7 @@ export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
   }));
 }
 
-export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** Armory perks (solo only): starting cash and tower HP multipliers, extra sell refund, faster ability recharge. */ perks?: { cash: number; hp: number; refund?: number; charge?: number }; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2; /** Wave timer on: after wave 1 the next wave starts by itself after a countdown. */ autoWaves?: boolean }
+export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** Armory perks (solo only): starting cash and tower HP multipliers, extra sell refund, faster ability recharge. */ perks?: { cash: number; hp: number; refund?: number; charge?: number }; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2; /** Wave timer on: each wave runs on a timer and the next one comes when it ends (wave 1 waits for the player). */ autoWaves?: boolean }
 
 /**
  * The whole game simulation, independent of Phaser. The scene feeds it dt and
@@ -44,8 +44,9 @@ export class World {
   private readonly chargeBonus: number;
   /** Set on a co-op guest's mirror world: values the host reports instead of local wave state. */
   remote: { canStart: boolean; early: number } | null = null;
-  /** Seconds until the next wave starts by itself (-1 = no countdown running). */
+  /** Seconds until the next wave starts by itself (-1 = no timer running), and the full length of the current wave's timer. */
   waveTimer = -1;
+  waveDuration = 0;
   /** Wave timer setting (off: waves only start when a player calls them). */
   autoWaves: boolean;
   readonly waves: WaveScheduler;
@@ -154,14 +155,35 @@ export class World {
   }
   sellValue(t: Tower): number { return t.fresh ? Economy.refund(t.invested, true) : Math.floor(t.invested * Math.min(0.95, ECONOMY.sellRefund + this.refundBonus)); }
 
-  canStartWave(): boolean { return this.status === 'playing' && (this.remote ? this.remote.canStart : this.waves.canStart()); }
+  /** True while a wave timer is running (host or solo). */
+  private get timed(): boolean { return this.autoWaves && !this.remote && this.waveTimer >= 0; }
+  canStartWave(): boolean {
+    if (this.status !== 'playing') return false;
+    if (this.remote) return this.remote.canStart;
+    // With the wave timer, skip opens SKIP_AFTER seconds into the wave, even while it is still arriving.
+    if (this.timed) return !this.waves.allStarted && this.waveDuration - this.waveTimer >= SKIP_AFTER;
+    return this.waves.canStart();
+  }
   /** Gold bonus for calling the next wave now. */
   earlyBonusNow(): number {
     if (this.remote) return this.remote.early;
-    if (this.enemies.length > 0) return Economy.earlyBonus(this.wave + 1);
-    // Skipping a running wave timer on an empty field pays up to half, by the time saved.
-    if (this.waveTimer > 0) return Math.round(Economy.earlyBonus(this.wave + 1) * 0.5 * Math.min(1, this.waveTimer / this.difficulty.waveTimer));
-    return 0;
+    // Wave timer: the full early-call bonus when skipping right away, less as the timer runs down.
+    if (this.timed) return Math.round(Economy.earlyBonus(this.wave + 1) * Math.max(0, Math.min(1, this.waveTimer / (this.waveDuration - SKIP_AFTER))));
+    return this.enemies.length > 0 ? Economy.earlyBonus(this.wave + 1) : 0;
+  }
+
+  /**
+   * Length of a wave's timer: the base for the mode, or longer if the wave takes long to arrive
+   * (25s after its last spawn), plus 20s for boss waves. Rounded to 5s.
+   */
+  waveTimerFor(wave: number): number {
+    const def = this.waves.waves[wave - 1];
+    if (!def) return this.difficulty.waveTimer;
+    const spawns = WaveScheduler.expand(def);
+    const last = spawns.length ? spawns[spawns.length - 1].t : 0;
+    const boss = def.groups.some((g) => ENEMIES[g.enemy].boss);
+    const t = Math.max(this.difficulty.waveTimer, last + 25) + (boss ? 20 : 0);
+    return Math.ceil(t / 5) * 5;
   }
 
   // ---------------------------------------------------------------- commands
@@ -304,11 +326,10 @@ export class World {
   startNextWave(): boolean {
     if (!this.canStartWave()) return false;
     const early = this.earlyBonusNow();
-    const w = this.waves.start();
+    const w = this.waves.start(this.autoWaves);
     if (!w) return false;
     if (early > 0) this.payAll(early);
-    for (const t of this.towers) t.fresh = false;
-    this.waveTimer = -1;
+    this.beginWave(w.wave);
     this.events.push({ type: 'waveStart', wave: w.wave, early, title: this.waves.waves[w.wave - 1].title });
     return true;
   }
@@ -359,19 +380,24 @@ export class World {
     }
   }
 
+  /** A wave just started: fresh towers lose full refunds, and its timer starts (if on and more waves follow). */
+  private beginWave(wave: number): void {
+    for (const t of this.towers) t.fresh = false;
+    if (this.autoWaves && !this.remote && !this.waves.allStarted) { this.waveDuration = this.waveTimerFor(wave); this.waveTimer = this.waveDuration; }
+    else this.waveTimer = -1;
+  }
+
   /**
-   * Wave timer: once the current wave has finished arriving, a countdown runs and the next wave
-   * starts by itself at zero (no early bonus). Calling it sooner is the "skip". Wave 1 waits for the player.
+   * Wave timer: each wave's timer starts with the wave. At zero the next wave comes even if enemies
+   * are still on the road, so waves can overlap. Wave 1 waits for the player.
    */
   private tickWaveTimer(dt: number): void {
-    if (!this.autoWaves || this.remote || this.waves.started === 0 || !this.waves.canStart()) { this.waveTimer = -1; return; }
-    if (this.waveTimer < 0) this.waveTimer = this.difficulty.waveTimer;
+    if (!this.timed) return;
     this.waveTimer -= dt;
     if (this.waveTimer > 0) return;
-    const w = this.waves.start();
-    if (!w) return;
-    for (const t of this.towers) t.fresh = false;
-    this.waveTimer = -1;
+    const w = this.waves.start(true);
+    if (!w) { this.waveTimer = -1; return; }
+    this.beginWave(w.wave);
     this.events.push({ type: 'waveStart', wave: w.wave, early: 0, title: this.waves.waves[w.wave - 1].title });
   }
 
@@ -1101,6 +1127,8 @@ export class World {
   }
 }
 
+/** Seconds into a timed wave before it can be skipped. */
+const SKIP_AFTER = 10;
 /** Collision radius of a Motor Pool unit. */
 const UNIT_RADIUS = 12;
 

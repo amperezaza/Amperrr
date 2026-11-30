@@ -58,15 +58,15 @@ export interface Difficulty {
   rewardMul: number;
   /** Adds each wave's extra "elite" groups (tougher compositions, not just more HP). */
   elite: boolean;
-  /** Wave timer: seconds after a wave finishes arriving before the next one starts by itself. */
+  /** Wave timer: base seconds from a wave's start until the next wave comes by itself (big and boss waves get more). */
   waveTimer: number;
 }
 
 /** Difficulty modes. Each map remembers its best stars per difficulty. */
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
-  recruit: { id: 'recruit', name: 'Recruit', blurb: '15 waves. Smaller waves, more cash and lives. Towers can’t be destroyed.', towerDamage: false, waves: 15, enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false, waveTimer: 30 },
-  regular: { id: 'regular', name: 'Regular', blurb: '20 waves. The intended challenge. Plan your counters.', towerDamage: true, waves: 20, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false, waveTimer: 25 },
-  veteran: { id: 'veteran', name: 'Veteran', blurb: '25 waves with elite squads, harder hits, less cash and 10 lives.', towerDamage: true, waves: 25, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true, waveTimer: 20 },
+  recruit: { id: 'recruit', name: 'Recruit', blurb: '15 waves. Smaller waves, more cash and lives. Towers can’t be destroyed.', towerDamage: false, waves: 15, enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false, waveTimer: 60 },
+  regular: { id: 'regular', name: 'Regular', blurb: '20 waves. The intended challenge. Plan your counters.', towerDamage: true, waves: 20, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false, waveTimer: 50 },
+  veteran: { id: 'veteran', name: 'Veteran', blurb: '25 waves with elite squads, harder hits, less cash and 10 lives.', towerDamage: true, waves: 25, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true, waveTimer: 45 },
 };
 export const DIFFICULTY_ORDER: DifficultyId[] = ['recruit', 'regular', 'veteran'];
 

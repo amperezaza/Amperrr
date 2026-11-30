@@ -382,7 +382,7 @@ export class UIScene extends Phaser.Scene {
     if (wave !== l.wave) this.waveText.setText(`${Math.min(wave, w.totalWaves)}/${w.totalWaves}`);
     const timer = w.waveTimer >= 0 ? Math.ceil(w.waveTimer) : -1;
     if (canStart !== l.canStart || wave !== l.wave || (enemies > 0) !== (l.enemies > 0) || timer !== this.lastTimer) {
-      if (timer !== this.lastTimer && timer >= 1 && timer <= 3 && canStart) sfx.play('click');
+      if (timer !== this.lastTimer && timer >= 1 && timer <= 3) sfx.play('click');
       this.lastTimer = timer;
       if (wave === 0 && canStart) this.waveBtn.setLabel('Start Wave');
       else if (canStart) {
@@ -390,7 +390,8 @@ export class UIScene extends Phaser.Scene {
         // With the wave timer on, the button skips the countdown.
         if (timer >= 0) this.waveBtn.setLabel(bonus > 0 ? `Skip ${timer}s  +$${bonus}` : `Skip  ${timer}s`);
         else this.waveBtn.setLabel(bonus > 0 ? `Next Wave +$${bonus}` : `Start Wave ${wave + 1}`);
-      } else this.waveBtn.setLabel(wave >= w.totalWaves ? 'Final wave' : 'Wave incoming');
+      } else if (timer >= 0) this.waveBtn.setLabel(`Next wave in ${timer}s`);
+      else this.waveBtn.setLabel(wave >= w.totalWaves ? 'Final wave' : 'Wave incoming');
       this.waveBtn.setEnabled(canStart).setActiveState(canStart && enemies === 0);
     }
     if (wave !== l.wave && !this.session.selected && !this.session.buildType) this.refreshInfo();
