@@ -28,8 +28,12 @@ Two players on two devices defend one base together. It works two ways:
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
 - New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests it wins Recruit on every map by itself (it does not win Regular). Every other tower unlocks for free at a rank, or earlier for coins in the **Armory**: Mortar (rank 2 / 80), Flak and Marksman (3 / 100–120), Cryo (4 / 100), Supply Depot (5 / 200), Gatling and Breacher (6 / 180), Tesla (8 / 250), Motor Pool (9 / 350), Command Relay (10 / 300), Railgun (12 / 600). Saves from before keep the towers they already had.
-- Two perks, three levels each: War Chest (+5% starting cash per level) and Reinforced Plating (+5% tower HP per level). Perks apply in solo games only.
+- Five perks, three levels each: War Chest (+5% starting cash per level), Reinforced Plating (+5% tower HP), Salvage Rights (+5% sell refund), Quick Charge (abilities recharge 8% faster) and Field Training (+10% XP). Field Training works everywhere; the others apply in solo games only, so co-op stays even.
 - Everything is saved on the device. There is no real money and nothing random to buy.
+
+## Stats and save backup
+
+**Stats & Save Backup** on the main menu shows career totals (wins, kills, bosses, best wave per mode), damage per tower and the enemies you defeat most. Progress lives in the browser; **Export** gives a text code with everything (rank, coins, unlocks, perks, stats, map stars), and **Import** on another device or browser restores it.
 
 ## Rank, loadout and daily quests
 

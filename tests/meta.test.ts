@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAPS } from '../src/config/maps';
 import { ECONOMY, TOWER_COMBAT } from '../src/config/game';
-import { addCoins, buyPerk, buyTower, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, perkMods, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, type MatchReport } from '../src/core/meta';
+import { addCoins, buyPerk, buyTower, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, perkMods, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, exportSave, importSave, type MatchReport } from '../src/core/meta';
 import { World } from '../src/sim/World';
 import { TOWERS } from '../src/config/towers';
 
@@ -108,5 +108,44 @@ describe('rank, quests and loadout', () => {
     const r = recordMatch({ difficulty: 'recruit', won: true, waves: 15, stars: 3, online: false, kills: 0, killsBy: {}, damageBy: {}, builtBy: {} }, new Date(2026, 0, 1));
     expect(r.rankAfter).toBeGreaterThanOrEqual(2);
     expect(loadout()).toContain('mortar');
+  });
+});
+
+describe('stats, backup and new perks', () => {
+  it('records lifetime stats from matches', () => {
+    const before = { ...meta.stats, killsBy: { ...meta.stats.killsBy } };
+    recordMatch({ difficulty: 'regular', won: false, waves: 7, stars: 0, online: true, kills: 120, killsBy: { trooper: 100, walker: 1 }, damageBy: { rifle: 5000 }, builtBy: { rifle: 3 } });
+    expect(meta.stats.losses).toBe(before.losses + 1);
+    expect(meta.stats.kills).toBe(before.kills + 120);
+    expect(meta.stats.coop).toBe(before.coop + 1);
+    expect(meta.stats.bosses).toBe(before.bosses + 1);
+    expect(meta.stats.killsBy.trooper).toBe((before.killsBy.trooper ?? 0) + 100);
+    expect(meta.stats.best.regular).toBeGreaterThanOrEqual(7);
+  });
+  it('a backup code restores the save, and a bad code changes nothing', () => {
+    const store = new Map<string, string>();
+    const g = globalThis as unknown as { localStorage?: unknown };
+    const prev = g.localStorage;
+    g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    try {
+      meta.coins = 777;
+      const code = exportSave();
+      expect(code.startsWith('IRONLINE1:')).toBe(true);
+      store.clear();
+      expect(importSave('hello')).toBe(false);
+      expect(importSave('IRONLINE1:@@@')).toBe(false);
+      expect(store.size).toBe(0);
+      expect(importSave(`  ${code}\n`)).toBe(true);
+      expect(JSON.parse(store.get('ironline:meta')!).coins).toBe(777);
+    } finally { g.localStorage = prev; }
+  });
+  it('Salvage Rights raises the sell value and Quick Charge shortens ability cooldowns (solo perks)', () => {
+    const plain = new World(MAPS[0]), perked = new World(MAPS[0], { perks: { cash: 1, hp: 1, refund: 0.15, charge: 0.24 } });
+    for (const w of [plain, perked]) { w.economy.gold = 1e5; const t = w.placeTower('rifle', 4, 3)!; for (let i = 0; i < 3; i++) w.upgradeTower(t, 0); t.fresh = false; }
+    const [a, b] = [plain.towers[0], perked.towers[0]];
+    expect(perked.sellValue(b)).toBe(Math.floor(b.invested * 0.85));
+    expect(perked.sellValue(b)).toBeGreaterThan(plain.sellValue(a));
+    plain.useAbility(a); perked.useAbility(b);
+    expect(b.abilityCd).toBeCloseTo(a.abilityCd * 0.76);
   });
 });

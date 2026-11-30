@@ -25,7 +25,7 @@ export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
   }));
 }
 
-export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** Armory perks (solo only): starting cash and tower HP multipliers. */ perks?: { cash: number; hp: number }; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2 }
+export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** Armory perks (solo only): starting cash and tower HP multipliers, extra sell refund, faster ability recharge. */ perks?: { cash: number; hp: number; refund?: number; charge?: number }; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2 }
 
 /**
  * The whole game simulation, independent of Phaser. The scene feeds it dt and
@@ -40,6 +40,8 @@ export class World {
   activePlayer = 0;
   /** Tower HP multiplier (config value times the Armory perk). */
   readonly towerHpMul: number;
+  private readonly refundBonus: number;
+  private readonly chargeBonus: number;
   /** Set on a co-op guest's mirror world: values the host reports instead of local wave state. */
   remote: { canStart: boolean; early: number } | null = null;
   readonly waves: WaveScheduler;
@@ -75,6 +77,8 @@ export class World {
     const share = this.players > 1 ? COOP.cashShare : 1;
     this.wallets = Array.from({ length: this.players }, () => new Economy(Math.round(ECONOMY.startGold * this.difficulty.startCash * share * (opts.perks?.cash ?? 1)), this.difficulty.lives));
     this.towerHpMul = TOWER_COMBAT.towerHpMul * (opts.perks?.hp ?? 1);
+    this.refundBonus = opts.perks?.refund ?? 0;
+    this.chargeBonus = opts.perks?.charge ?? 0;
     this.waves = new WaveScheduler(wavesFor(opts.waves ?? campaign(this.difficulty.waves), this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
     for (const [c, r] of map.blocked) this.blocked.add(`${c},${r}`);
@@ -143,7 +147,7 @@ export class World {
     if (st !== 'ok') return st;
     return this.economy.canAfford(t.def.paths[p].tiers[t.tiers[p]].cost) ? 'ok' : 'gold';
   }
-  sellValue(t: Tower): number { return Economy.refund(t.invested, t.fresh); }
+  sellValue(t: Tower): number { return t.fresh ? Economy.refund(t.invested, true) : Math.floor(t.invested * Math.min(0.95, ECONOMY.sellRefund + this.refundBonus)); }
 
   canStartWave(): boolean { return this.status === 'playing' && (this.remote ? this.remote.canStart : this.waves.canStart()); }
   /** Gold bonus for calling the next wave now. */
@@ -281,7 +285,7 @@ export class World {
         for (let k = 0; k < Math.round(mul); k++) this.spawnUnit(t, t.home + k * 26);
         break;
     }
-    t.abilityCd = a.cooldown;
+    t.abilityCd = a.cooldown * (1 - this.chargeBonus);
     this.events.push({ type: 'ability', tower: t, name: a.name, kind: a.kind, radius: a.kind === 'rally' ? s.auraRadius : range, points });
     return true;
   }

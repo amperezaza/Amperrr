@@ -7,12 +7,20 @@ import { TOWERS, TOWER_ORDER, type TowerId } from '../config/towers';
  * loadout you take into a match, small permanent perks and today's quests.
  * No real money and no random purchases.
  */
-export type PerkId = 'cash' | 'armor';
+export type PerkId = 'cash' | 'armor' | 'xp' | 'refund' | 'charge';
+/** Lifetime numbers for the Stats page. */
+export interface LifetimeStats {
+  wins: number; losses: number; kills: number; waves: number; bosses: number; coop: number;
+  /** Best wave reached per difficulty. */
+  best: Record<string, number>;
+  killsBy: Record<string, number>; damageBy: Record<string, number>; builtBy: Record<string, number>;
+}
 export interface Quest { kind: QuestKind; target: number; progress: number; reward: number; xp: number; arg?: string; done: boolean }
 export interface Meta {
   coins: number; earned: number; xp: number; matches: number;
   unlocked: TowerId[]; perks: Record<PerkId, number>; loadout: TowerId[];
   quests: { day: string; list: Quest[] };
+  stats: LifetimeStats;
 }
 
 // ------------------------------------------------------------------ towers, perks, coins
@@ -37,7 +45,12 @@ export interface PerkDef { id: PerkId; name: string; desc: (lvl: number) => stri
 export const PERKS: PerkDef[] = [
   { id: 'cash', name: 'War Chest', desc: (l) => `+${l * 5}% starting cash`, prices: [120, 250, 450] },
   { id: 'armor', name: 'Reinforced Plating', desc: (l) => `+${l * 5}% tower HP`, prices: [120, 250, 450] },
+  { id: 'refund', name: 'Salvage Rights', desc: (l) => `+${l * 5}% cash when selling`, prices: [100, 200, 350] },
+  { id: 'charge', name: 'Quick Charge', desc: (l) => `Abilities recharge ${l * 8}% faster`, prices: [150, 300, 500] },
+  { id: 'xp', name: 'Field Training', desc: (l) => `+${l * 10}% XP from matches`, prices: [150, 300, 500] },
 ];
+/** Perks that change the match itself; only used in solo games. */
+export const SOLO_PERKS: PerkId[] = ['cash', 'armor', 'refund', 'charge'];
 
 /** Coins for a finished match: per wave survived, more on harder modes, a win bonus and stars. */
 export const COIN_RULES = {
@@ -138,7 +151,7 @@ export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
   const quests = refreshQuests(now);
   const rankBefore = rank();
   let coins = coinsFor(r.difficulty, r.waves, r.won, r.stars, r.online);
-  let xp = xpFor(r.difficulty, r.waves, r.won, r.online);
+  let xp = Math.round(xpFor(r.difficulty, r.waves, r.won, r.online) * (1 + meta.perks.xp * 0.1));
   const sum = (o: Partial<Record<string, number>>, keep: (k: string) => boolean) => Object.entries(o).reduce((s, [k, v]) => s + (keep(k) ? v ?? 0 : 0), 0);
   const questsDone: Quest[] = [];
   for (const q of quests) {
@@ -159,6 +172,12 @@ export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
   }
   meta.xp += xp;
   meta.matches++;
+  const st = meta.stats, add = (to: Record<string, number>, from: Partial<Record<string, number>>) => { for (const [k, v] of Object.entries(from)) to[k] = Math.round((to[k] ?? 0) + (v ?? 0)); };
+  if (r.won) st.wins++; else st.losses++;
+  st.kills += r.kills; st.waves += r.waves; if (r.online) st.coop++;
+  st.bosses += sum(r.killsBy, (k) => !!(ENEMIES[k as EnemyId]?.boss || ENEMIES[k as EnemyId]?.miniBoss));
+  st.best[r.difficulty] = Math.max(st.best[r.difficulty] ?? 0, r.waves);
+  add(st.killsBy, r.killsBy); add(st.damageBy, r.damageBy); add(st.builtBy, r.builtBy);
   const rankAfter = rank();
   let rankCoins = 0;
   for (let k = rankBefore + 1; k <= rankAfter; k++) rankCoins += rankReward(k);
@@ -170,9 +189,11 @@ export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
 
 // ------------------------------------------------------------------ storage
 
-const KEY = 'ironline:meta';
+export const META_KEY = 'ironline:meta';
+const KEY = META_KEY;
+const freshStats = (): LifetimeStats => ({ wins: 0, losses: 0, kills: 0, waves: 0, bosses: 0, coop: 0, best: {}, killsBy: {}, damageBy: {}, builtBy: {} });
 function load(): Meta {
-  const fresh: Meta = { coins: 0, earned: 0, xp: 0, matches: 0, unlocked: [...STARTER_TOWERS], perks: { cash: 0, armor: 0 }, loadout: [...STARTER_TOWERS], quests: { day: '', list: [] } };
+  const fresh: Meta = { coins: 0, earned: 0, xp: 0, matches: 0, unlocked: [...STARTER_TOWERS], perks: { cash: 0, armor: 0, xp: 0, refund: 0, charge: 0 }, loadout: [...STARTER_TOWERS], quests: { day: '', list: [] }, stats: freshStats() };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh;
@@ -183,12 +204,26 @@ function load(): Meta {
     return {
       coins: Math.max(0, Number(m.coins) || 0), earned: Math.max(0, Number(m.earned) || 0), xp: Math.max(0, Number(m.xp) || 0), matches: Math.max(0, Number(m.matches) || 0),
       unlocked,
-      perks: { cash: Math.min(3, Number(m.perks?.cash) || 0), armor: Math.min(3, Number(m.perks?.armor) || 0) },
+      perks: Object.fromEntries(PERKS.map((p) => [p.id, Math.max(0, Math.min(p.prices.length, Math.floor(Number((m.perks as Record<string, unknown> | undefined)?.[p.id]) || 0)))])) as Record<PerkId, number>,
       // Saves from before loadouts: take the first owned towers.
       loadout: valid(m.loadout).length ? Array.from(new Set(valid(m.loadout))) : TOWER_ORDER.filter((id) => unlocked.includes(id)).slice(0, LOADOUT_SLOTS),
       quests,
+      stats: readStats(m.stats),
     };
   } catch { return fresh; }
+}
+
+/** Lifetime stats from a save, with anything missing or malformed reset. */
+function readStats(raw: unknown): LifetimeStats {
+  const out = freshStats();
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Record<string, unknown>;
+  for (const k of ['wins', 'losses', 'kills', 'waves', 'bosses', 'coop'] as const) out[k] = Math.max(0, Math.floor(Number(r[k]) || 0));
+  for (const k of ['best', 'killsBy', 'damageBy', 'builtBy'] as const) {
+    const o = r[k];
+    if (o && typeof o === 'object') for (const [key, v] of Object.entries(o as Record<string, unknown>)) { const n = Number(v); if (Number.isFinite(n) && n > 0) out[k][key] = Math.floor(n); }
+  }
+  return out;
 }
 
 export const meta: Meta = load();
@@ -215,8 +250,10 @@ export function buyPerk(id: PerkId): boolean {
   return true;
 }
 
-/** Perk multipliers for a solo match. Online co-op ignores perks so both players start even. */
-export function perkMods(): { cash: number; hp: number } { return { cash: 1 + meta.perks.cash * 0.05, hp: 1 + meta.perks.armor * 0.05 }; }
+/** Perk effects for a solo match. Online co-op ignores them so both players start even. */
+export function perkMods(): { cash: number; hp: number; refund: number; charge: number } {
+  return { cash: 1 + meta.perks.cash * 0.05, hp: 1 + meta.perks.armor * 0.05, refund: meta.perks.refund * 0.05, charge: meta.perks.charge * 0.08 };
+}
 
 // ------------------------------------------------------------------ loadout
 
@@ -243,6 +280,30 @@ function fillLoadout(): void {
   let cur = loadout();
   for (const id of TOWER_ORDER) if (cur.length < loadoutSlots() && isUnlocked(id) && !cur.includes(id)) cur = [...cur, id];
   meta.loadout = cur.sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b));
+}
+
+// ------------------------------------------------------------------ backup
+
+const BACKUP_PREFIX = 'IRONLINE1:';
+const BACKUP_KEYS = [META_KEY, 'ironline:settings', 'ironline:progress'];
+
+/** Everything saved on this device (progress, coins, settings) as one text code. */
+export function exportSave(): string {
+  const data: Record<string, unknown> = {};
+  for (const k of BACKUP_KEYS) { try { const v = localStorage.getItem(k); if (v) data[k] = JSON.parse(v); } catch { /* skip */ } }
+  data[META_KEY] = meta;
+  return BACKUP_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+}
+
+/** Writes a backup code over this device's save. Returns false (and changes nothing) if the code is not valid. Reload afterwards. */
+export function importSave(code: string): boolean {
+  const c = code.trim().replace(/\s+/g, '');
+  if (!c.startsWith(BACKUP_PREFIX)) return false;
+  let data: Record<string, unknown>;
+  try { data = JSON.parse(decodeURIComponent(escape(atob(c.slice(BACKUP_PREFIX.length))))); } catch { return false; }
+  if (!data || typeof data !== 'object' || !data[META_KEY] || typeof data[META_KEY] !== 'object') return false;
+  try { for (const k of BACKUP_KEYS) if (data[k] && typeof data[k] === 'object') localStorage.setItem(k, JSON.stringify(data[k])); } catch { return false; }
+  return true;
 }
 
 /** Veteran opens at a rank; the others are always open. */

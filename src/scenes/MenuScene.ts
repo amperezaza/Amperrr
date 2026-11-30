@@ -48,6 +48,7 @@ export class MenuScene extends Phaser.Scene {
       new Button(this, cx + 125, 482, 'HQ: Rank & Quests', () => this.scene.start('HQ'), { width: 240, height: 52, fontSize: 18, color: 0x5a3b7a }),
       new Button(this, cx - 125, 542, 'How to Play', () => this.showHelp(), { width: 240, height: 52 }),
       new Button(this, cx + 125, 542, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 240, height: 52 }),
+      new Button(this, cx, 602, 'Stats & Save Backup', () => this.scene.start('Stats'), { width: 490, height: 46, fontSize: 18, color: 0x34405f }),
     ]);
     const info = rankInfo(meta.xp), quests = refreshQuests(), open = quests.filter((q) => !q.done).length;
     this.page.add(text(this, 24, 18, `Rank ${info.rank}`, 22, COLORS.text, { fontStyle: 'bold' }));
@@ -58,7 +59,7 @@ export class MenuScene extends Phaser.Scene {
     this.page.add(text(this, 24, 64, info.need ? `${info.into}/${info.need} XP` : 'Top rank', 12, COLORS.muted));
     this.page.add(text(this, GAME_WIDTH - 24, 18, `${meta.coins} coins`, 22, COLORS.gold, { fontStyle: 'bold' }).setOrigin(1, 0));
     this.page.add(text(this, GAME_WIDTH - 24, 48, open ? `${open} daily quest${open > 1 ? 's' : ''} open` : 'Daily quests done', 13, open ? '#5ec8ff' : COLORS.good).setOrigin(1, 0));
-    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-6 loadout towers • Space wave • F speed • Q/E upgrade path A/B • T target • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
+    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-6 loadout towers • Space wave • F speed • Q/E upgrade path A/B • T target • R ability • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
   }
 
   private showMaps(): void {
