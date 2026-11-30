@@ -1,3 +1,4 @@
+import type { World } from '../sim/World';
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
@@ -17,16 +18,17 @@ export class SettingsScene extends Phaser.Scene {
     panel(this, cx - 230, cy - 230, 460, 460);
     text(this, cx, cy - 190, 'Settings', 34, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
 
-    this.volumeRow(cy - 120, 'Sound effects', () => settings.sfx, (v) => { settings.sfx = v; sfx.play('click'); });
-    this.volumeRow(cy - 60, 'Music', () => settings.music, (v) => { settings.music = v; });
-    this.toggleRow(cy, 'Screen shake', () => settings.shake, (v) => { settings.shake = v; });
-    this.toggleRow(cy + 60, 'Show build grid', () => settings.showGrid, (v) => { settings.showGrid = v; });
+    this.volumeRow(cy - 140, 'Sound effects', () => settings.sfx, (v) => { settings.sfx = v; sfx.play('click'); });
+    this.volumeRow(cy - 88, 'Music', () => settings.music, (v) => { settings.music = v; });
+    this.toggleRow(cy - 36, 'Screen shake', () => settings.shake, (v) => { settings.shake = v; });
+    this.toggleRow(cy + 16, 'Show build grid', () => settings.showGrid, (v) => { settings.showGrid = v; });
+    this.toggleRow(cy + 68, 'Wave timer', () => settings.autoWaves, (v) => { settings.autoWaves = v; const w = this.wantWorld(); if (w && !w.remote) w.autoWaves = v; });
 
-    const fs = new Button(this, cx, cy + 124, this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen', () => {
+    const fs = new Button(this, cx, cy + 132, this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen', () => {
       if (this.scale.isFullscreen) this.scale.stopFullscreen(); else this.scale.startFullscreen();
       this.time.delayedCall(200, () => fs.setLabel(this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'));
     }, { width: 300, height: 46 });
-    new Button(this, cx, cy + 186, 'Done', () => this.close(), { width: 300, height: 50, color: 0xc7902a });
+    new Button(this, cx, cy + 192, 'Done', () => this.close(), { width: 300, height: 50, color: 0xc7902a });
     this.input.keyboard!.on('keydown-ESC', () => this.close());
   }
 
@@ -54,6 +56,12 @@ export class SettingsScene extends Phaser.Scene {
       set(!get()); saveSettings();
       b.setLabel(get() ? 'On' : 'Off').setColor(get() ? 0x3c7a4a : 0x3d4a78);
     }, { width: 100, height: 40, fontSize: 17, color: get() ? 0x3c7a4a : 0x3d4a78 });
+  }
+
+  /** The running match's world, if Settings was opened from a game. */
+  private wantWorld(): World | null {
+    const g = this.scene.get('Game') as unknown as { session?: { world: World } } | null;
+    return g && this.scene.isActive('Game') || this.scene.isPaused('Game') ? g?.session?.world ?? null : null;
   }
 
   private close(): void {

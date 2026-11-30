@@ -6,12 +6,14 @@ export interface Settings {
   showGrid: boolean;
   /** Last chosen difficulty. */
   difficulty: string;
+  /** Wave timer: next wave starts by itself after a countdown. */
+  autoWaves: boolean;
 }
 export interface MapProgress { won: boolean; bestWave: number; stars: number }
 
 const SETTINGS_KEY = 'ironline:settings';
 const PROGRESS_KEY = 'ironline:progress';
-const DEFAULTS: Settings = { sfx: 0.7, music: 0.4, shake: true, showGrid: true, difficulty: 'regular' };
+const DEFAULTS: Settings = { sfx: 0.7, music: 0.4, shake: true, showGrid: true, difficulty: 'regular', autoWaves: true };
 
 function load<T>(key: string, fallback: T): T {
   try {

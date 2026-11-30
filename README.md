@@ -41,6 +41,10 @@ Two players on two devices defend one base together. It works two ways:
 - **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 10 adds a 6th slot.
 - **Daily quests:** three a day, the same all day and new at your local midnight. They count solo and co-op matches, and pay coins and XP. See them on **HQ: Rank & Quests**.
 
+## Wave timer and skip
+
+After wave 1 (which waits for you), the next wave starts by itself once the current one has finished arriving and a countdown runs out: 30s on Recruit, 25s on Regular, 20s on Veteran. The wave button shows the countdown; press it (or Space) to **skip** and call the wave now for a cash bonus (the full early-call bonus while enemies are still on the road, up to half of it on an empty field, by time saved). In co-op either player can skip, and the host's timer runs for both. Turn it off under Settings > Wave timer to start every wave yourself.
+
 ## Tower abilities
 
 Every tower gets an ability once either upgrade path reaches tier 3. Select the tower and press the ability button (or **R**). Each has a cooldown, a gold ring shows it is ready, and it gets stronger at tier 4.

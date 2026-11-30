@@ -25,7 +25,7 @@ export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
   }));
 }
 
-export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** Armory perks (solo only): starting cash and tower HP multipliers, extra sell refund, faster ability recharge. */ perks?: { cash: number; hp: number; refund?: number; charge?: number }; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2 }
+export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** Armory perks (solo only): starting cash and tower HP multipliers, extra sell refund, faster ability recharge. */ perks?: { cash: number; hp: number; refund?: number; charge?: number }; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2; /** Wave timer on: after wave 1 the next wave starts by itself after a countdown. */ autoWaves?: boolean }
 
 /**
  * The whole game simulation, independent of Phaser. The scene feeds it dt and
@@ -44,6 +44,10 @@ export class World {
   private readonly chargeBonus: number;
   /** Set on a co-op guest's mirror world: values the host reports instead of local wave state. */
   remote: { canStart: boolean; early: number } | null = null;
+  /** Seconds until the next wave starts by itself (-1 = no countdown running). */
+  waveTimer = -1;
+  /** Wave timer setting (off: waves only start when a player calls them). */
+  autoWaves: boolean;
   readonly waves: WaveScheduler;
   readonly difficulty: Difficulty;
   readonly enemies: Enemy[] = [];
@@ -81,6 +85,7 @@ export class World {
     this.chargeBonus = opts.perks?.charge ?? 0;
     this.waves = new WaveScheduler(wavesFor(opts.waves ?? campaign(this.difficulty.waves), this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
+    this.autoWaves = !!opts.autoWaves;
     for (const [c, r] of map.blocked) this.blocked.add(`${c},${r}`);
   }
 
@@ -151,7 +156,13 @@ export class World {
 
   canStartWave(): boolean { return this.status === 'playing' && (this.remote ? this.remote.canStart : this.waves.canStart()); }
   /** Gold bonus for calling the next wave now. */
-  earlyBonusNow(): number { return this.remote ? this.remote.early : this.enemies.length > 0 ? Economy.earlyBonus(this.wave + 1) : 0; }
+  earlyBonusNow(): number {
+    if (this.remote) return this.remote.early;
+    if (this.enemies.length > 0) return Economy.earlyBonus(this.wave + 1);
+    // Skipping a running wave timer on an empty field pays up to half, by the time saved.
+    if (this.waveTimer > 0) return Math.round(Economy.earlyBonus(this.wave + 1) * 0.5 * Math.min(1, this.waveTimer / this.difficulty.waveTimer));
+    return 0;
+  }
 
   // ---------------------------------------------------------------- commands
 
@@ -297,6 +308,7 @@ export class World {
     if (!w) return false;
     if (early > 0) this.payAll(early);
     for (const t of this.towers) t.fresh = false;
+    this.waveTimer = -1;
     this.events.push({ type: 'waveStart', wave: w.wave, early, title: this.waves.waves[w.wave - 1].title });
     return true;
   }
@@ -325,6 +337,7 @@ export class World {
     this.updateEnemyShots(dt);
     this.cleanup();
 
+    this.tickWaveTimer(dt);
     for (const wave of this.waves.collectCleared()) {
       const bonus = Economy.waveBonus(wave);
       this.payAll(bonus);
@@ -344,6 +357,22 @@ export class World {
       this.status = 'victory';
       this.events.push({ type: 'victory' });
     }
+  }
+
+  /**
+   * Wave timer: once the current wave has finished arriving, a countdown runs and the next wave
+   * starts by itself at zero (no early bonus). Calling it sooner is the "skip". Wave 1 waits for the player.
+   */
+  private tickWaveTimer(dt: number): void {
+    if (!this.autoWaves || this.remote || this.waves.started === 0 || !this.waves.canStart()) { this.waveTimer = -1; return; }
+    if (this.waveTimer < 0) this.waveTimer = this.difficulty.waveTimer;
+    this.waveTimer -= dt;
+    if (this.waveTimer > 0) return;
+    const w = this.waves.start();
+    if (!w) return;
+    for (const t of this.towers) t.fresh = false;
+    this.waveTimer = -1;
+    this.events.push({ type: 'waveStart', wave: w.wave, early: 0, title: this.waves.waves[w.wave - 1].title });
   }
 
   private spawnEnemy(id: EnemyId, wave: ActiveWave, dist: number, hpMul = 1): Enemy {

@@ -7,6 +7,7 @@ import { World } from '../sim/World';
 import type { NetLink } from '../net/link';
 import { Mirror } from '../net/snapshot';
 import { loadout, perkMods } from './meta';
+import { settings } from './storage';
 import type { TowerId as TId } from '../config/towers';
 
 /** Solo play, or one side of an online co-op game. */
@@ -32,7 +33,7 @@ export class Session extends Phaser.Events.EventEmitter {
   constructor(readonly map: MapDef, readonly difficulty: DifficultyId = 'regular', online?: NetSetup) {
     super();
     this.net = online?.link ?? null;
-    this.world = new World(map, { seed: online?.seed ?? (Math.random() * 1e9) | 0, difficulty, players: online ? 2 : 1, perks: online ? undefined : perkMods() });
+    this.world = new World(map, { seed: online?.seed ?? (Math.random() * 1e9) | 0, difficulty, players: online ? 2 : 1, perks: online ? undefined : perkMods(), autoWaves: settings.autoWaves });
     this.me = this.net?.role === 'guest' ? 1 : 0;
     this.world.activePlayer = this.me;
     if (this.me === 1) this.mirror = new Mirror(this.world);

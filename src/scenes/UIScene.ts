@@ -52,6 +52,7 @@ export class UIScene extends Phaser.Scene {
   private sellBtn!: Button;
   private abilityBtn!: Button;
   private waveBtn!: Button;
+  private lastTimer = -2;
   private speedBtn!: Button;
   private hoverType: TowerId | null = null;
   /** Touch: first tap on a path card previews it, second tap buys. */
@@ -360,11 +361,16 @@ export class UIScene extends Phaser.Scene {
       if (l.lives >= 0) this.tweens.add({ targets: this.livesText, scale: 1.3, duration: 90, yoyo: true });
     }
     if (wave !== l.wave) this.waveText.setText(`${Math.min(wave, w.totalWaves)}/${w.totalWaves}`);
-    if (canStart !== l.canStart || wave !== l.wave || (enemies > 0) !== (l.enemies > 0)) {
+    const timer = w.waveTimer >= 0 ? Math.ceil(w.waveTimer) : -1;
+    if (canStart !== l.canStart || wave !== l.wave || (enemies > 0) !== (l.enemies > 0) || timer !== this.lastTimer) {
+      if (timer !== this.lastTimer && timer >= 1 && timer <= 3 && canStart) sfx.play('click');
+      this.lastTimer = timer;
       if (wave === 0 && canStart) this.waveBtn.setLabel('Start Wave');
       else if (canStart) {
         const bonus = w.earlyBonusNow();
-        this.waveBtn.setLabel(bonus > 0 ? `Next Wave +$${bonus}` : `Start Wave ${wave + 1}`);
+        // With the wave timer on, the button skips the countdown.
+        if (timer >= 0) this.waveBtn.setLabel(bonus > 0 ? `Skip ${timer}s  +$${bonus}` : `Skip  ${timer}s`);
+        else this.waveBtn.setLabel(bonus > 0 ? `Next Wave +$${bonus}` : `Start Wave ${wave + 1}`);
       } else this.waveBtn.setLabel(wave >= w.totalWaves ? 'Final wave' : 'Wave incoming');
       this.waveBtn.setEnabled(canStart).setActiveState(canStart && enemies === 0);
     }
