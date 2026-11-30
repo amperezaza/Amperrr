@@ -212,7 +212,7 @@ export class World {
   setTargeting(t: Tower, mode: TargetMode): void { if (t.owner !== this.activePlayer) return; t.mode = mode; t.target = null; }
 
   /** True once either path reaches the ability tier. */
-  hasAbility(t: Tower): boolean { return Math.max(t.tiers[0], t.tiers[1]) >= ABILITY_TIER; }
+  hasAbility(t: Tower): boolean { return !!ABILITIES[t.type] && Math.max(t.tiers[0], t.tiers[1]) >= ABILITY_TIER; }
 
   canUseAbility(t: Tower): AbilityCheck {
     if (!t.alive || this.status !== 'playing') return 'dead';
@@ -220,7 +220,7 @@ export class World {
     if (t.owner !== this.activePlayer) return 'owner';
     if (t.abilityCd > 0) return 'cooldown';
     if (t.stun > 0) return 'stunned';
-    const a = ABILITIES[t.type], s = t.stats, range = this.range(t), f = this.filterFor(t);
+    const a = ABILITIES[t.type]!, s = t.stats, range = this.range(t), f = this.filterFor(t);
     switch (a.kind) {
       case 'blast': case 'snipe': case 'freeze': case 'overload':
         return this.enemies.some((e) => canTarget(e, f) && inRange(e, t.x, t.y, range)) ? 'ok' : 'none';
@@ -235,7 +235,7 @@ export class World {
   /** Uses the tower's ability (see config/abilities.ts). */
   useAbility(t: Tower): boolean {
     if (this.canUseAbility(t) !== 'ok') return false;
-    const a = ABILITIES[t.type], s = t.stats;
+    const a = ABILITIES[t.type]!, s = t.stats;
     const mul = a.power * (Math.max(t.tiers[0], t.tiers[1]) >= 4 ? a.top : 1);
     const range = this.range(t), f = this.filterFor(t);
     const inside = () => this.enemies.filter((e) => canTarget(e, f) && inRange(e, t.x, t.y, range));

@@ -141,7 +141,7 @@ describe('stats, backup and new perks', () => {
   });
   it('Salvage Rights raises the sell value and Quick Charge shortens ability cooldowns (solo perks)', () => {
     const plain = new World(MAPS[0]), perked = new World(MAPS[0], { perks: { cash: 1, hp: 1, refund: 0.15, charge: 0.24 } });
-    for (const w of [plain, perked]) { w.economy.gold = 1e5; const t = w.placeTower('rifle', 4, 3)!; for (let i = 0; i < 3; i++) w.upgradeTower(t, 0); t.fresh = false; }
+    for (const w of [plain, perked]) { w.economy.gold = 1e5; const t = w.placeTower('relay', 4, 3)!; for (let i = 0; i < 3; i++) w.upgradeTower(t, 0); t.fresh = false; }
     const [a, b] = [plain.towers[0], perked.towers[0]];
     expect(perked.sellValue(b)).toBe(Math.floor(b.invested * 0.85));
     expect(perked.sellValue(b)).toBeGreaterThan(plain.sellValue(a));

@@ -47,9 +47,13 @@ After wave 1 (which waits for you), the next wave starts by itself once the curr
 
 ## Tower abilities
 
-Every tower gets an ability once either upgrade path reaches tier 3. Select the tower and press the ability button (or **R**). Each has a cooldown, a gold ring shows it is ready, and it gets stronger at tier 4.
+Only towers whose role suits a big moment have an ability, unlocked when either path reaches tier 3. Select the tower and press the ability button (or **R**). Each has a cooldown, a gold ring shows it is ready, and it gets stronger at tier 4.
 
-Rifle **Rapid Fire** (2x rate, 6s) • Gatling **Overheat** (3x, 5s) • Breacher **Breach Charge** (big blast, knockback) • Mortar **Barrage** (4x rate, 3s) • Marksman **Called Shot** (6x on the strongest) • Cryo **Flash Freeze** (freezes everything in range) • Tesla **Overload** (lightning on everything in range, 1s stun) • Flak **Skyburst** (8x on every flyer in range) • Relay **Rally** (+50% rate and 30% heal in the aura) • Railgun **Overcharge** (6x rate, 1.6s) • Supply Depot **Supply Drop** (one payout now) • Motor Pool **Convoy** (2 extra units now).
+Mortar **Barrage** (4x rate, 3s) • Marksman **Called Shot** (6x on the strongest) • Cryo **Flash Freeze** (freezes everything in range) • Tesla **Overload** (lightning on everything in range, 1s stun) • Relay **Rally** (+50% rate and 30% heal in the aura) • Motor Pool **Convoy** (2 extra units now). Rifle, Gatling, Breacher, Flak, Railgun and Supply Depot have none.
+
+## Upgrade menu
+
+Selecting a tower swaps the shop for the tower view (✕ or Esc goes back): HP and main stats, then Path A and Path B stacked full width. Each shows its progress, the next tier's name and a plain description, what changes, and a large Buy button. On touch, the first tap selects a path and the second buys it.
 
 ## Cash and summon towers
 

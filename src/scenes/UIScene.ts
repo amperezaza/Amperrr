@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { ENEMIES, type EnemyId } from '../config/enemies';
 import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X } from '../config/game';
-import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
+import { TOWERS, type TowerId } from '../config/towers';
 import { ABILITIES } from '../config/abilities';
 import type { Session } from '../core/session';
 import { PATH_COLORS } from '../render/textures';
@@ -22,14 +22,18 @@ const CELL_W = (INNER - 4 * (COLS_SHOP - 1)) / COLS_SHOP;
 const CELL_H = 62;
 const SHOP_Y = 76;
 const INFO_Y = SHOP_Y + 2 * (CELL_H + 4) + 6; // ~214
-const CARD_Y = 310;
-const CARD_W = (INNER - 6) / 2;
-const CARD_H = 206;
+/** Selected-tower view (the shop hides to make room): header, then the two paths stacked. */
+const SEL_Y = SHOP_Y;
+const CARD_Y = SEL_Y + 82;
+const CARD_W = INNER;
+const CARD_H = 188;
+const CARD_GAP = 6;
+const BTN_Y = CARD_Y + 2 * CARD_H + CARD_GAP + 22;
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 interface ShopItem { id: TowerId; bg: Phaser.GameObjects.Graphics; cost: Phaser.GameObjects.Text; x: number; y: number; hovered: boolean }
 interface PathCard {
-  p: 0 | 1; x: number; bg: Phaser.GameObjects.Graphics; pips: Phaser.GameObjects.Graphics;
+  p: 0 | 1; x: number; y: number; bg: Phaser.GameObjects.Graphics; pips: Phaser.GameObjects.Graphics;
   title: Phaser.GameObjects.Text; next: Phaser.GameObjects.Text; desc: Phaser.GameObjects.Text; diff: Phaser.GameObjects.Text; cost: Phaser.GameObjects.Text;
   zone: Phaser.GameObjects.Zone; hovered: boolean;
 }
@@ -42,6 +46,8 @@ export class UIScene extends Phaser.Scene {
   private goldText!: Phaser.GameObjects.Text;
   private waveText!: Phaser.GameObjects.Text;
   private shop: ShopItem[] = [];
+  private shopLayer!: Phaser.GameObjects.Container;
+  private closeBtn!: Button;
   private cards: PathCard[] = [];
   private infoTitle!: Phaser.GameObjects.Text;
   private infoTiers!: Phaser.GameObjects.Text;
@@ -92,16 +98,18 @@ export class UIScene extends Phaser.Scene {
     this.goldText = stat(X0 + 86, 'icon-coin');
     this.waveText = stat(X0 + 200, 'icon-wave');
 
+    this.shopLayer = this.add.container(0, 0);
     this.session.loadout.forEach((id, i) => this.makeShopItem(id, X0 + (i % COLS_SHOP) * (CELL_W + 4), SHOP_Y + Math.floor(i / COLS_SHOP) * (CELL_H + 4), i));
 
     this.infoTitle = text(this, X0, INFO_Y, '', 16, COLORS.text, { fontStyle: 'bold' });
     this.infoTiers = text(this, X0 + INNER, INFO_Y + 2, '', 13, COLORS.muted, { fontStyle: 'bold' }).setOrigin(1, 0);
     this.hpBar = this.add.graphics();
     this.infoBody = text(this, X0, INFO_Y + 22, '', 11, COLORS.muted, { lineSpacing: 2, wordWrap: { width: INNER } });
-    this.infoFoot = text(this, X0, 590, '', 11, '#7d86a8', { wordWrap: { width: INNER } });
-    for (const p of [0, 1] as const) this.makeCard(p, X0 + p * (CARD_W + 6));
+    this.infoFoot = text(this, X0, BTN_Y + 24, '', 12, '#8a93b5', { wordWrap: { width: INNER } });
+    for (const p of [0, 1] as const) this.makeCard(p, X0, CARD_Y + p * (CARD_H + CARD_GAP));
+    this.closeBtn = new Button(this, X0 + INNER - 20, SEL_Y + 14, '✕', () => this.session.select(null), { width: 40, height: 30, fontSize: 16, color: 0x34405f });
 
-    const by = 540;
+    const by = BTN_Y;
     this.targetBtn = new Button(this, X0 + 48, by, 'Target', () => this.game_.cycleTargeting(), { width: 96, height: 36, fontSize: 13, color: 0x34405f });
     this.sellBtn = new Button(this, X0 + INNER - 48, by, 'Sell', () => this.game_.sellSelected(), { width: 96, height: 36, fontSize: 13, color: 0x7a3c46 });
     this.abilityBtn = new Button(this, X0 + INNER / 2, by, 'Ability', () => this.game_.useAbility(), { width: INNER - 204, height: 36, fontSize: 12, color: 0x8a5a1a });
@@ -122,19 +130,23 @@ export class UIScene extends Phaser.Scene {
 
   private makeShopItem(id: TowerId, x: number, y: number, index: number): void {
     const def = TOWERS[id];
+    const L = this.shopLayer;
     const bg = this.add.graphics();
     const cx = x + CELL_W / 2;
-    this.add.image(cx, y + 30, 'base-0-0').setScale(0.55);
-    this.add.image(cx, y + 29, `head-${id}-0`).setScale(0.55).setRotation(-Math.PI / 2);
-    text(this, x + 4, y + 2, `${(index + 1) % 10}`, 10, '#5d6788');
+    L.add(bg);
+    L.add(this.add.image(cx, y + 30, 'base-0-0').setScale(0.55));
+    L.add(this.add.image(cx, y + 29, `head-${id}-0`).setScale(0.55).setRotation(-Math.PI / 2));
+    L.add(text(this, x + 4, y + 2, `${(index + 1) % 10}`, 10, '#5d6788'));
     const cost = text(this, x + CELL_W - 4, y + 2, `$${def.cost}`, 11, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0);
-    text(this, cx, y + CELL_H - 3, def.name.split(' ')[0], 10, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5, 1);
+    L.add(cost);
+    L.add(text(this, cx, y + CELL_H - 3, def.name.split(' ')[0], 10, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5, 1));
     if (!isUnlocked(id)) {
-      this.add.rectangle(x, y, CELL_W, CELL_H, 0x0b0e18, 0.72).setOrigin(0);
-      text(this, cx, y + 26, 'LOCKED', 10, COLORS.gold, { fontStyle: 'bold' }).setOrigin(0.5);
+      L.add(this.add.rectangle(x, y, CELL_W, CELL_H, 0x0b0e18, 0.72).setOrigin(0));
+      L.add(text(this, cx, y + 26, 'LOCKED', 10, COLORS.gold, { fontStyle: 'bold' }).setOrigin(0.5));
       cost.setVisible(false);
     }
     const zone = this.add.zone(x, y, CELL_W, CELL_H).setOrigin(0).setInteractive({ useHandCursor: true });
+    L.add(zone);
     const item: ShopItem = { id, bg, cost, x, y, hovered: false };
     zone.on('pointerover', () => { item.hovered = true; this.hoverType = id; this.drawShopItem(item); this.refreshInfo(); });
     zone.on('pointerout', () => { item.hovered = false; if (this.hoverType === id) this.hoverType = null; this.drawShopItem(item); this.refreshInfo(); });
@@ -163,17 +175,17 @@ export class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ path cards
 
-  private makeCard(p: 0 | 1, x: number): void {
+  private makeCard(p: 0 | 1, x: number, y: number): void {
     const bg = this.add.graphics();
     const pips = this.add.graphics();
-    const w = CARD_W - 12;
-    const title = text(this, x + 6, CARD_Y + 5, '', 12, hex(PATH_COLORS[p]), { fontStyle: 'bold' });
-    const next = text(this, x + 6, CARD_Y + 38, '', 12, COLORS.text, { fontStyle: 'bold', wordWrap: { width: w } });
-    const desc = text(this, x + 6, CARD_Y + 56, '', 11, COLORS.muted, { wordWrap: { width: w }, lineSpacing: 1 });
-    const diff = text(this, x + 6, CARD_Y + 118, '', 11, COLORS.good, { wordWrap: { width: w }, lineSpacing: 1 });
-    const cost = text(this, x + CARD_W / 2, CARD_Y + CARD_H - 18, '', 14, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
-    const zone = this.add.zone(x, CARD_Y, CARD_W, CARD_H).setOrigin(0).setInteractive({ useHandCursor: true });
-    const card: PathCard = { p, x, bg, pips, title, next, desc, diff, cost, zone, hovered: false };
+    const w = CARD_W - 20;
+    const title = text(this, x + 10, y + 8, '', 15, hex(PATH_COLORS[p]), { fontStyle: 'bold' });
+    const next = text(this, x + 10, y + 32, '', 16, COLORS.text, { fontStyle: 'bold', wordWrap: { width: w } });
+    const desc = text(this, x + 10, y + 54, '', 13, '#c9cfe3', { wordWrap: { width: w }, lineSpacing: 2 });
+    const diff = text(this, x + 10, y + 100, '', 13, COLORS.good, { wordWrap: { width: w }, lineSpacing: 2 });
+    const cost = text(this, x + CARD_W / 2, y + CARD_H - 21, '', 16, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
+    const zone = this.add.zone(x, y, CARD_W, CARD_H).setOrigin(0).setInteractive({ useHandCursor: true });
+    const card: PathCard = { p, x, y, bg, pips, title, next, desc, diff, cost, zone, hovered: false };
     zone.on('pointerover', () => { card.hovered = true; this.refreshInfo(); });
     zone.on('pointerout', () => { card.hovered = false; this.refreshInfo(); });
     zone.on('pointerup', (ptr: Phaser.Input.Pointer) => {
@@ -189,35 +201,39 @@ export class UIScene extends Phaser.Scene {
     this.cards.push(card);
   }
 
+  /** One upgrade path: name and progress, the next tier in plain words, what changes, and the price. */
   private drawCard(c: PathCard, sel: Tower): void {
     const w = this.session.world, def = sel.def, path = def.paths[c.p], tier = sel.tiers[c.p];
     const status = upgradeStatus(sel.tiers, c.p);
     const check = w.canUpgrade(sel, c.p);
     const color = PATH_COLORS[c.p];
     const armed = this.armed === c.p;
+    const y = c.y;
     const g = c.bg;
     g.clear();
     g.fillStyle(armed ? 0x34405f : c.hovered && check === 'ok' ? 0x283049 : COLORS.panel, status === 'locked' ? 0.6 : 1);
-    g.fillRoundedRect(c.x, CARD_Y, CARD_W, CARD_H, 8);
+    g.fillRoundedRect(c.x, y, CARD_W, CARD_H, 10);
     g.lineStyle(2, armed ? 0xffffff : color, status === 'ok' ? 0.9 : 0.35);
-    g.strokeRoundedRect(c.x, CARD_Y, CARD_W, CARD_H, 8);
-    // Cost strip
-    g.fillStyle(check === 'ok' ? (c.p === 0 ? 0x7a4a2a : 0x2a5a7a) : 0x262b3d, 1);
-    g.fillRoundedRect(c.x + 4, CARD_Y + CARD_H - 32, CARD_W - 8, 28, 6);
+    g.strokeRoundedRect(c.x, y, CARD_W, CARD_H, 10);
+    // Buy strip
+    g.fillStyle(check === 'ok' ? (c.p === 0 ? 0x8a4f22 : 0x235f86) : 0x262b3d, 1);
+    g.fillRoundedRect(c.x + 6, y + CARD_H - 40, CARD_W - 12, 34, 8);
 
-    c.title.setText(`${c.p === 0 ? 'A' : 'B'}  ${path.name}`);
-    // Tier pips; the lock line sits after tier 2.
+    c.title.setText(`Path ${c.p === 0 ? 'A' : 'B'}: ${path.name}`);
+    // Tier pips on the right; the lock line sits after tier 2.
     const pg = c.pips;
     pg.clear();
     const otherHigh = sel.tiers[1 - c.p] > LOCK_TIER;
+    const px0 = c.x + CARD_W - 10 - MAX_TIER * 24;
     for (let i = 0; i < MAX_TIER; i++) {
-      const px = c.x + 8 + i * 22, py = CARD_Y + 24;
+      const px = px0 + i * 24, py = y + 12;
       const owned = i < tier, locked = otherHigh && i >= LOCK_TIER;
-      pg.fillStyle(owned ? color : locked ? 0x3a2a30 : 0x2a3048); pg.fillRoundedRect(px, py, 18, 8, 3);
-      if (locked) { pg.lineStyle(1, 0xff6b7f, 0.8); pg.lineBetween(px + 2, py + 1, px + 16, py + 7); }
+      pg.fillStyle(owned ? color : locked ? 0x3a2a30 : 0x2a3048); pg.fillRoundedRect(px, py, 20, 10, 3);
+      if (locked) { pg.lineStyle(1.5, 0xff6b7f, 0.9); pg.lineBetween(px + 2, py + 1, px + 18, py + 9); }
     }
-    pg.lineStyle(2, 0xffffff, 0.3); pg.lineBetween(c.x + 8 + LOCK_TIER * 22 - 2, CARD_Y + 21, c.x + 8 + LOCK_TIER * 22 - 2, CARD_Y + 35);
+    pg.lineStyle(2, 0xffffff, 0.35); pg.lineBetween(px0 + LOCK_TIER * 24 - 2, y + 8, px0 + LOCK_TIER * 24 - 2, y + 26);
 
+    const ability = ABILITIES[sel.type];
     const up = nextUpgrade(def, sel.tiers, c.p);
     if (status === 'max' || !up) {
       c.next.setText('Path complete');
@@ -226,30 +242,25 @@ export class UIScene extends Phaser.Scene {
       c.cost.setText('MAXED').setColor(COLORS.muted);
       return;
     }
-    c.next.setText(`${tier + 1}. ${up.name}`);
-    if (check === 'owner') {
-      c.desc.setText(tier + 1 === 3 && sel.tiers[1 - c.p] < 3 ? `${up.desc} Unlocks ${ABILITIES[sel.type].name}: ${ABILITIES[sel.type].desc}` : up.desc);
-      c.diff.setText('');
-      c.cost.setText('Partner’s tower').setColor(COLORS.muted);
-      return;
-    }
+    c.next.setText(`Tier ${tier + 1}: ${up.name}`);
+    const unlocks = ability && tier + 1 === 3 && sel.tiers[1 - c.p] < 3 ? `\nUnlocks ability ${ability.name}: ${ability.desc}` : '';
+    c.desc.setText(up.desc + unlocks);
+    if (check === 'owner') { c.diff.setText(''); c.cost.setText('Partner’s tower').setColor(COLORS.muted); return; }
     if (status === 'locked') {
-      c.desc.setText(`Locked: the other path is past tier ${LOCK_TIER}. Only one path can go higher.`);
+      c.desc.setText(`Locked. Path ${c.p === 0 ? 'B' : 'A'} is past tier ${LOCK_TIER}, and only one path can go higher.`);
       c.diff.setText('');
-      c.cost.setText(`LOCKED  $${up.cost}`).setColor(COLORS.bad);
+      c.cost.setText(`Locked  $${up.cost}`).setColor(COLORS.bad);
       return;
     }
-    const hpScale = (st: TowerStats): TowerStats => ({ ...st, hp: st.hp * w.towerHpMul });
-    const before = hpScale(sel.stats);
-    const after = hpScale(computeStats(def, c.p === 0 ? [tier + 1, sel.tiers[1]] : [sel.tiers[0], tier + 1]));
-    const warn = tier + 1 === LOCK_TIER + 1 ? [`! Caps ${def.paths[1 - c.p].name} at tier ${LOCK_TIER}`] : [];
-    c.desc.setText(tier + 1 === 3 && sel.tiers[1 - c.p] < 3 ? `${up.desc} Unlocks ${ABILITIES[sel.type].name}: ${ABILITIES[sel.type].desc}` : up.desc);
-    // Stat changes go under the description, as many as fit above the cost strip.
-    const top = c.desc.y + c.desc.height + 6, room = Math.max(1, Math.floor((CARD_Y + CARD_H - 36 - top) / 14));
-    const lines = [...warn, ...statDiff(before, after)];
+    const before = sel.stats;
+    const after = computeStats(def, c.p === 0 ? [tier + 1, sel.tiers[1]] : [sel.tiers[0], tier + 1]);
+    const warn = tier + 1 === LOCK_TIER + 1 ? [`Locks path ${c.p === 0 ? 'B' : 'A'} at tier ${LOCK_TIER}`] : [];
+    // What changes, without the HP line (it changes on every tier and crowds the card).
+    const top = c.desc.y + c.desc.height + 6, room = Math.max(0, Math.floor((y + CARD_H - 44 - top) / 17));
+    const lines = [...statDiff(before, after).filter((l) => !l.startsWith('HP ')), ...warn];
     c.diff.setY(top).setText(lines.slice(0, room).join('\n')).setColor(COLORS.good);
-    const label = armed ? `Tap to buy $${up.cost}` : `Buy $${up.cost}`;
-    c.cost.setText(label).setColor(check === 'gold' ? COLORS.bad : COLORS.text);
+    const label = armed ? `Tap again to buy  $${up.cost}` : `Buy  $${up.cost}`;
+    c.cost.setText(label).setColor(check === 'gold' ? '#ff9aa8' : COLORS.text);
   }
 
   // ------------------------------------------------------------------ info
@@ -258,7 +269,7 @@ export class UIScene extends Phaser.Scene {
   private updateAbilityBtn(): void {
     const s = this.session, t = s.selected;
     if (!t || !t.alive || t.owner !== s.me || !s.world.hasAbility(t)) return;
-    const name = ABILITIES[t.type].name;
+    const name = ABILITIES[t.type]?.name ?? '';
     const ready = t.abilityCd <= 0;
     this.abilityBtn.setLabel(ready ? `${name} (R)` : t.abilityCd > 900 ? '…' : `${name} ${Math.ceil(t.abilityCd)}s`);
     this.abilityBtn.setEnabled(ready);
@@ -276,6 +287,12 @@ export class UIScene extends Phaser.Scene {
     this.abilityBtn.setVisible(mine && w.hasAbility(sel!));
     this.updateAbilityBtn();
     for (const c of this.cards) for (const o of [c.bg, c.pips, c.title, c.next, c.desc, c.diff, c.cost]) o.setVisible(!!sel);
+    this.shopLayer.setVisible(!sel);
+    for (const o of this.shopLayer.list) { const z = o as Phaser.GameObjects.Zone; if (z.input) z.input.enabled = !sel; }
+    this.closeBtn.setVisible(!!sel);
+    this.infoTitle.setY(sel ? SEL_Y : INFO_Y).setFontSize(sel ? 18 : 16);
+    this.infoTiers.setY(sel ? SEL_Y + 3 : INFO_Y + 2).setX(sel ? X0 + INNER - 48 : X0 + INNER);
+    this.infoBody.setFontSize(sel ? 12 : 11);
     for (const c of this.cards) { c.zone.setVisible(!!sel); if (c.zone.input) c.zone.input.enabled = !!sel; if (!sel) c.hovered = false; }
     this.hpBar.clear();
     this.infoTiers.setText('');
@@ -284,7 +301,7 @@ export class UIScene extends Phaser.Scene {
     if (sel) {
       this.infoTitle.setText(sel.def.name + (s.online ? (mine ? '  (yours)' : '  (partner’s)') : ''));
       this.infoTiers.setText(`${sel.tiers[0]}-${sel.tiers[1]}`).setColor(sel.tiers[0] > LOCK_TIER ? hex(PATH_COLORS[0]) : sel.tiers[1] > LOCK_TIER ? hex(PATH_COLORS[1]) : COLORS.muted);
-      const y = INFO_Y + 22, pct = sel.hp / sel.maxHp;
+      const y = SEL_Y + 28, pct = sel.hp / sel.maxHp;
       this.hpBar.fillStyle(0x000000, 0.5); this.hpBar.fillRoundedRect(X0, y, INNER, 12, 4);
       this.hpBar.fillStyle(pct > 0.6 ? 0x5ec8ff : pct > 0.3 ? 0xffb347 : 0xff4d4d); this.hpBar.fillRoundedRect(X0, y, Math.max(4, INNER * pct), 12, 4);
       const buffs: string[] = [];
@@ -295,8 +312,10 @@ export class UIScene extends Phaser.Scene {
       if (sel.detects && !sel.stats.detect) buffs.push('sees stealth');
       if (sel.empImmune) buffs.push('stun-proof');
       if (sel.stun > 0) buffs.push('STUNNED');
-      this.infoBody.setY(y + 16).setText([
-        `HP ${Math.ceil(sel.hp)}/${Math.round(sel.maxHp)}  •  ${describeStats(sel.stats, sel.def.kind).join('  •  ')}`,
+      // Two short lines: HP and the main numbers, then buffs.
+      const main = describeStats(sel.stats, sel.def.kind).slice(0, buffs.length ? 3 : 5);
+      this.infoBody.setY(y + 14).setText([
+        `HP ${Math.ceil(sel.hp)}/${Math.round(sel.maxHp)}  •  ${main.join('  •  ')}`,
         buffs.length ? `Relay: ${buffs.join(', ')}` : '',
       ].filter(Boolean).join('\n'));
       for (const c of this.cards) this.drawCard(c, sel);
@@ -304,7 +323,7 @@ export class UIScene extends Phaser.Scene {
       this.sellBtn.setLabel(`Sell $${w.sellValue(sel)}`);
       const record = sel.def.kind === 'income' ? `Made $${sel.earned}` : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}`
         + (sel.def.kind === 'summon' ? `  •  Units out ${w.units.filter((u) => u.tower === sel).length}/${sel.stats.unitMax}${sel.home < 0 && !this.session.isGuest ? '  •  No road in range!' : ''}` : '');
-      this.infoFoot.setText(mine ? `${record}  •  Q / E buy path A / B` : `${record}  •  Only your partner can upgrade or sell it.`);
+      this.infoFoot.setText(mine ? record : `${record}  •  Only your partner can upgrade or sell it.`);
     } else if (showType) {
       const def = TOWERS[showType];
       const st = computeStats(def, [0, 0]);
