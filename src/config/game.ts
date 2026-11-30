@@ -51,6 +51,8 @@ export interface Difficulty {
   id: DifficultyId; name: string; blurb: string; enemyHp: number; enemyDamage: number; startCash: number; lives: number;
   /** false: towers can't be damaged or destroyed (stuns still happen). */
   towerDamage: boolean;
+  /** How many waves this mode lasts (Veteran adds five extra waves after the Juggernaut). */
+  waves: number;
   /** Multiplier on enemy counts per group, and on bounties. */
   countMul: number;
   rewardMul: number;
@@ -60,9 +62,9 @@ export interface Difficulty {
 
 /** Difficulty modes. Each map remembers its best stars per difficulty. */
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
-  recruit: { id: 'recruit', name: 'Recruit', blurb: 'Smaller waves, more cash and lives. Towers can’t be destroyed.', towerDamage: false, enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false },
-  regular: { id: 'regular', name: 'Regular', blurb: 'The intended challenge. Plan your counters.', towerDamage: true, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false },
-  veteran: { id: 'veteran', name: 'Veteran', blurb: 'Extra elite squads every wave, harder hits, less cash. 10 lives.', towerDamage: true, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true },
+  recruit: { id: 'recruit', name: 'Recruit', blurb: '15 waves. Smaller waves, more cash and lives. Towers can’t be destroyed.', towerDamage: false, waves: 15, enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false },
+  regular: { id: 'regular', name: 'Regular', blurb: '20 waves. The intended challenge. Plan your counters.', towerDamage: true, waves: 20, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false },
+  veteran: { id: 'veteran', name: 'Veteran', blurb: '25 waves with elite squads, harder hits, less cash and 10 lives.', towerDamage: true, waves: 25, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true },
 };
 export const DIFFICULTY_ORDER: DifficultyId[] = ['recruit', 'regular', 'veteran'];
 

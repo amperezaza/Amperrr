@@ -2,7 +2,7 @@ import { COLS, COOP, DIFFICULTIES, ECONOMY, ROWS, TILE, TOWER_COMBAT, waveHpScal
 import { ENEMIES, type EnemyAttack, type EnemyId } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
-import { WAVES, type WaveDef } from '../config/waves';
+import { campaign, type WaveDef } from '../config/waves';
 import { canTarget, inRange, mitigate, pickTarget, slowFactor, type TargetFilter } from './combat';
 import { Economy } from './economy';
 import { Path, type Point } from './path';
@@ -67,7 +67,7 @@ export class World {
     this.players = opts.players ?? 1;
     const share = this.players > 1 ? COOP.cashShare : 1;
     this.wallets = Array.from({ length: this.players }, () => new Economy(Math.round(ECONOMY.startGold * this.difficulty.startCash * share), this.difficulty.lives));
-    this.waves = new WaveScheduler(wavesFor(opts.waves ?? WAVES, this.difficulty));
+    this.waves = new WaveScheduler(wavesFor(opts.waves ?? campaign(this.difficulty.waves), this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
     for (const [c, r] of map.blocked) this.blocked.add(`${c},${r}`);
   }
@@ -248,6 +248,9 @@ export class World {
     e.stunTimer = 0;
     e.stunGuard = 0;
     e.disarmTimer = 0;
+    e.shield = def.shield ? Math.round(def.shield * hp / def.hp) : 0;
+    e.maxShield = e.shield;
+    e.enraged = false;
     e.heading = this.path.sample(dist, this.tmp);
     e.x = this.tmp.x;
     e.y = this.tmp.y;
@@ -278,7 +281,7 @@ export class World {
       }
       const stunned = e.stunTimer > 0;
       if (stunned) e.stunTimer -= dt;
-      else e.dist += e.def.speed * e.speedMul * dt;
+      else e.dist += e.def.speed * e.speedMul * (e.enraged ? e.def.enrage!.speed : 1) * dt;
       if (e.dist >= end) {
         this.loseLives(e.def.leakDamage);
         this.events.push({ type: 'leak', enemy: e, def: e.def, x: e.x, y: e.y, damage: e.def.leakDamage });
@@ -298,7 +301,7 @@ export class World {
             e.abilityTimer = def.heal.interval;
             this.healAround(e, def.heal.radius, def.heal.fraction);
           } else if (def.summon) {
-            e.abilityTimer = def.summon.interval;
+            e.abilityTimer = def.summon.interval * (e.enraged ? 0.5 : 1);
             const w = this.waves.find(e.wave);
             if (w) {
               for (let k = 0; k < def.summon.count; k++) this.spawnEnemy(def.summon.into, w, Math.max(0, e.dist - 18 - k * 14));
@@ -725,6 +728,16 @@ export class World {
   private hit(e: Enemy, raw: number, t: Tower, hits = 1): void {
     if (!e.alive) return;
     const s = t.stats, def = e.def;
+    if (e.shield > 0) {
+      // The shield soaks the hit first, ignoring armor; energy cuts through it twice as fast.
+      const mul = s.damageType === 'energy' ? 2 : 1;
+      const soaked = Math.min(e.shield, raw * mul);
+      e.shield -= soaked;
+      e.hitFlash = 0;
+      if (t) t.damageDealt += soaked / mul;
+      raw -= soaked / mul;
+      if (raw <= 0.001) return;
+    }
     const armor = Math.max(0, e.armor - e.shred - s.armorPierce);
     let dmg = mitigate(raw / hits, armor) * hits;
     dmg *= 1 - (def.resist?.[s.damageType] ?? 0);
@@ -762,6 +775,13 @@ export class World {
     e.hp -= dmg;
     e.hitFlash = 0;
     if (t) t.damageDealt += dealt;
+    const rage = e.def.enrage;
+    if (rage && !e.enraged && e.hp > 0 && e.hp < e.maxHp * rage.at) {
+      e.enraged = true;
+      e.damageMul *= rage.damage;
+      if (e.def.summon) e.abilityTimer = Math.min(e.abilityTimer, 1);
+      this.events.push({ type: 'enrage', enemy: e });
+    }
     if (e.hp <= 0) {
       if (t) t.kills++;
       this.kills++;

@@ -2,10 +2,10 @@ import type { DamageType } from './towers';
 
 export type EnemyId =
   | 'trooper' | 'raider' | 'bulwark' | 'brute' | 'drone' | 'ghost' | 'medic' | 'carrier'
-  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'shock' | 'gunship' | 'walker' | 'warlord' | 'juggernaut';
+  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'shock' | 'gunship' | 'aegis' | 'walker' | 'warlord' | 'juggernaut';
 export type EnemyShape =
   | 'soldier' | 'bike' | 'apc' | 'brute' | 'drone' | 'ghost' | 'medic' | 'carrier'
-  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'shock' | 'gunship' | 'walker' | 'warlord' | 'juggernaut';
+  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'shock' | 'gunship' | 'aegis' | 'walker' | 'warlord' | 'juggernaut';
 
 /** How an enemy hurts towers. Enemies without `attack` just follow the road. */
 export interface EnemyAttack {
@@ -52,6 +52,10 @@ export interface EnemyDef {
   /** Fraction of damage of each type ignored (0.5 = half damage). */
   resist?: Partial<Record<DamageType, number>>;
   heal?: { interval: number; radius: number; fraction: number };
+  /** Energy shield that must break before health takes damage. It ignores armor; energy damage hits it twice as hard. */
+  shield?: number;
+  /** Below this share of health the enemy enrages: faster, harder hitting, summons more often. */
+  enrage?: { at: number; speed: number; damage: number };
   split?: { into: EnemyId; count: number };
   summon?: { interval: number; into: EnemyId; count: number };
   attack?: EnemyAttack;
@@ -100,6 +104,10 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     flying: true, resist: { bullet: 0.2 },
     attack: { style: 'ranged', damage: 10, range: 165, rate: 0.3, projectileSpeed: 500, target: 'valuable' },
   },
+  aegis: {
+    id: 'aegis', name: 'Aegis Trooper', hp: 90, shield: 140, speed: 50, armor: 1, reward: 14, leakDamage: 1, radius: 13, color: 0x4fa8d8, shape: 'aegis',
+    tag: 'SHIELD: Tesla breaks it fast',
+  },
   walker: {
     id: 'walker', name: 'Siege Walker', hp: 1200, speed: 30, armor: 5, reward: 120, leakDamage: 6, radius: 24, color: 0x6a6f5a, shape: 'walker',
     miniBoss: true, slowResist: 0.4, tag: 'MINI-BOSS, artillery',
@@ -108,7 +116,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   },
   warlord: {
     id: 'warlord', name: 'Warlord', hp: 1800, speed: 32, armor: 5, reward: 200, leakDamage: 10, radius: 27, color: 0x5a3b3b, shape: 'warlord',
-    boss: true, slowResist: 0.5, tag: 'BOSS',
+    boss: true, slowResist: 0.5, tag: 'BOSS, enrages at half health', enrage: { at: 0.5, speed: 1.4, damage: 1.5 },
     attack: { style: 'ranged', damage: 2, pct: 0.04, range: 170, rate: 1.0, projectileSpeed: 700, target: 'nearest' },
     summon: { interval: 10, into: 'raider', count: 2 },
   },

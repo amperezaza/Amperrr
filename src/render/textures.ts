@@ -300,6 +300,10 @@ function drawEnemy(g: G, def: EnemyDef, c: number): void {
       soldier(0x2e4a48, 0x1e2e2e, { len: r * 1.2, w: 2 });
       g.fillStyle(col); g.fillRect(c + r * 0.35, c - 3, 3, 2); g.fillRect(c + r * 0.35, c + 1, 3, 2);
       break;
+    case 'aegis':
+      soldier(col, 0x2a4a66, { len: r * 1.0, w: 3 });
+      g.lineStyle(2, 0x9fe6ff, 0.9); g.beginPath(); g.arc(c, c, r * 0.95, -1.1, 1.1); g.strokePath();
+      break;
     case 'shock':
       soldier(col, 0x3a3a2a, { len: r * 1.0, w: 4 });
       g.lineStyle(2, 0x2a2a1a); g.strokeCircle(c, c, r * 0.8);

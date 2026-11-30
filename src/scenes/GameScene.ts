@@ -372,6 +372,12 @@ export class GameScene extends Phaser.Scene {
       case 'stun':
         fx.ring(e.enemy.x, e.enemy.y, e.enemy.def.radius + 10, 0x9fd8ff, 260);
         break;
+      case 'enrage':
+        fx.ring(e.enemy.x, e.enemy.y, 90, 0xff4d4d, 500);
+        fx.floatText(e.enemy.x, e.enemy.y - 40, 'ENRAGED!', '#ff6b5a', 20);
+        fx.shake(0.006, 300);
+        sfx.play('warning');
+        break;
       case 'towerStun':
         fx.ring(e.tower.x, e.tower.y, 30, 0xfff1a8, 300);
         fx.sparks(e.tower.x, e.tower.y - 10, 0xfff1a8, 5);

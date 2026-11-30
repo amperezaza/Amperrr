@@ -9,7 +9,7 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 - T changes targeting, Delete sells. Towers sold before the next wave starts are refunded in full.
 - Start each wave with Space. Calling the next wave while enemies are still on the field earns bonus cash.
 - F changes game speed (1x, 2x, 3x). Esc or P pauses.
-- Survive 20 waves on Recruit, Regular or Veteran difficulty.
+- Modes: **Recruit** is 15 waves and towers can't be destroyed; **Regular** is 20 waves; **Veteran** is 25 waves with elite squads, harder hits and 10 lives.
 
 ## Online co-op
 
@@ -23,6 +23,11 @@ Two players on two devices defend one base together. It works two ways:
 - Either player can start waves and change speed. The menu doesn't pause an online game.
 - The host's device runs the battle, so the host should keep the page open and in front. If the partner drops out, their towers keep fighting and they can rejoin the same squad from Online Co-op.
 - To try it on one computer, run the dev server and open two tabs with `?mockroom` at the end of the address, or run a local PeerServer and add `?peerhost=127.0.0.1:9000`.
+
+## New threats
+
+- **Aegis Trooper:** carries a blue shield bar that must break before its health. Shields ignore armor, and energy (Tesla) breaks them twice as fast.
+- **Warlord enrage:** below half health the Warlord moves 40% faster, hits harder and summons twice as often.
 
 ## Tower health
 

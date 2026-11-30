@@ -95,7 +95,7 @@ export class MenuScene extends Phaser.Scene {
       'No tower beats everything. Flyers need anti-air, Ghosts need detection, armor needs piercing or shred,',
       'Shock Troopers shrug off Tesla, and some enemies attack your towers. Read the wave preview and build counters.',
       'Combine roles: slows and marks boost other towers. Relays buff, heal and reveal stealth nearby.',
-      'Bosses: Siege Walker (waves 7, 13, 15), Warlord (10) and the Juggernaut (20), whose EMP disables towers.',
+      'Recruit lasts 15 waves, Regular 20, Veteran 25. Bosses: Siege Walker, Warlord (enrages at half health) and the Juggernaut (EMP).',
     ];
     this.page.add(text(this, x + 24, 306, lines.map((l) => `•  ${l}`).join('\n'), 17, COLORS.text, { lineSpacing: 8, wordWrap: { width: w - 48 } }));
     TOWER_ORDER.forEach((id, i) => {

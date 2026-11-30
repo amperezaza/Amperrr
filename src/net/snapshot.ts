@@ -57,6 +57,7 @@ export function encodeEvents(events: SimEvent[]): Record<string, unknown>[] {
       case 'intercept': out.push({ y: 'intercept', t: e.tower.id, x: r1(e.x), z: r1(e.y) }); break;
       case 'stun': out.push({ y: 'stun', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
       case 'towerStun': out.push({ y: 'towerStun', t: e.tower.id, s: r1(e.seconds) }); break;
+      case 'enrage': out.push({ y: 'enrage', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
       case 'waveStart': out.push({ y: 'waveStart', w: e.wave, e: e.early, ti: e.title ?? '' }); break;
       case 'waveCleared': out.push({ y: 'waveCleared', w: e.wave, b: e.bonus }); break;
       case 'victory': case 'defeat': out.push({ y: e.type }); break;
@@ -78,7 +79,7 @@ export function encodeSnapshot(w: World, n: number, speedIndex: number, events: 
       TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0]),
     E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), r1(e.shred),
       (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0),
-      e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, r1(e.armor)]),
+      e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, r1(e.armor), Math.ceil(e.shield), Math.round(e.maxShield), e.enraged ? 1 : 0]),
     // Capped: these are cosmetic on the guest's screen and the room limits message size.
     P: w.projectiles.filter((p) => p.alive).slice(0, 40).map((p) => [p.id, p.tower.id, ri(p.x), ri(p.y), ri(p.tx), ri(p.ty)]),
     S: w.enemyShots.filter((s) => s.alive).slice(0, 20).map((s) => [s.id, SHOT_STYLES.indexOf(s.style), ri(s.x), ri(s.y), ri(s.sx), ri(s.sy), ri(s.tx), ri(s.ty)]),
@@ -166,15 +167,15 @@ export class Mirror {
     const w = this.w, byId = new Map(w.enemies.map((e) => [e.id, e]));
     const next: Enemy[] = [];
     for (const r of rows) {
-      const [id, di, x, y, heading, hp, maxHp, shred, flags, target, armor] = r;
+      const [id, di, x, y, heading, hp, maxHp, shred, flags, target, armor, shield = 0, maxShield = 0, enraged = 0] = r;
       let e = byId.get(id);
       if (!e) {
         e = { id, def: ENEMIES[ENEMY_IDS[di]], alive: true, hp, maxHp, armor, dist: 0, x, y, heading: heading / 100, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
           specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
-          stunTimer: 0, stunGuard: 0, disarmTimer: 0 };
+          stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield, maxShield, enraged: false };
       }
       byId.delete(id);
-      e.hp = hp; e.maxHp = maxHp; e.shred = shred; e.armor = armor; e.heading = heading / 100;
+      e.hp = hp; e.maxHp = maxHp; e.shred = shred; e.armor = armor; e.heading = heading / 100; e.shield = shield; e.maxShield = maxShield; e.enraged = !!enraged;
       e.speedMul = flags & 1 ? 0.6 : 1; e.slowTimer = flags & 1 ? 1 : 0;
       e.stunTimer = flags & 2 ? 1 : 0; e.burnTimer = flags & 4 ? 1 : 0; e.vulnTimer = flags & 8 ? 1 : 0;
       if (flags & 16 && e.hitFlash > 0.12) e.hitFlash = 0;
@@ -248,6 +249,7 @@ export class Mirror {
         case 'emp': out.push({ type: 'emp', x: num(v.x), y: num(v.z), radius: num(v.r) }); break;
         case 'intercept': if (t) out.push({ type: 'intercept', tower: t, x: num(v.x), y: num(v.z) }); break;
         case 'towerStun': if (t) out.push({ type: 'towerStun', tower: t, seconds: num(v.s) }); break;
+        case 'enrage': out.push({ type: 'enrage', enemy: fake(v.d, v.x, v.z) }); break;
         case 'waveStart': out.push({ type: 'waveStart', wave: num(v.w), early: num(v.e), title: String(v.ti ?? '') || undefined }); break;
         case 'waveCleared': out.push({ type: 'waveCleared', wave: num(v.w), bonus: num(v.b) }); break;
         case 'victory': out.push({ type: 'victory' }); break;
@@ -261,5 +263,5 @@ export class Mirror {
 const ghostEnemy: Enemy = {
   id: -1, def: ENEMIES.trooper, alive: false, hp: 0, maxHp: 1, armor: 0, dist: 0, x: 0, y: 0, heading: 0, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
   specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
-  stunTimer: 0, stunGuard: 0, disarmTimer: 0,
+  stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield: 0, maxShield: 0, enraged: false,
 };

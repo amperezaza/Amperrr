@@ -137,6 +137,7 @@ export class Views {
     if (e.hitFlash < 0.06) s.setTintFill(0xffffff);
     else if (e.stunTimer > 0) s.setTint(0x7fc8ff);
     else if (e.burnTimer > 0) s.setTint(0xffa060);
+    else if (e.enraged) s.setTint(0xff7a6a);
     else if (e.vulnTimer > 0) s.setTint(0xff9a9a);
     else if (e.speedMul < 1) s.setTint(0x9fe6ff);
     else s.clearTint();
@@ -144,7 +145,7 @@ export class Views {
 
   private drawEnemyBar(e: Enemy): void {
     const big = e.def.boss || e.def.miniBoss;
-    if (e.hp >= e.maxHp && !big) return;
+    if (e.hp >= e.maxHp && !big && e.maxShield <= 0) return;
     const w = big ? 60 : Math.max(22, e.def.radius * 2.2), h = big ? 6 : 4;
     const x = e.x - w / 2, y = e.y - e.def.radius - 12 - (e.def.flying ? FLY_LIFT : 0);
     const pct = Math.max(0, e.hp / e.maxHp);
@@ -153,6 +154,7 @@ export class Views {
     b.fillStyle(e.def.boss ? 0xd94a3b : pct > 0.5 ? 0x7ee08a : pct > 0.25 ? 0xffd34d : 0xff5d73); b.fillRect(x, y, w * pct, h);
     const armor = Math.max(0, e.armor - e.shred);
     if (e.armor > 0) { b.fillStyle(0x6a7088); b.fillRect(x, y + h + 1, Math.min(w, e.armor * 3), 2); b.fillStyle(0xbfc6d8); b.fillRect(x, y + h + 1, Math.min(w, armor * 3), 2); }
+    if (e.maxShield > 0) { b.fillStyle(0x000000, 0.6); b.fillRect(x - 1, y - 5, w + 2, 4); b.fillStyle(0x5ec8ff); b.fillRect(x, y - 4, w * Math.max(0, e.shield / e.maxShield), 2); }
     if (e.vulnTimer > 0) { b.fillStyle(0xff5d5d); b.fillTriangle(x - 6, y - 1, x - 2, y + 2, x - 6, y + 5); }
   }
 

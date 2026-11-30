@@ -44,6 +44,9 @@ export interface Enemy {
   stunGuard: number;
   /** Can't attack towers. */
   disarmTimer: number;
+  shield: number;
+  maxShield: number;
+  enraged: boolean;
 }
 
 export interface Tower {
@@ -145,6 +148,7 @@ export type SimEvent =
   | { type: 'towerDestroyed'; tower: Tower; x: number; y: number }
   | { type: 'emp'; x: number; y: number; radius: number }
   | { type: 'towerStun'; tower: Tower; seconds: number }
+  | { type: 'enrage'; enemy: Enemy }
   | { type: 'intercept'; tower: Tower; x: number; y: number }
   | { type: 'stun'; enemy: Enemy }
   | { type: 'barrage'; enemy: Enemy }

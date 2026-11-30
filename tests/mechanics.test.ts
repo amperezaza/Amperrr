@@ -294,3 +294,46 @@ describe('difficulty', () => {
     expect(extraKinds).toBeGreaterThanOrEqual(8);
   });
 });
+
+describe('shields, enrage and mode length', () => {
+  it('a shield soaks hits before health, ignores armor, and energy breaks it twice as fast', () => {
+    const shieldLeft = (id: 'rifle' | 'tesla') => {
+      const { w, e } = setup('aegis');
+      const t = tower(w, id);
+      const hp = e.hp, shield = e.shield;
+      expect(shield).toBeGreaterThan(0);
+      internals(w).hit(e, 20, t);
+      expect(e.hp).toBe(hp);
+      return shield - e.shield;
+    };
+    expect(shieldLeft('rifle')).toBeCloseTo(20);
+    expect(shieldLeft('tesla')).toBeCloseTo(40);
+    const { w, e } = setup('aegis');
+    const t = tower(w, 'rifle');
+    internals(w).hit(e, e.shield + 30, t);
+    expect(e.shield).toBe(0);
+    expect(e.hp).toBeLessThan(e.maxHp);
+  });
+
+  it('the Warlord enrages once below half health and moves faster', () => {
+    const { w, e } = setup('warlord');
+    const t = tower(w, 'rifle');
+    let enraged = 0;
+    internals(w).hit(e, e.maxHp * 0.3, t);
+    for (const ev of w.drainEvents()) if (ev.type === 'enrage') enraged++;
+    expect(enraged).toBe(0);
+    internals(w).hit(e, e.maxHp * 0.3, t);
+    internals(w).hit(e, 50, t);
+    for (const ev of w.drainEvents()) if (ev.type === 'enrage') enraged++;
+    expect(enraged).toBe(1);
+    expect(e.enraged).toBe(true);
+    const before = e.dist; w.update(1); const fast = e.dist - before;
+    expect(fast).toBeGreaterThan(e.def.speed * 1.2 * e.speedMul);
+  });
+
+  it('Recruit lasts 15 waves, Regular 20, Veteran 25', () => {
+    expect(new World(map, { difficulty: 'recruit' }).totalWaves).toBe(15);
+    expect(new World(map, { difficulty: 'regular' }).totalWaves).toBe(20);
+    expect(new World(map, { difficulty: 'veteran' }).totalWaves).toBe(25);
+  });
+});
