@@ -8,7 +8,7 @@ import { canTarget, inRange, mitigate, pickTarget, slowFactor, type TargetFilter
 import { Economy } from './economy';
 import { Path, type Point } from './path';
 import { createRng } from './rng';
-import type { Enemy, EnemyShot, Projectile, SimEvent, TargetMode, Tower, Unit } from './types';
+import type { Enemy, EnemyShot, Heli, Projectile, SimEvent, TargetMode, Tower, Unit } from './types';
 import { computeStats, upgradeStatus, type Tiers } from './upgrades';
 import { WaveScheduler, type ActiveWave } from './waves';
 
@@ -201,11 +201,38 @@ export class World {
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
       empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0, earned: 0,
       home: def.kind === 'summon' ? this.roadPoint((col + 0.5) * TILE, (row + 0.5) * TILE, stats.range) : -1, deployCd: 1,
-      abilityCd: 0, boost: 0, boostMul: 1, jam: 0,
+      abilityCd: 0, boost: 0, boostMul: 1, jam: 0, heli: null,
     };
+    if (def.kind === 'air') t.heli = this.newHeli(t);
     this.towers.push(t);
     this.towerAt.set(`${col},${row}`, t);
     return t;
+  }
+
+  /** The helicopter starts on its pad and flies to the nearest bit of road. */
+  private newHeli(t: Tower): Heli {
+    const h: Heli = { x: t.x, y: t.y, gx: t.x, gy: t.y, heading: -Math.PI / 2 };
+    const d = this.roadPoint(t.x, t.y, 400);
+    if (d >= 0) { this.path.sample(d, this.tmp); h.gx = this.tmp.x; h.gy = this.tmp.y; }
+    return h;
+  }
+
+  /** Sends a Chopper Pad's helicopter to (x, y). Only its owner can move it. */
+  moveHeli(t: Tower, x: number, y: number): boolean {
+    if (!t.alive || !t.heli || t.owner !== this.activePlayer || this.status !== 'playing') return false;
+    const m = 16;
+    t.heli.gx = Math.max(m, Math.min(COLS * TILE - m, x));
+    t.heli.gy = Math.max(m, Math.min(ROWS * TILE - m, y));
+    return true;
+  }
+
+  private flyHeli(t: Tower, h: Heli, dt: number): void {
+    const dx = h.gx - h.x, dy = h.gy - h.y, d = Math.hypot(dx, dy);
+    if (d < 1) return;
+    const step = Math.min(d, t.stats.unitSpeed * dt);
+    h.x += (dx / d) * step;
+    h.y += (dy / d) * step;
+    h.heading = Math.atan2(dy, dx);
   }
 
   /** Buys the next tier on path `p` (0 = A, 1 = B). Fails if maxed, locked by the other path, or unaffordable. */
@@ -790,26 +817,29 @@ export class World {
       if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt);
       if (t.boost > 0) { t.boost -= dt; if (t.boost <= 0) { t.boost = 0; t.boostMul = 1; } }
       if (t.jam > 0) t.jam -= dt;
+      if (t.heli) this.flyHeli(t, t.heli, dt);
       if (t.stun > 0) { t.stun -= dt; t.spin = 0; continue; }
       const range = this.range(t);
+      // A Chopper Pad fights from wherever its helicopter is.
+      const ox = t.heli ? t.heli.x : t.x, oy = t.heli ? t.heli.y : t.y;
       if (s.intercept > 0) this.intercept(t, range, dt);
       if (t.def.kind === 'support' || t.def.kind === 'income') continue;
       if (t.def.kind === 'summon') { this.deploy(t, dt); continue; }
       t.cooldown -= dt;
       t.retarget -= dt;
       const f = this.filterFor(t);
-      if (t.target && (!inRange(t.target, t.x, t.y, range) || !canTarget(t.target, f))) t.target = null;
+      if (t.target && (!inRange(t.target, ox, oy, range) || !canTarget(t.target, f))) t.target = null;
       if (t.retarget <= 0 && (!t.target || t.mode !== 'first')) {
         t.retarget = 0.1;
-        t.target = pickTarget(this.enemies, t.x, t.y, range, t.mode, f);
+        t.target = pickTarget(this.enemies, ox, oy, range, t.mode, f);
       }
       if (s.spinUp) t.spin = t.target ? Math.min(1, t.spin + dt / s.spinUp) : Math.max(0, t.spin - dt / s.spinUp * 2);
       if (!t.target) { if (t.cooldown < 0) t.cooldown = 0; continue; }
-      t.angle = Math.atan2(t.target.y - t.y, t.target.x - t.x);
+      t.angle = Math.atan2(t.target.y - oy, t.target.x - ox);
       if (t.cooldown > 0) continue;
       // Re-pick at the moment of firing so "first" always shoots the leader.
-      t.target = pickTarget(this.enemies, t.x, t.y, range, t.mode, f) ?? t.target;
-      t.angle = Math.atan2(t.target.y - t.y, t.target.x - t.x);
+      t.target = pickTarget(this.enemies, ox, oy, range, t.mode, f) ?? t.target;
+      t.angle = Math.atan2(t.target.y - oy, t.target.x - ox);
       let rate = s.fireRate * (1 + t.buffRate) * (t.boost > 0 ? t.boostMul : 1) * (t.jam > 0 ? 0.5 : 1);
       if (s.spinUp) rate *= s.spinMin + (1 - s.spinMin) * t.spin;
       t.cooldown += 1 / rate;
@@ -822,11 +852,11 @@ export class World {
       if (s.multishot > 1) {
         const used = new Set<Enemy>([main]);
         for (let k = 1; k < s.multishot; k++) {
-          const o = pickTarget(this.enemies, t.x, t.y, range, t.mode, this.filterFor(t, used)) ?? main;
+          const o = pickTarget(this.enemies, ox, oy, range, t.mode, this.filterFor(t, used)) ?? main;
           used.add(o);
           if (o.alive) this.fire(t, s, o, dmg, range);
         }
-        t.angle = Math.atan2(main.y - t.y, main.x - t.x);
+        t.angle = Math.atan2(main.y - oy, main.x - ox);
       }
     }
   }
@@ -887,6 +917,14 @@ export class World {
           this.chainFrom(t, s, target, dmg * (crit ? s.critMultiplier : 1), s.chains, points);
           if (points.length > 2) this.events.push({ type: 'chain', tower: t, points });
         } else this.hit(target, dmg * (crit ? s.critMultiplier : 1), t);
+        break;
+      }
+      case 'air': {
+        this.events.push({ type: 'heliFire', tower: t, x: target.x, y: target.y, splash: s.splash });
+        if (s.splash > 0) {
+          const f = this.filterFor(t);
+          for (const e of this.enemies.slice()) if (canTarget(e, f) && inRange(e, target.x, target.y, s.splash + e.def.radius)) this.hit(e, dmg, t);
+        } else this.hit(target, dmg, t);
         break;
       }
       case 'pellets': {

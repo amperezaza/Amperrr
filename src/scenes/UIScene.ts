@@ -323,7 +323,8 @@ export class UIScene extends Phaser.Scene {
       this.sellBtn.setLabel(`Sell $${w.sellValue(sel)}`);
       const record = sel.def.kind === 'income' ? `Made $${sel.earned}` : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}`
         + (sel.def.kind === 'summon' ? `  •  Units out ${w.units.filter((u) => u.tower === sel).length}/${sel.stats.unitMax}${sel.home < 0 && !this.session.isGuest ? '  •  No road in range!' : ''}` : '');
-      this.infoFoot.setText(mine ? record : `${record}  •  Only your partner can upgrade or sell it.`);
+      const tip = sel.heli ? (mine ? '\nTap the map to send the chopper there.' : '\nOnly your partner can fly it.') : '';
+      this.infoFoot.setText((mine ? record : `${record}  •  Only your partner can upgrade or sell it.`) + tip);
     } else if (showType) {
       const def = TOWERS[showType];
       const st = computeStats(def, [0, 0]);

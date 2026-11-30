@@ -62,6 +62,13 @@ export function generateTextures(scene: Phaser.Scene): void {
   for (const id of TOWER_ORDER) for (const look of HEAD_LOOKS) bake(`head-${id}-${look}`, 64, 64, () => drawHead(g, TOWERS[id], look));
   // Motor Pool vehicles (face right), one per head look.
   for (const look of HEAD_LOOKS) bake(`unit-${look}`, 40, 40, () => drawUnit(g, look));
+  // Chopper Pad helicopters (face right) and the spinning rotor.
+  for (const look of HEAD_LOOKS) bake(`heli-${look}`, 64, 64, () => drawHeli(g, look));
+  bake('heli-rotor', 64, 64, () => {
+    g.fillStyle(0x1a1a1a, 0.18); g.fillCircle(32, 32, 30);
+    g.fillStyle(0x222222, 0.85); g.fillRoundedRect(2, 30, 60, 4, 2); g.fillRoundedRect(30, 2, 4, 60, 2);
+    g.fillStyle(0x555555); g.fillCircle(32, 32, 4);
+  });
 
   // Tower projectiles
   bake('proj-rifle', 12, 4, () => { g.fillStyle(0xfff1a8); g.fillRect(0, 0, 12, 4); });
@@ -276,6 +283,15 @@ function drawHeadBase(g: G, def: TowerDef, lvl: number): void {
       if (lvl >= 1) { g.fillStyle(0x4a4e55); g.fillRect(cx - 13, cy - 18, 10, 4); }
       if (lvl >= 2) { g.fillStyle(a); g.fillCircle(cx - 9, cy + 6, 2.5); }
       break;
+    case 'heli':
+      // A landing pad with an H; the helicopter itself is drawn separately.
+      g.fillStyle(0x000000, 0.3); g.fillCircle(cx + 1, cy + 2, 17);
+      g.fillStyle(0x3a4048); g.fillCircle(cx, cy, 17);
+      g.lineStyle(2, a, 0.9); g.strokeCircle(cx, cy, 14);
+      g.fillStyle(0xe8e8e8); g.fillRect(cx - 7, cy - 8, 3, 16); g.fillRect(cx + 4, cy - 8, 3, 16); g.fillRect(cx - 4, cy - 1.5, 8, 3);
+      if (lvl >= 1) { g.fillStyle(a); g.fillCircle(cx - 13, cy - 13, 2.5); g.fillCircle(cx + 13, cy + 13, 2.5); }
+      if (lvl >= 2) { g.fillStyle(0xffd34d); g.fillCircle(cx + 13, cy - 13, 2.5); g.fillCircle(cx - 13, cy + 13, 2.5); }
+      break;
     case 'railgun':
       g.fillStyle(0x23262b); g.fillRect(cx, cy - 7, 30, 4); g.fillRect(cx, cy + 3, 30, 4);
       g.fillStyle(a); g.fillRect(cx + 2, cy - 2, 26 + lvl, 4);
@@ -395,6 +411,28 @@ function drawEnemy(g: G, def: EnemyDef, c: number): void {
       g.fillStyle(0x7fe7ff); g.fillCircle(c - 2, c, 5); g.lineStyle(2, 0x7fe7ff, 0.6); g.strokeCircle(c - 2, c, r * 0.55);
       break;
   }
+}
+
+/** Chopper Pad helicopters: scout early, gunship on path A, sleek interceptor on path B. */
+function drawHeli(g: G, look: HeadLook): void {
+  const c = 32, gun = look === 'a3' || look === 'a4', fast = look === 'b3' || look === 'b4';
+  const body = gun ? 0x4a5236 : fast ? 0x4e5a66 : 0x5a6a3a;
+  // Tail boom and tail rotor
+  g.fillStyle(0x2b2e33); g.fillRect(c - 28, c - 2, 22, 4);
+  g.fillStyle(0x1a1a1a); g.fillRect(c - 30, c - 8, 3, 16);
+  // Stub wings with rockets
+  if (gun || look === '1') {
+    g.fillStyle(0x3a3d33); g.fillRect(c - 4, c - 16, 8, 32);
+    g.fillStyle(0xd8c59a); g.fillRect(c - 2, c - 17, 10, 4); g.fillRect(c - 2, c + 13, 10, 4);
+    if (look === 'a4') { g.fillRect(c - 2, c - 12, 10, 3); g.fillRect(c - 2, c + 9, 10, 3); }
+  }
+  if (fast) { g.fillStyle(0x3a4652); g.fillTriangle(c - 6, c - 14, c + 4, c - 4, c - 6, c - 4); g.fillTriangle(c - 6, c + 14, c + 4, c + 4, c - 6, c + 4); }
+  // Fuselage and canopy
+  g.fillStyle(0x000000, 0.25); g.fillEllipse(c + 2, c + 1, 34, 18);
+  g.fillStyle(body); g.fillEllipse(c + 1, c, 32, 16);
+  g.fillStyle(0x9fd8ff, 0.9); g.fillEllipse(c + 10, c, 10, 9);
+  g.fillStyle(0x1a1a1a); g.fillRect(c + 15, c - 1.5, 8, 3);
+  if (look === 'b4' || look === 'a4') { g.lineStyle(2, look === 'a4' ? 0xff8a3d : 0x5ec8ff, 0.9); g.strokeEllipse(c + 1, c, 32, 16); }
 }
 
 /** Motor Pool vehicles: jeeps early, tanks on path A, AA jeeps and strike buggies on path B. */

@@ -62,6 +62,7 @@ export function encodeEvents(events: SimEvent[]): Record<string, unknown>[] {
       case 'stun': out.push({ y: 'stun', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
       case 'towerStun': out.push({ y: 'towerStun', t: e.tower.id, s: r1(e.seconds) }); break;
       case 'enrage': out.push({ y: 'enrage', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
+      case 'heliFire': out.push({ y: 'heliFire', t: e.tower.id, x: r1(e.x), z: r1(e.y), s: e.splash }); break;
       case 'bossSkill': out.push({ y: 'bossSkill', i: e.enemy.id, d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y), k: e.skill, n: e.name, s: e.stage, r: Math.round(e.radius), wu: e.windup }); break;
       case 'unitDeploy': out.push({ y: 'unitDeploy', u: e.unit.id, x: r1(e.unit.x), z: r1(e.unit.y) }); break;
       case 'unitFire': out.push({ y: 'unitFire', u: e.unit.id, x: r1(e.x), z: r1(e.y), s: e.splash }); break;
@@ -87,7 +88,8 @@ export function encodeSnapshot(w: World, n: number, speedIndex: number, events: 
     g: w.wallets.map((x) => x.gold), kl: w.kills, tl: w.towersLost, te: w.wallets.map((x) => x.totalEarned), l: w.wallets[0].lives, w: w.wave, cs: w.canStartWave() ? 1 : 0, eb: w.earlyBonusNow(), st: w.status, sp: speedIndex,
     ws: w.waves.active.length,
     T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
-      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned, Math.ceil(t.abilityCd * 10), t.boost > 0 ? Math.ceil(t.boost * 10) : 0]),
+      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned, Math.ceil(t.abilityCd * 10), t.boost > 0 ? Math.ceil(t.boost * 10) : 0,
+      ...(t.heli ? [ri(t.heli.x), ri(t.heli.y), ri(t.heli.gx), ri(t.heli.gy)] : [])]),
     E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), r1(e.shred),
       (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0) | (e.cloak > 0 ? 32 : 0) | (e.haste > 0 ? 64 : 0),
       e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, r1(e.armor), Math.ceil(e.shield), Math.round(e.maxShield), e.enraged ? 1 : 0]),
@@ -142,6 +144,12 @@ export class Mirror {
     for (const sh of this.w.enemyShots) { const g = this.goals.get(sh); if (g) { sh.x += (g.x - sh.x) * k; sh.y += (g.y - sh.y) * k; } }
     if (this.w.waveTimer > 0) this.w.waveTimer = Math.max(0, this.w.waveTimer - dt);
     for (const t of this.w.towers) { t.lastHit += dt; if (t.stun > 0) t.stun -= dt; if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt); if (t.boost > 0) t.boost = Math.max(0, t.boost - dt); }
+    for (const t of this.w.towers) {
+      const h = t.heli, g = h && this.goals.get(h);
+      if (!h || !g) continue;
+      h.x += (g.x - h.x) * k; h.y += (g.y - h.y) * k;
+      if (Math.hypot(h.gx - h.x, h.gy - h.y) > 4) h.heading = Math.atan2(h.gy - h.y, h.gx - h.x);
+    }
     for (const u of this.w.units) { const g = this.goals.get(u); if (g) { u.x += (g.x - u.x) * k; u.y += (g.y - u.y) * k; } u.hitFlash += dt; }
   }
 
@@ -151,7 +159,7 @@ export class Mirror {
     const w = this.w, seen = new Set<number>();
     const towerAt = (w as unknown as { towerAt: Map<string, Tower> }).towerAt;
     for (const r of rows) {
-      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0, abilityCd = 0, boost = 0] = r;
+      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0, abilityCd = 0, boost = 0, hx, hy, hgx, hgy] = r;
       seen.add(id);
       let t = this.towerById(id);
       const type = TOWER_ORDER[ti];
@@ -162,6 +170,7 @@ export class Mirror {
           id, def, type, owner, tiers: [a, b], stats: computeStats(def, [a, b]), col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
           hp, maxHp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested, fresh: !!fresh, angle: angle / 100,
           kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0, earned, home: -1, deployCd: 0, abilityCd: 0, boost: 0, boostMul: 1, jam: 0,
+          heli: hx === undefined ? null : { x: hx, y: hy, gx: hgx, gy: hgy, heading: -Math.PI / 2 },
         };
         w.towers.push(t);
         towerAt.set(`${col},${row}`, t);
@@ -170,6 +179,7 @@ export class Mirror {
       t.owner = owner; t.hp = hp; t.maxHp = maxHp; t.mode = TARGET_MODES[mode] as TargetMode; t.angle = angle / 100;
       t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh; t.earned = earned; t.abilityCd = abilityCd / 10; t.boost = boost / 10;
       if (hit) t.lastHit = 0;
+      if (t.heli && hx !== undefined) { this.goals.set(t.heli, { x: hx, y: hy }); t.heli.gx = hgx; t.heli.gy = hgy; }
     }
     for (let i = w.towers.length - 1; i >= 0; i--) {
       const t = w.towers[i];
@@ -289,6 +299,7 @@ export class Mirror {
         case 'intercept': if (t) out.push({ type: 'intercept', tower: t, x: num(v.x), y: num(v.z) }); break;
         case 'towerStun': if (t) out.push({ type: 'towerStun', tower: t, seconds: num(v.s) }); break;
         case 'enrage': out.push({ type: 'enrage', enemy: fake(v.d, v.x, v.z) }); break;
+        case 'heliFire': if (t) out.push({ type: 'heliFire', tower: t, x: num(v.x), y: num(v.z), splash: num(v.s) }); break;
         case 'bossSkill': {
           const real = this.w.enemies.find((q) => q.id === v.i && q.alive);
           out.push({ type: 'bossSkill', enemy: real ?? fake(v.d, v.x, v.z), skill: v.k as 'smoke', name: String(v.n ?? ''), stage: v.s as 'fire', radius: num(v.r), windup: num(v.wu) });

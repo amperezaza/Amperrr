@@ -59,6 +59,9 @@ export interface Enemy {
   hasteMul: number;
 }
 
+/** The Chopper Pad's helicopter: where it is, where it is flying to, and which way it faces. */
+export interface Heli { x: number; y: number; gx: number; gy: number; heading: number }
+
 export interface Tower {
   id: number;
   def: TowerDef;
@@ -114,6 +117,8 @@ export interface Tower {
   boostMul: number;
   /** Jammed by a boss Lockdown: fires at half speed. */
   jam: number;
+  /** Chopper Pad only. */
+  heli: Heli | null;
 }
 
 /** A vehicle sent by a Motor Pool. It drives from near its garage back up the road toward the enemy spawn. */
@@ -190,6 +195,7 @@ export type SimEvent =
   | { type: 'emp'; x: number; y: number; radius: number }
   | { type: 'towerStun'; tower: Tower; seconds: number }
   | { type: 'enrage'; enemy: Enemy }
+  | { type: 'heliFire'; tower: Tower; x: number; y: number; splash: number }
   | { type: 'bossSkill'; enemy: Enemy; skill: BossSkillId; name: string; stage: 'windup' | 'fire' | 'cancel'; radius: number; windup: number }
   | { type: 'intercept'; tower: Tower; x: number; y: number }
   | { type: 'stun'; enemy: Enemy }

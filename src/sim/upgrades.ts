@@ -94,6 +94,7 @@ const NUMERIC_LABELS: { key: NumericStat; label: string; fmt: (v: number) => str
   { key: 'unitEvery', label: 'Deploy every', fmt: (v) => `${r1(v)}s` },
   { key: 'unitRam', label: 'Ram', fmt: (v) => `${r0(v)}/s` },
   { key: 'unitRange', label: 'Gun range', fmt: r0, show: () => false },
+  { key: 'unitSpeed', label: 'Flight speed', fmt: r0, show: (s) => s.unitSpeed > 0 && s.unitHp === 0 },
 ];
 const FLAG_LABELS: { key: keyof TowerStats; on: string; off?: string }[] = [
   { key: 'hitsAir', on: 'Hits air', off: 'Can’t hit air' },

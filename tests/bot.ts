@@ -117,6 +117,8 @@ export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowe
       if (upgrade) for (const t of w.towers) { const n = nextUp(t); if (n && (!up || n[1] < up.c)) up = { t, p: n[0], c: n[1] }; }
       const wantBuild = w.towers.length < maxTowers && (w.towers.length < 4 + w.wave / 2 || !up);
       if (wantBuild) {
+        const lim = TOWERS[type].limit;
+        if (lim !== undefined && w.countOwned(type) >= lim) { next++; continue; } // at the build limit: skip to the next plan item
         if (w.economy.gold < cost) break;
         const tile = bestTile(w, 140);
         const t = tile ? w.placeTower(type, tile[0], tile[1]) : null;

@@ -12,7 +12,7 @@ const FIXED_ENEMIES = new Set(['drone']);
 const FLY_LIFT = 10;
 const SPINNING_TOWERS = new Set(['tesla', 'relay']);
 /** Towers whose head never turns. */
-const FIXED_TOWERS = new Set(['depot']);
+const FIXED_TOWERS = new Set(['depot', 'heli']);
 
 /**
  * Keeps Phaser sprites in sync with simulation entities. Sprites are pooled and
@@ -24,6 +24,7 @@ export class Views {
   private readonly projViews = new Map<number, SpriteView>();
   private readonly shotViews = new Map<number, SpriteView>();
   private readonly unitViews = new Map<number, SpriteView & { look: string }>();
+  private readonly heliViews = new Map<number, { body: Phaser.GameObjects.Image; rotor: Phaser.GameObjects.Image; seen: number; look: string; spin: number }>();
   private readonly spritePool: Phaser.GameObjects.Image[] = [];
   private readonly bars: Phaser.GameObjects.Graphics;
   private readonly shadows: Phaser.GameObjects.Graphics;
@@ -136,6 +137,30 @@ export class Views {
       this.drawUnit(u, v.sprite);
     }
     for (const [id, v] of this.unitViews) if (v.seen !== f) { this.give(v.sprite); this.unitViews.delete(id); }
+
+    for (const t of world.towers) {
+      const h = t.heli;
+      if (!h || !t.alive) continue;
+      const look = headLook(t.tiers);
+      let v = this.heliViews.get(t.id);
+      if (!v) {
+        v = { body: this.take(`heli-${look}`, 30), rotor: this.take('heli-rotor', 31), seen: f, look, spin: 0 };
+        v.body.setRotation(h.heading);
+        this.heliViews.set(t.id, v);
+      }
+      v.seen = f;
+      if (v.look !== look) { v.look = look; v.body.setTexture(`heli-${look}`); }
+      const moving = Math.hypot(h.gx - h.x, h.gy - h.y) > 4;
+      const bob = Math.sin(this.clock * 3 + t.id) * 2;
+      const face = moving ? h.heading : t.angle;
+      v.body.rotation = Phaser.Math.Angle.RotateTo(v.body.rotation, face, 0.15);
+      v.body.setPosition(h.x, h.y - 14 + bob).setDepth(30 + h.y * 0.001);
+      if (t.stun > 0) v.body.setTint(0x7fc8ff); else if (t.owner === 1) v.body.setTint(0xd8f0ff); else v.body.clearTint();
+      v.spin += (t.stun > 0 ? 0.1 : 0.6);
+      v.rotor.setPosition(h.x, h.y - 16 + bob).setRotation(v.spin).setDepth(30.5 + h.y * 0.001);
+      const b = this.shadows; b.fillStyle(0x000000, 0.22); b.fillEllipse(h.x + 4, h.y + 8, 34, 14);
+    }
+    for (const [id, v] of this.heliViews) if (v.seen !== f) { this.give(v.body); this.give(v.rotor); this.heliViews.delete(id); }
   }
 
   private drawUnit(u: Unit, s: Phaser.GameObjects.Image): void {

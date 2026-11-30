@@ -62,6 +62,17 @@ Selecting a tower swaps the shop for the tower view (✕ or Esc goes back): HP a
 - **Supply Depot** (200, unlock at rank 5 or 200 coins): no attack. Pays its owner cash every time a wave is cleared (45 at base, up to 390 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 6 at most.
 - **Motor Pool** (300, unlock at rank 9 or 350 coins): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
 
+## Chopper Pad (movable helicopter)
+
+The Chopper Pad ($300, unlocks at rank 11 or for 450 coins, 2 per player) launches a helicopter that fights from wherever it is flying. It starts over the nearest road. **Select the pad (or tap the helicopter), then tap anywhere on the map to send it there.** Its range circle follows the helicopter, and an X marks where it is heading.
+
+- **Path A Gunship:** Heavy Guns, Rocket Pods (splash), Guided Missiles (+50% vs bosses), Attack Gunship (double damage, two targets).
+- **Path B Avionics:** Turbo Rotors (faster, more range), Thermal Sight (sees stealth), Flares and AA (hits flyers), Air Superiority.
+
+If the pad is destroyed, the helicopter goes with it. In co-op only the owner can fly it, and the partner sees it move.
+
+Bot check: the bot can't move the helicopter, so for the bot a Chopper Pad is worse value than more rifles (with one pad it reached wave 10 on Regular instead of 12 to 15). Its value is moving it to where the trouble is, which only a player does. It doesn't win on its own or in any two-tower pair.
+
 ## Boss skills
 
 Every boss and mini-boss has its own skills on a cooldown. Before a skill fires, a flashing ring and the skill name appear over the boss for 1 to 2 seconds. **Stun the boss during that warning to cancel the skill** (Cryo, Tesla, Flash Freeze and Overload all work). Below half health a boss enters **phase 2**: it unlocks a second skill and uses its first one more often.

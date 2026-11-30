@@ -27,12 +27,12 @@ export class ArmoryScene extends Phaser.Scene {
 
     // Towers
     const x0 = 70, w = 760;
-    this.page.add(panel(this, x0, 170, w, 450));
+    this.page.add(panel(this, x0, 170, w, 470));
     this.page.add(text(this, x0 + 20, 184, 'Towers', 22, COLORS.text, { fontStyle: 'bold' }));
     TOWER_ORDER.forEach((id, i) => {
       const def = TOWERS[id];
       const col = i % 2, row = Math.floor(i / 2);
-      const x = x0 + 20 + col * 370, y = 220 + row * 66;
+      const x = x0 + 20 + col * 370, y = 216 + row * 59;
       const owned = isUnlocked(id), price = TOWER_PRICES[id];
       this.page.add(this.add.image(x + 26, y + 30, 'base-0-0').setScale(0.62).setAlpha(owned ? 1 : 0.5));
       this.page.add(this.add.image(x + 26, y + 29, `head-${id}-0`).setScale(0.62).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.5));

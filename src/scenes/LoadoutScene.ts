@@ -42,20 +42,20 @@ export class LoadoutScene extends Phaser.Scene {
 
     // All towers
     TOWER_ORDER.forEach((id, i) => {
-      const def = TOWERS[id], col = i % 6, row = Math.floor(i / 6);
-      const x = 70 + col * 192, y = 262 + row * 172;
+      const def = TOWERS[id], col = i % 7, row = Math.floor(i / 7);
+      const x = 56 + col * 168, y = 262 + row * 172;
       const owned = isUnlocked(id), inLoadout = cur.includes(id);
-      this.page.add(panel(this, x, y, 178, 160));
+      this.page.add(panel(this, x, y, 158, 160));
       this.page.add(this.add.image(x + 34, y + 40, 'base-0-0').setScale(0.7).setAlpha(owned ? 1 : 0.4));
       this.page.add(this.add.image(x + 34, y + 39, `head-${id}-0`).setScale(0.7).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.4));
-      this.page.add(text(this, x + 66, y + 16, def.name, 14, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold', wordWrap: { width: 104 } }));
-      this.page.add(text(this, x + 12, y + 78, def.role, 12, COLORS.muted, { wordWrap: { width: 156 } }));
+      this.page.add(text(this, x + 66, y + 16, def.name, 14, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold', wordWrap: { width: 86 } }));
+      this.page.add(text(this, x + 12, y + 78, def.role, 12, COLORS.muted, { wordWrap: { width: 136 } }));
       if (!owned) {
-        this.page.add(text(this, x + 89, y + 128, `Rank ${TOWER_RANKS[id]} or ${TOWER_PRICES[id]} coins`, 12, COLORS.gold).setOrigin(0.5));
+        this.page.add(text(this, x + 79, y + 128, `Rank ${TOWER_RANKS[id]} or ${TOWER_PRICES[id]} coins`, 12, COLORS.gold).setOrigin(0.5));
         return;
       }
-      const b = new Button(this, x + 89, y + 128, inLoadout ? 'Remove' : 'Add', () => { sfx.play(toggleLoadout(id) ? 'click' : 'error'); this.draw(); },
-        { width: 150, height: 38, fontSize: 15, color: inLoadout ? 0x7a3c46 : 0x3c7a4a });
+      const b = new Button(this, x + 79, y + 128, inLoadout ? 'Remove' : 'Add', () => { sfx.play(toggleLoadout(id) ? 'click' : 'error'); this.draw(); },
+        { width: 136, height: 38, fontSize: 15, color: inLoadout ? 0x7a3c46 : 0x3c7a4a });
       b.setEnabled(inLoadout ? cur.length > 1 : cur.length < slots);
       b.setActiveState(inLoadout);
       this.page.add(b);

@@ -4,9 +4,9 @@
  * has no per-tower upgrade code. Path rule: only ONE path may go past tier 2
  * (so a tower ends at 4/2, 2/4 or anything below), see src/sim/upgrades.ts.
  */
-export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun' | 'depot' | 'garage';
-/** income = makes cash (Supply Depot); summon = sends units down the road (Motor Pool). */
-export type TowerKind = 'projectile' | 'chain' | 'hitscan' | 'pellets' | 'support' | 'rail' | 'income' | 'summon';
+export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun' | 'depot' | 'garage' | 'heli';
+/** income = makes cash (Supply Depot); summon = sends units down the road (Motor Pool); air = a helicopter you can move (Chopper Pad). */
+export type TowerKind = 'projectile' | 'chain' | 'hitscan' | 'pellets' | 'support' | 'rail' | 'income' | 'summon' | 'air';
 export type DamageType = 'bullet' | 'explosive' | 'energy' | 'cold' | 'fire';
 
 export interface TowerStats {
@@ -365,6 +365,25 @@ export const TOWERS: Record<TowerId, TowerDef> = {
       ] },
     ],
   },
+  heli: {
+    id: 'heli', name: 'Chopper Pad', role: 'A helicopter you can move anywhere', strong: 'Covering gaps, chasing leaks, any spot on the map', weak: 'Low damage for its price until upgraded',
+    kind: 'air', color: 0x4e5a66, accent: 0x9fd8ff, cost: 300, defaultTargeting: 'first', limit: 2,
+    base: { hp: 220, range: 110, damage: 12, fireRate: 3, unitSpeed: 120 },
+    paths: [
+      { name: 'Gunship', blurb: 'More firepower', tiers: [
+        up('Heavy Guns', 200, '+5 damage, ignores 2 armor.', { add: { damage: 5, armorPierce: 2 } }),
+        up('Rocket Pods', 420, 'Rockets: +8 damage and small splash.', { add: { damage: 8, splash: 35 } }),
+        up('Guided Missiles', 950, '+30 damage, +50% vs bosses, a bit slower.', { add: { damage: 30, bossBonus: 0.5 }, mul: { fireRate: 0.8 } }),
+        up('Attack Gunship', 1900, 'Double damage and fires at two targets.', { mul: { damage: 2 }, add: { multishot: 1 } }),
+      ] },
+      { name: 'Avionics', blurb: 'Faster, sees more', tiers: [
+        up('Turbo Rotors', 150, 'Flies 60% faster, +15 range.', { add: { unitSpeed: 72, range: 15 } }),
+        up('Thermal Sight', 300, 'Sees stealth enemies.', { set: { detect: true } }),
+        up('Flares and AA', 750, 'Hits flying enemies (+50% vs air) and fires 40% faster.', { set: { hitsAir: true }, add: { airBonus: 0.5 }, mul: { fireRate: 1.4 } }),
+        up('Air Superiority', 1500, '+40 range, fires 50% faster, +6 damage.', { add: { range: 40, damage: 6 }, mul: { fireRate: 1.5 } }),
+      ] },
+    ],
+  },
 };
 
-export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun', 'depot', 'garage'];
+export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun', 'depot', 'garage', 'heli'];

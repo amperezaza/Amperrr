@@ -29,11 +29,11 @@ export interface Meta {
 export const STARTER_TOWERS: TowerId[] = ['rifle'];
 /** Coin price of each locked tower (or reach its rank to get it free). */
 export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
-  mortar: 80, flak: 100, marksman: 120, cryo: 100, depot: 200, gatling: 180, breacher: 180, tesla: 250, garage: 350, relay: 300, railgun: 600,
+  mortar: 80, flak: 100, marksman: 120, cryo: 100, depot: 200, gatling: 180, breacher: 180, tesla: 250, garage: 350, relay: 300, railgun: 600, heli: 450,
 };
 /** Rank at which each locked tower unlocks for free. */
 export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
-  mortar: 2, flak: 3, marksman: 3, cryo: 4, depot: 5, gatling: 6, breacher: 6, tesla: 8, garage: 9, relay: 10, railgun: 12,
+  mortar: 2, flak: 3, marksman: 3, cryo: 4, depot: 5, gatling: 6, breacher: 6, tesla: 8, garage: 9, relay: 10, heli: 11, railgun: 12,
 };
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;

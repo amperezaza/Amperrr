@@ -9,7 +9,7 @@ import { Session, type NetSetup } from '../core/session';
 import { getLobby } from '../net/room';
 import { encodeEvents, encodeSnapshot, type Snapshot } from '../net/snapshot';
 import type { TowerId } from '../config/towers';
-import type { Enemy, TargetMode } from '../sim/types';
+import type { Enemy, TargetMode, Tower } from '../sim/types';
 import type { BossSkillId } from '../config/enemies';
 import { settings } from '../core/storage';
 import { Effects } from '../render/Effects';
@@ -20,7 +20,7 @@ import { TARGET_MODES } from '../sim/types';
 import { text } from '../ui/theme';
 
 const FIRE_SOUND: Record<string, SfxName> = {
-  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'rifle',
+  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'rifle', heli: 'gatling',
 };
 
 /** Range drawn for a tower type before it is built (aura radius for support). */
@@ -142,6 +142,7 @@ export class GameScene extends Phaser.Scene {
         case 'target': if (tower && TARGET_MODES.includes(c.m as TargetMode)) w.setTargeting(tower, c.m as TargetMode); break;
         case 'wave': this.startWave(); break;
         case 'ab': if (tower) w.useAbility(tower); break;
+        case 'heli': if (tower) w.moveHeli(tower, Number(c.x), Number(c.y)); break;
         case 'speed': s.setSpeedIndex(Number(c.v)); break;
       }
     });
@@ -225,6 +226,11 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       this.pendingTouch = null;
+      // Tapping a helicopter selects its pad; with your pad selected, tapping open ground sends the chopper there.
+      const heli = !s.buildType ? this.heliAt(p.x, p.y) : null;
+      if (heli) { s.select(heli); return; }
+      const sel = s.selected;
+      if (!s.buildType && !existing && sel?.heli && sel.alive && sel.owner === s.world.activePlayer) { this.moveHeli(sel, p.x, p.y); return; }
       s.select(existing ?? null);
     });
     this.input.mouse?.disableContextMenu();
@@ -311,6 +317,24 @@ export class GameScene extends Phaser.Scene {
 
 
   /** Uses the selected tower's ability (unlocked at tier 3). */
+  private heliAt(x: number, y: number): Tower | null {
+    let best: Tower | null = null, bestD = 30 * 30;
+    for (const t of this.session.world.towers) {
+      if (!t.heli) continue;
+      const d = (t.heli.x - x) ** 2 + (t.heli.y - y) ** 2;
+      if (d < bestD) { bestD = d; best = t; }
+    }
+    return best;
+  }
+
+  moveHeli(t: Tower, x: number, y: number): void {
+    const s = this.session;
+    if (!s.world.moveHeli(t, x, y)) return;
+    if (s.isGuest) this.sendCmd({ c: 'heli', id: t.id, x: Math.round(x), y: Math.round(y) });
+    this.fx.ring(t.heli!.gx, t.heli!.gy, 22, 0x9fd8ff, 350);
+    sfx.play('click');
+  }
+
   useAbility(): void {
     const s = this.session, t = s.selected;
     if (!t) return;
@@ -591,6 +615,14 @@ export class GameScene extends Phaser.Scene {
         if (e.splash > 0) { fx.ring(e.x, e.y, e.splash, 0xff8a3d, 220); fx.smoke(e.x, e.y, 1); }
         else fx.sparks(e.x, e.y, 0xffe27a, 2);
         break;
+      case 'heliFire': {
+        const h = e.tower.heli;
+        if (!h) break;
+        fx.tracer(h.x, h.y, e.x, e.y, e.splash > 0 ? 0xff9a4d : 0xbfe8ff, e.splash > 0 ? 3 : 1.5);
+        if (e.splash > 0) { fx.ring(e.x, e.y, e.splash, 0xff8a3d, 220); fx.smoke(e.x, e.y, 1); }
+        else fx.sparks(e.x, e.y, 0xbfe8ff, 2);
+        break;
+      }
       case 'unitLost':
         fx.explosion(e.x, e.y, 26, 0xffa35d);
         if (e.crushed) fx.floatText(e.x, e.y - 14, 'CRUSHED', '#ff9a6a', 12);
@@ -680,8 +712,16 @@ export class GameScene extends Phaser.Scene {
     if (sel) {
       const range = w.range(sel);
       const col = sel.def.kind === 'support' ? 0x5ec8ff : 0xffffff;
-      g.fillStyle(col, 0.08); g.fillCircle(sel.x, sel.y, range);
-      g.lineStyle(2, col, 0.5); g.strokeCircle(sel.x, sel.y, range);
+      const h = sel.heli, cx = h ? h.x : sel.x, cy = h ? h.y : sel.y;
+      g.fillStyle(col, 0.08); g.fillCircle(cx, cy, range);
+      g.lineStyle(2, col, 0.5); g.strokeCircle(cx, cy, range);
+      if (h) {
+        // Where the chopper is heading, and a link back to its pad.
+        g.lineStyle(2, 0x9fd8ff, 0.35); g.lineBetween(sel.x, sel.y, h.x, h.y);
+        if (Math.hypot(h.gx - h.x, h.gy - h.y) > 4) { g.lineStyle(2, 0x9fd8ff, 0.8); g.lineBetween(h.x, h.y, h.gx, h.gy); }
+        g.lineStyle(3, 0x9fd8ff, 0.9);
+        g.lineBetween(h.gx - 8, h.gy - 8, h.gx + 8, h.gy + 8); g.lineBetween(h.gx - 8, h.gy + 8, h.gx + 8, h.gy - 8);
+      }
       const aura = sel.stats.auraRadius;
       if (aura > 0 && sel.def.kind !== 'support') { g.lineStyle(2, 0x5ec8ff, 0.5); g.strokeCircle(sel.x, sel.y, aura); }
       if (sel.def.kind === 'support') for (const t of w.towers) if (t !== sel && (t.x - sel.x) ** 2 + (t.y - sel.y) ** 2 <= range * range) { g.lineStyle(2, 0x5ec8ff, 0.7); g.strokeCircle(t.x, t.y, 26); }
