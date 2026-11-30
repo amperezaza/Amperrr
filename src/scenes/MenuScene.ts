@@ -44,7 +44,7 @@ export class MenuScene extends Phaser.Scene {
       new Button(this, cx, 440, 'How to Play', () => this.showHelp(), { width: 280, height: 54 }),
       new Button(this, cx, 508, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 280, height: 54 }),
     ]);
-    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-5 towers • Space wave • F speed • U upgrade • T target • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
+    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-0 towers • Space wave • F speed • Q/E upgrade path A/B • T target • R repair • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
   }
 
   private showMaps(): void {
@@ -90,18 +90,18 @@ export class MenuScene extends Phaser.Scene {
     this.page.add(panel(this, x, 290, w, 330));
     const lines = [
       'Enemy forces advance along the road toward your base. Each one that gets through costs lives.',
-      'Build towers on open ground. Select a tower to upgrade, repair, retarget or sell it.',
-      'Some enemies attack your towers: Sappers up close, Rocketeers and Grenadiers from range,',
-      'Kamikaze drones explode on them. Towers have HP and are destroyed at zero. Repair them, or',
-      'use a Command Relay to repair, buff and reveal Ghosts (stealth) for nearby towers.',
+      'Every tower has two upgrade paths of 4 tiers. Both can reach tier 2, but only one can go higher: choose a specialty.',
+      'No tower beats everything. Flyers need anti-air, Ghosts need detection, armor needs piercing or shred,',
+      'Shock Troopers shrug off Tesla, and some enemies attack your towers. Read the wave preview and build counters.',
+      'Combine roles: slows and marks boost other towers, Relays buff, repair and reveal stealth nearby.',
       'Bosses: Siege Walker (waves 7, 13, 15), Warlord (10) and the Juggernaut (20), whose EMP disables towers.',
     ];
     this.page.add(text(this, x + 24, 306, lines.map((l) => `•  ${l}`).join('\n'), 17, COLORS.text, { lineSpacing: 8, wordWrap: { width: w - 48 } }));
     TOWER_ORDER.forEach((id, i) => {
-      const tx = x + 56 + i * ((w - 112) / 8), ty = 500;
-      this.page.add(this.add.image(tx, ty, 'base-0').setScale(0.8));
+      const tx = x + 50 + i * ((w - 100) / 9), ty = 522;
+      this.page.add(this.add.image(tx, ty, 'base-0-0').setScale(0.8));
       this.page.add(this.add.image(tx, ty, `head-${id}-0`).setScale(0.8).setRotation(-Math.PI / 2));
-      this.page.add(text(this, tx, ty + 30, `${TOWERS[id].name}\n${TOWERS[id].role}`, 11, COLORS.muted, { align: 'center', wordWrap: { width: 100 } }).setOrigin(0.5, 0));
+      this.page.add(text(this, tx, ty + 30, `${TOWERS[id].name}\n${TOWERS[id].role}`, 11, COLORS.muted, { align: 'center', wordWrap: { width: 92 } }).setOrigin(0.5, 0));
     });
     this.page.add(new Button(this, GAME_WIDTH / 2, 660, 'Back', () => this.showMain(), { width: 200, height: 48 }));
   }

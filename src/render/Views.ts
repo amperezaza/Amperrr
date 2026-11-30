@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
 import type { Enemy, EnemyShot, Projectile, Tower } from '../sim/types';
 import type { World } from '../sim/World';
+import { headLook } from './textures';
 
 interface EnemyView { sprite: Phaser.GameObjects.Image; seen: number; bob: number }
-interface TowerView { base: Phaser.GameObjects.Image; head: Phaser.GameObjects.Image; stun: Phaser.GameObjects.Image | null; level: number; seen: number; recoil: number }
+interface TowerView { base: Phaser.GameObjects.Image; head: Phaser.GameObjects.Image; stun: Phaser.GameObjects.Image | null; look: string; seen: number; recoil: number }
 interface SpriteView { sprite: Phaser.GameObjects.Image; seen: number }
 
 const FIXED_ENEMIES = new Set(['drone']);
+/** Flying enemies hover above the road. */
+const FLY_LIFT = 10;
 const SPINNING_TOWERS = new Set(['tesla', 'relay']);
 
 /**
@@ -20,11 +23,13 @@ export class Views {
   private readonly shotViews = new Map<number, SpriteView>();
   private readonly spritePool: Phaser.GameObjects.Image[] = [];
   private readonly bars: Phaser.GameObjects.Graphics;
+  private readonly shadows: Phaser.GameObjects.Graphics;
   private frame = 0;
   private clock = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.bars = scene.add.graphics().setDepth(25);
+    this.shadows = scene.add.graphics().setDepth(9);
   }
 
   private take(texture: string, depth: number): Phaser.GameObjects.Image {
@@ -40,11 +45,12 @@ export class Views {
     this.clock += dt;
     const bars = this.bars;
     bars.clear();
+    this.shadows.clear();
 
     for (const t of world.towers) {
       let v = this.towerViews.get(t.id);
       if (!v) {
-        v = { base: this.take('base-0', 5 + t.row * 0.01), head: this.take(`head-${t.type}-0`, 6 + t.row * 0.01), stun: null, level: -1, seen: f, recoil: 0 };
+        v = { base: this.take('base-0-0', 5 + t.row * 0.01), head: this.take(`head-${t.type}-0`, 6 + t.row * 0.01), stun: null, look: '', seen: f, recoil: 0 };
         v.base.setPosition(t.x, t.y + 2);
         v.head.setPosition(t.x, t.y);
         v.base.setScale(0.2); v.head.setScale(0.2);
@@ -52,10 +58,11 @@ export class Views {
         this.towerViews.set(t.id, v);
       }
       v.seen = f;
-      if (v.level !== t.level) {
-        v.level = t.level;
-        v.base.setTexture(`base-${t.level}`);
-        v.head.setTexture(`head-${t.type}-${t.level}`);
+      const look = `${t.tiers[0]}${t.tiers[1]}`;
+      if (v.look !== look) {
+        v.look = look;
+        v.base.setTexture(`base-${t.tiers[0]}-${t.tiers[1]}`);
+        v.head.setTexture(`head-${t.type}-${headLook(t.tiers)}`);
       }
       const spinning = SPINNING_TOWERS.has(t.type);
       if (t.stun > 0) {
@@ -117,8 +124,10 @@ export class Views {
       const a = Math.atan2(e.targetTower.y - e.y, e.targetTower.x - e.x), k = Math.sin((e.attackAnim / 0.18) * Math.PI) * 10;
       lx = Math.cos(a) * k; ly = Math.sin(a) * k;
     }
-    s.setPosition(e.x + lx, e.y + ly + walk);
-    s.setDepth(10 + e.y * 0.001);
+    const lift = e.def.flying ? FLY_LIFT : 0;
+    s.setPosition(e.x + lx, e.y + ly + walk - lift);
+    s.setDepth((e.def.flying ? 15 : 10) + e.y * 0.001);
+    if (e.def.flying) { const b = this.shadows; b.fillStyle(0x000000, 0.25); b.fillEllipse(e.x, e.y + 4, e.def.radius * 1.6, e.def.radius * 0.7); }
     if (!FIXED_ENEMIES.has(e.def.shape)) {
       // Attackers turn to face their target while firing.
       const face = e.targetTower && e.attackAnim < 0.6 ? Math.atan2(e.targetTower.y - e.y, e.targetTower.x - e.x) : e.heading;
@@ -126,6 +135,9 @@ export class Views {
     } else s.rotation += 0.3;
     if (e.def.stealth) s.setAlpha(0.45 + 0.15 * Math.sin(this.clock * 4 + v.bob));
     if (e.hitFlash < 0.06) s.setTintFill(0xffffff);
+    else if (e.stunTimer > 0) s.setTint(0x7fc8ff);
+    else if (e.burnTimer > 0) s.setTint(0xffa060);
+    else if (e.vulnTimer > 0) s.setTint(0xff9a9a);
     else if (e.speedMul < 1) s.setTint(0x9fe6ff);
     else s.clearTint();
   }
@@ -134,12 +146,14 @@ export class Views {
     const big = e.def.boss || e.def.miniBoss;
     if (e.hp >= e.maxHp && !big) return;
     const w = big ? 60 : Math.max(22, e.def.radius * 2.2), h = big ? 6 : 4;
-    const x = e.x - w / 2, y = e.y - e.def.radius - 12;
+    const x = e.x - w / 2, y = e.y - e.def.radius - 12 - (e.def.flying ? FLY_LIFT : 0);
     const pct = Math.max(0, e.hp / e.maxHp);
     const b = this.bars;
     b.fillStyle(0x000000, 0.6); b.fillRect(x - 1, y - 1, w + 2, h + 2);
     b.fillStyle(e.def.boss ? 0xd94a3b : pct > 0.5 ? 0x7ee08a : pct > 0.25 ? 0xffd34d : 0xff5d73); b.fillRect(x, y, w * pct, h);
-    if (e.armor > 0) { b.fillStyle(0xbfc6d8); b.fillRect(x, y + h + 1, Math.min(w, e.armor * 3), 2); }
+    const armor = Math.max(0, e.armor - e.shred);
+    if (e.armor > 0) { b.fillStyle(0x6a7088); b.fillRect(x, y + h + 1, Math.min(w, e.armor * 3), 2); b.fillStyle(0xbfc6d8); b.fillRect(x, y + h + 1, Math.min(w, armor * 3), 2); }
+    if (e.vulnTimer > 0) { b.fillStyle(0xff5d5d); b.fillTriangle(x - 6, y - 1, x - 2, y + 2, x - 6, y + 5); }
   }
 
   private drawTowerBar(t: Tower): void {

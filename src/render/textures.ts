@@ -1,6 +1,18 @@
 import Phaser from 'phaser';
 import { ENEMIES, type EnemyDef } from '../config/enemies';
 import { TOWERS, TOWER_ORDER, type TowerDef } from '../config/towers';
+import type { Tiers } from '../sim/upgrades';
+
+/** Visual variants for tower heads: base, upgraded, and high tiers of each path. */
+export const HEAD_LOOKS = ['0', '1', 'a3', 'a4', 'b3', 'b4'] as const;
+export type HeadLook = (typeof HEAD_LOOKS)[number];
+export function headLook(t: Tiers): HeadLook {
+  if (t[0] >= 3) return t[0] >= 4 ? 'a4' : 'a3';
+  if (t[1] >= 3) return t[1] >= 4 ? 'b4' : 'b3';
+  return t[0] + t[1] >= 2 ? '1' : '0';
+}
+/** Colors that mark each upgrade path everywhere in the UI. */
+export const PATH_COLORS = [0xff8a3d, 0x5ec8ff] as const;
 
 type G = Phaser.GameObjects.Graphics;
 
@@ -28,29 +40,32 @@ export function generateTextures(scene: Phaser.Scene): void {
     g.lineStyle(3, 0x7fe7ff); g.beginPath(); g.moveTo(14, 1); g.lineTo(6, 13); g.lineTo(13, 13); g.lineTo(9, 23); g.strokePath();
   });
 
-  // Tower bases: concrete pad with sandbags; level chevrons
-  for (let lvl = 0; lvl < 3; lvl++) {
-    bake(`base-${lvl}`, 58, 58, () => {
+  // Tower bases: concrete pad with sandbags; one pip per tier (orange = path A, blue = path B)
+  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) {
+    bake(`base-${a}-${b}`, 58, 58, () => {
       g.fillStyle(0x000000, 0.3); g.fillRoundedRect(5, 8, 50, 50, 8);
-      g.fillStyle(0x6b6a62); g.fillRoundedRect(4, 4, 50, 50, 8);
+      g.fillStyle(a >= 3 || b >= 3 ? 0x5f5e57 : 0x6b6a62); g.fillRoundedRect(4, 4, 50, 50, 8);
       g.fillStyle(0x7d7c73); g.fillRoundedRect(7, 6, 44, 44, 6);
-      // Sandbag ring
       for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        g.fillStyle(i % 2 ? 0xb39b6b : 0xa48c5e); g.fillEllipse(29 + Math.cos(a) * 19, 28 + Math.sin(a) * 19, 11, 8);
+        const ang = (i / 12) * Math.PI * 2;
+        g.fillStyle(i % 2 ? 0xb39b6b : 0xa48c5e); g.fillEllipse(29 + Math.cos(ang) * 19, 28 + Math.sin(ang) * 19, 11, 8);
       }
-      for (let i = 0; i <= lvl; i++) {
-        const x = 21 + i * 8 - lvl * 4 + 4;
-        g.fillStyle(0xffd34d); g.fillTriangle(x - 4, 51, x, 47, x + 4, 51); g.fillRect(x - 4, 51, 8, 2);
-      }
+      const pips: number[] = [];
+      for (let i = 0; i < a; i++) pips.push(PATH_COLORS[0]);
+      for (let i = 0; i < b; i++) pips.push(PATH_COLORS[1]);
+      pips.forEach((c, i) => {
+        const x = 29 - (pips.length - 1) * 3.5 + i * 7;
+        g.fillStyle(0x000000, 0.6); g.fillCircle(x, 51, 3.4); g.fillStyle(c); g.fillCircle(x, 51, 2.5);
+      });
     });
   }
-  for (const id of TOWER_ORDER) for (let lvl = 0; lvl < 3; lvl++) bake(`head-${id}-${lvl}`, 64, 64, () => drawHead(g, TOWERS[id], lvl));
+  for (const id of TOWER_ORDER) for (const look of HEAD_LOOKS) bake(`head-${id}-${look}`, 64, 64, () => drawHead(g, TOWERS[id], look));
 
   // Tower projectiles
   bake('proj-rifle', 12, 4, () => { g.fillStyle(0xfff1a8); g.fillRect(0, 0, 12, 4); });
   bake('proj-gatling', 10, 3, () => { g.fillStyle(0xffd27a); g.fillRect(0, 0, 10, 3); });
   bake('proj-mortar', 16, 16, () => { g.fillStyle(0x2b2a22); g.fillCircle(8, 8, 6); g.fillStyle(0x6d6a55); g.fillCircle(6, 6, 2.5); });
+  bake('proj-flak', 10, 10, () => { g.fillStyle(0x3a3a2a); g.fillCircle(5, 5, 4); g.fillStyle(0xffe08a); g.fillCircle(5, 5, 2); });
   bake('proj-cryo', 18, 10, () => { g.fillStyle(0xbff0ff); g.fillTriangle(0, 5, 12, 0, 12, 10); g.fillStyle(0xffffff); g.fillTriangle(12, 0, 18, 5, 12, 10); });
   // Enemy projectiles
   bake('eshot-bullet', 10, 4, () => { g.fillStyle(0xff8a6a); g.fillRect(0, 0, 10, 4); });
@@ -139,8 +154,26 @@ function drawStar(g: G, cx: number, cy: number, ro: number, ri: number, color: n
   g.fillStyle(color); g.fillPoints(pts, true);
 }
 
-/** Tower heads point right (angle 0); the scene rotates them. */
-function drawHead(g: G, def: TowerDef, lvl: number): void {
+/** Tower heads point right (angle 0); the scene rotates them. High tiers add path-colored details. */
+function drawHead(g: G, def: TowerDef, look: HeadLook): void {
+  const lvl = look === '0' ? 0 : look === '1' ? 1 : 2;
+  drawHeadBase(g, def, lvl);
+  if (look.length < 2) return;
+  const path = look[0] === 'a' ? 0 : 1, top = look[1] === '4', pc = PATH_COLORS[path], cx = 32, cy = 32;
+  if (path === 0) {
+    // Assault look: armor plates and a heavier muzzle.
+    g.fillStyle(0x2b2e33); g.fillRect(cx - 12, cy - 17, 18, 5); g.fillRect(cx - 12, cy + 12, 18, 5);
+    g.fillStyle(pc); g.fillRect(cx - 10, cy - 16, 14, 3); g.fillRect(cx - 10, cy + 13, 14, 3);
+    if (top) { g.fillStyle(pc); g.fillTriangle(cx - 16, cy - 4, cx - 22, cy, cx - 16, cy + 4); g.lineStyle(2, pc, 0.9); g.strokeCircle(cx, cy, 25); }
+  } else {
+    // Tech look: sensor mast and dish.
+    g.lineStyle(2, 0xd8dde6); g.lineBetween(cx - 8, cy, cx - 18, cy - 14);
+    g.fillStyle(pc); g.fillCircle(cx - 18, cy - 14, 4); g.fillStyle(0xffffff, 0.8); g.fillCircle(cx - 19, cy - 15, 1.5);
+    if (top) { g.lineStyle(2, pc, 0.9); g.strokeCircle(cx, cy, 25); g.lineStyle(1, pc, 0.6); g.strokeCircle(cx, cy, 28); }
+  }
+}
+
+function drawHeadBase(g: G, def: TowerDef, lvl: number): void {
   const c = def.color, a = def.accent, steel = 0x2b2e33, cx = 32, cy = 32;
   const turret = (r: number, color = c) => {
     g.fillStyle(0x000000, 0.3); g.fillCircle(cx + 1, cy + 2, r);
@@ -211,6 +244,14 @@ function drawHead(g: G, def: TowerDef, lvl: number): void {
       if (lvl >= 1) { g.fillStyle(a); g.fillRect(cx - 8, cy - 6, 16, 3); }
       if (lvl >= 2) { g.lineStyle(2, a, 0.8); g.strokeCircle(cx, cy - 22, 8); }
       break;
+    case 'flak':
+      g.fillStyle(steel); g.fillRect(cx + 2, cy - 8, 22 + lvl * 2, 5); g.fillRect(cx + 2, cy + 3, 22 + lvl * 2, 5);
+      g.fillStyle(0x1a1a1a); g.fillRect(cx + 20 + lvl * 2, cy - 9, 4, 7); g.fillRect(cx + 20 + lvl * 2, cy + 2, 4, 7);
+      g.fillStyle(0x000000, 0.3); g.fillRoundedRect(cx - 13, cy - 11, 26, 24, 4);
+      g.fillStyle(c); g.fillRoundedRect(cx - 14, cy - 12, 26, 24, 4);
+      g.fillStyle(a); g.fillRect(cx - 10, cy - 2, 12, 4);
+      if (lvl >= 1) { g.fillStyle(0x4a4e55); g.fillRect(cx - 14, cy - 16, 10, 4); }
+      break;
     case 'railgun':
       g.fillStyle(0x23262b); g.fillRect(cx, cy - 7, 30, 4); g.fillRect(cx, cy + 3, 30, 4);
       g.fillStyle(a); g.fillRect(cx + 2, cy - 2, 26 + lvl, 4);
@@ -258,6 +299,19 @@ function drawEnemy(g: G, def: EnemyDef, c: number): void {
       g.fillStyle(col, 0.5); g.fillEllipse(c, c, r * 1.4, r * 2.1);
       soldier(0x2e4a48, 0x1e2e2e, { len: r * 1.2, w: 2 });
       g.fillStyle(col); g.fillRect(c + r * 0.35, c - 3, 3, 2); g.fillRect(c + r * 0.35, c + 1, 3, 2);
+      break;
+    case 'shock':
+      soldier(col, 0x3a3a2a, { len: r * 1.0, w: 4 });
+      g.lineStyle(2, 0x2a2a1a); g.strokeCircle(c, c, r * 0.8);
+      g.fillStyle(0x222222); g.fillRect(c - r * 0.7, c - 3, 5, 6);
+      break;
+    case 'gunship':
+      g.fillStyle(dark); g.fillEllipse(c - r * 0.1, c, r * 2, r * 0.9);
+      g.fillStyle(col); g.fillEllipse(c, c, r * 1.6, r * 0.75);
+      g.fillStyle(0x2b2e33); g.fillRect(c - r * 1.4, c - 2, r * 0.8, 4); g.fillRect(c - r * 1.5, c - r * 0.35, 4, r * 0.7);
+      g.fillStyle(0x9fd8ff, 0.8); g.fillEllipse(c + r * 0.45, c, r * 0.5, r * 0.4);
+      g.fillStyle(0x222222); g.fillRect(c + r * 0.2, c - r * 0.6, r * 0.5, 3); g.fillRect(c + r * 0.2, c + r * 0.6 - 3, r * 0.5, 3);
+      g.lineStyle(2, 0x1a1a1a, 0.7); g.lineBetween(c - r * 1.2, c - r * 1.2, c + r * 1.2, c + r * 1.2); g.lineBetween(c - r * 1.2, c + r * 1.2, c + r * 1.2, c - r * 1.2);
       break;
     case 'brute':
       soldier(col, 0x3a2a20, { len: r * 1.3, w: 6 });

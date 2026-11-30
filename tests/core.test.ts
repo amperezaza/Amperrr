@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ECONOMY, TILE } from '../src/config/game';
 import { MAPS } from '../src/config/maps';
+import { computeStats } from '../src/sim/upgrades';
 import { TOWERS } from '../src/config/towers';
 import { mitigate, pickTarget, slowFactor } from '../src/sim/combat';
 import { Economy } from '../src/sim/economy';
@@ -88,13 +89,21 @@ describe('WaveScheduler', () => {
 });
 
 describe('tower config sanity', () => {
-  it('every level has positive stats', () => {
-    for (const t of Object.values(TOWERS)) for (const l of t.levels) {
-      expect(l.cost).toBeGreaterThan(0);
-      if (t.kind !== 'support') expect(l.damage).toBeGreaterThan(0);
-      expect(l.hp).toBeGreaterThan(0);
-      expect(l.range).toBeGreaterThan(0);
-      expect(l.fireRate).toBeGreaterThan(0);
+  it('every tower has sane base stats and exactly two 4-tier paths', () => {
+    for (const t of Object.values(TOWERS)) {
+      const s = computeStats(t, [0, 0]);
+      expect(t.cost).toBeGreaterThan(0);
+      if (t.kind !== 'support') { expect(s.damage).toBeGreaterThan(0); expect(s.fireRate).toBeGreaterThan(0); expect(s.range).toBeGreaterThan(0); }
+      else expect(s.auraRadius).toBeGreaterThan(0);
+      expect(s.hp).toBeGreaterThan(0);
+      expect(s.hitsAir || s.hitsGround || t.kind === 'support').toBe(true);
+      expect(t.paths).toHaveLength(2);
+      for (const p of t.paths) {
+        expect(p.tiers).toHaveLength(4);
+        for (const u of p.tiers) { expect(u.cost).toBeGreaterThan(0); expect(u.name.length).toBeGreaterThan(0); expect(u.desc.length).toBeGreaterThan(0); }
+        // Higher tiers cost more than the first two.
+        expect(Math.min(p.tiers[2].cost, p.tiers[3].cost)).toBeGreaterThan(Math.max(p.tiers[0].cost, p.tiers[1].cost));
+      }
     }
   });
 });

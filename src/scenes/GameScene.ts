@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { sfx, type SfxName } from '../audio/Sfx';
 import { COLS, MAP_WIDTH, ROWS, TILE, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
-import { TOWERS, TOWER_ORDER } from '../config/towers';
+import { TOWERS, TOWER_ORDER, type TowerDef } from '../config/towers';
+import { computeStats } from '../sim/upgrades';
 import { BOSS_WAVES } from '../config/waves';
 import { Session } from '../core/session';
 import { settings } from '../core/storage';
@@ -14,8 +15,11 @@ import { TARGET_MODES } from '../sim/types';
 import { text } from '../ui/theme';
 
 const FIRE_SOUND: Record<string, SfxName> = {
-  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun',
+  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'rifle',
 };
+
+/** Range drawn for a tower type before it is built (aura radius for support). */
+function previewRange(def: TowerDef): number { const s = computeStats(def, [0, 0]); return def.kind === 'support' ? s.auraRadius : s.range; }
 
 /** Battlefield: owns the simulation, renders it, and handles map input. */
 export class GameScene extends Phaser.Scene {
@@ -53,8 +57,8 @@ export class GameScene extends Phaser.Scene {
 
     this.gridLayer = this.add.graphics().setDepth(1.5);
     this.overlay = this.add.graphics().setDepth(4);
-    this.ghostBase = this.add.image(0, 0, 'base-0').setDepth(6.9).setAlpha(0.6).setVisible(false);
-    this.ghost = this.add.image(0, 0, 'head-spark-0').setDepth(7).setAlpha(0.75).setVisible(false);
+    this.ghostBase = this.add.image(0, 0, 'base-0-0').setDepth(6.9).setAlpha(0.6).setVisible(false);
+    this.ghost = this.add.image(0, 0, 'head-rifle-0').setDepth(7).setAlpha(0.75).setVisible(false);
     this.views = new Views(this);
     this.fx = new Effects(this);
     this.banner = text(this, MAP_WIDTH / 2, 290, '', 46, '#ffffff', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 6 })
@@ -101,22 +105,20 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
 
     const kb = this.input.keyboard!;
-    TOWER_ORDER.forEach((id, i) => kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'][i]}`, () => s.setBuild(id)));
+    const KEYS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'ZERO'];
+    TOWER_ORDER.forEach((id, i) => kb.on(`keydown-${KEYS[i]}`, () => s.setBuild(id)));
     kb.on('keydown-ESC', () => {
       if (s.buildType || s.selected) { s.setBuild(null); s.select(null); } else this.pauseGame();
     });
     kb.on('keydown-P', () => this.pauseGame());
     kb.on('keydown-SPACE', () => this.startWave());
     kb.on('keydown-F', () => s.cycleSpeed());
-    kb.on('keydown-U', () => { if (s.selected) this.upgradeSelected(); });
+    kb.on('keydown-Q', () => { if (s.selected) this.upgradeSelected(0); });
+    kb.on('keydown-E', () => { if (s.selected) this.upgradeSelected(1); });
     kb.on('keydown-DELETE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-BACKSPACE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-T', () => { if (s.selected) this.cycleTargeting(); });
     kb.on('keydown-R', () => { if (s.selected) this.repairSelected(); });
-    kb.on('keydown-SIX', () => s.setBuild(TOWER_ORDER[5]));
-    kb.on('keydown-SEVEN', () => s.setBuild(TOWER_ORDER[6]));
-    kb.on('keydown-EIGHT', () => s.setBuild(TOWER_ORDER[7]));
-    kb.on('keydown-NINE', () => s.setBuild(TOWER_ORDER[8]));
     this.game.events.on(Phaser.Core.Events.BLUR, this.autoPause, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, this.autoPause, this));
   }
@@ -139,19 +141,28 @@ export class GameScene extends Phaser.Scene {
     this.fx.burst(t.x, t.y + 10, 0xd8c59a, 8);
     this.pendingTouch = null;
     // Keep build mode on desktop for quick multi-placement (if still affordable); exit on touch.
-    if (this.input.activePointer.wasTouch || !s.world.economy.canAfford(TOWERS[type].levels[0].cost)) s.setBuild(null);
+    if (this.input.activePointer.wasTouch || !s.world.economy.canAfford(TOWERS[type].cost)) s.setBuild(null);
     this.drawGrid();
   }
 
-  upgradeSelected(): void {
+  /** Buys the next tier on path 0 (A) or 1 (B) of the selected tower. */
+  upgradeSelected(path: 0 | 1): boolean {
     const s = this.session, t = s.selected;
-    if (!t) return;
-    if (s.world.upgradeTower(t)) {
+    if (!t) return false;
+    const check = s.world.canUpgrade(t, path);
+    if (check === 'ok' && s.world.upgradeTower(t, path)) {
+      const color = path === 0 ? 0xff8a3d : 0x5ec8ff;
       sfx.play('upgrade');
-      this.fx.ring(t.x, t.y, 40, 0xffd34d, 400);
-      this.fx.burst(t.x, t.y, 0xffd34d, 14);
+      this.fx.ring(t.x, t.y, 40, color, 400);
+      this.fx.burst(t.x, t.y, color, 14);
+      this.fx.floatText(t.x, t.y - 26, t.def.paths[path].tiers[t.tiers[path] - 1].name, '#ffe9a8', 13);
       s.emit('select', t);
-    } else sfx.play('error');
+      return true;
+    }
+    sfx.play('error');
+    const msg = check === 'locked' ? 'Path locked' : check === 'max' ? 'Path maxed' : check === 'gold' ? 'Not enough cash' : '';
+    if (msg) this.fx.floatText(t.x, t.y - 26, msg, '#ff6b7f', 13);
+    return false;
   }
 
   sellSelected(): void {
@@ -222,6 +233,9 @@ export class GameScene extends Phaser.Scene {
           fx.burst(e.x, e.y, 0xff8a3d, 10);
           fx.smoke(e.x, e.y, 2);
           sfx.play('boom');
+        } else if (e.tower.type === 'flak') {
+          fx.ring(e.x, e.y, e.splash, 0xffe08a, 200);
+          fx.smoke(e.x, e.y, 1);
         } else if (e.tower.type === 'cryo') {
           fx.sparks(e.x, e.y, 0xbff0ff, 6);
           if (e.splash > 0) fx.ring(e.x, e.y, e.splash, 0x9fe6ff, 260);
@@ -229,7 +243,16 @@ export class GameScene extends Phaser.Scene {
           fx.sparks(e.x, e.y, 0xffe27a, 2);
         }
         break;
+      case 'intercept':
+        fx.tracer(e.tower.x, e.tower.y, e.x, e.y, 0xffe08a, 2);
+        fx.burst(e.x, e.y, 0xffe08a, 8);
+        fx.floatText(e.x, e.y - 12, 'INTERCEPTED', '#ffe08a', 11);
+        break;
+      case 'stun':
+        fx.ring(e.enemy.x, e.enemy.y, e.enemy.def.radius + 10, 0x9fd8ff, 260);
+        break;
       case 'chain':
+        if (e.tower.type === 'marksman') { fx.lightning(e.points, 0xfff1a8); break; }
         fx.lightning(e.points, 0x8c7bff);
         for (let i = 1; i < e.points.length; i++) fx.sparks(e.points[i].x, e.points[i].y, 0xeadcff, 3);
         break;
@@ -383,6 +406,8 @@ export class GameScene extends Phaser.Scene {
       const col = sel.def.kind === 'support' ? 0x5ec8ff : 0xffffff;
       g.fillStyle(col, 0.08); g.fillCircle(sel.x, sel.y, range);
       g.lineStyle(2, col, 0.5); g.strokeCircle(sel.x, sel.y, range);
+      const aura = sel.stats.auraRadius;
+      if (aura > 0 && sel.def.kind !== 'support') { g.lineStyle(2, 0x5ec8ff, 0.5); g.strokeCircle(sel.x, sel.y, aura); }
       if (sel.def.kind === 'support') for (const t of w.towers) if (t !== sel && (t.x - sel.x) ** 2 + (t.y - sel.y) ** 2 <= range * range) { g.lineStyle(2, 0x5ec8ff, 0.7); g.strokeCircle(t.x, t.y, 26); }
     }
     const h = this.hover;
@@ -393,8 +418,9 @@ export class GameScene extends Phaser.Scene {
       const def = TOWERS[s.buildType];
       const color = ok ? 0x7ee08a : 0xff5d73;
       g.fillStyle(color, 0.25); g.fillRect(h.c * TILE, h.r * TILE, TILE, TILE);
-      g.fillStyle(def.kind === 'support' ? 0x5ec8ff : color, 0.08); g.fillCircle(x, y, def.levels[0].range);
-      g.lineStyle(2, def.kind === 'support' ? 0x5ec8ff : color, 0.6); g.strokeCircle(x, y, def.levels[0].range);
+      const pr = previewRange(def);
+      g.fillStyle(def.kind === 'support' ? 0x5ec8ff : color, 0.08); g.fillCircle(x, y, pr);
+      g.lineStyle(2, def.kind === 'support' ? 0x5ec8ff : color, 0.6); g.strokeCircle(x, y, pr);
       this.ghost.setTexture(`head-${def.id}-0`).setPosition(x, y).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
       this.ghostBase.setPosition(x, y + 4).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
       if (this.pendingTouch) {

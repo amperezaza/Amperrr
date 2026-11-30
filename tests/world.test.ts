@@ -15,28 +15,27 @@ describe('World: building', () => {
     expect(w.placeTower('rifle', 5, 5)).toBeNull(); // blocked
     const t = w.placeTower('rifle', 4, 4)!;
     expect(t).not.toBeNull();
-    expect(w.economy.gold).toBe(ECONOMY.startGold - TOWERS.rifle.levels[0].cost);
+    expect(w.economy.gold).toBe(ECONOMY.startGold - TOWERS.rifle.cost);
     expect(w.placeTower('rifle', 4, 4)).toBeNull(); // occupied
     expect(w.canPlace('rifle', 4, 4)).toBe('occupied');
   });
-  it('upgrades up to max level', () => {
+  it('upgrades a path up to tier 4 and tracks investment', () => {
     const w = new World(map);
     w.economy.gold = 10000;
     const t = w.placeTower('marksman', 4, 4)!;
-    expect(w.upgradeTower(t)).toBe(true);
-    expect(w.upgradeTower(t)).toBe(true);
-    expect(w.upgradeTower(t)).toBe(false);
-    expect(t.level).toBe(2);
-    expect(t.invested).toBe(TOWERS.marksman.levels.reduce((a, l) => a + l.cost, 0));
+    for (let i = 0; i < 4; i++) expect(w.upgradeTower(t, 0)).toBe(true);
+    expect(w.upgradeTower(t, 0)).toBe(false);
+    expect(t.tiers).toEqual([4, 0]);
+    expect(t.invested).toBe(TOWERS.marksman.cost + TOWERS.marksman.paths[0].tiers.reduce((a, u) => a + u.cost, 0));
   });
   it('refunds fully before a wave, partially after', () => {
     const w = new World(map);
     const t = w.placeTower('rifle', 4, 4)!;
-    expect(w.sellTower(t)).toBe(60);
+    expect(w.sellTower(t)).toBe(TOWERS.rifle.cost);
     expect(w.economy.gold).toBe(ECONOMY.startGold);
     const t2 = w.placeTower('rifle', 4, 4)!;
     w.startNextWave();
-    expect(w.sellTower(t2)).toBe(Math.floor(60 * ECONOMY.sellRefund));
+    expect(w.sellTower(t2)).toBe(Math.floor(TOWERS.rifle.cost * ECONOMY.sellRefund));
     expect(w.getTowerAt(4, 4)).toBeUndefined();
   });
 });

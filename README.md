@@ -4,43 +4,49 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 
 ## Play
 
-- Pick a tower in the side panel (or press 1 to 9) and click open ground to build. On touch screens, tap once to preview and tap again to build.
-- Select a tower to upgrade it (U), repair it (R), change its targeting (T) or sell it (Delete). Towers sold before the next wave starts are refunded in full.
+- Pick a tower in the side panel (or press 1 to 0) and click open ground to build. On touch screens, tap once to preview and tap again to build.
+- Select a tower to see its stats and its two upgrade paths. Click a path card (or press Q for path A, E for path B) to buy the next tier. On touch screens, tap the card once to arm it and again to buy.
+- R repairs, T changes targeting, Delete sells. Towers sold before the next wave starts are refunded in full.
 - Start each wave with Space. Calling the next wave while enemies are still on the field earns bonus cash.
 - F changes game speed (1x, 2x, 3x). Esc or P pauses.
 - Survive 20 waves on Recruit, Regular or Veteran difficulty.
 
-## Towers fight back
+## Upgrade paths
 
-Towers have HP. Some enemies attack them, and a tower at 0 HP is destroyed and its tile freed.
+Every tower has exactly two paths with four tiers each. Both paths can reach tier 2, but only one can go past it, so a tower ends up at most 4-2 or 2-4. The path card shows the next upgrade, its cost, the exact stat changes and a lock warning before you buy. Tier 3 and 4 change how the tower looks (orange details for path A, blue for path B) and every tier adds HP.
 
-| Enemy | Attack |
-|---|---|
-| Sapper | Melee, hits towers next to the road |
-| Rocketeer | Ranged rockets at your most valuable tower |
-| Grenadier | Lobbed grenades that hurt clustered towers |
-| Kamikaze Drone | Dives into a tower and explodes |
-| Siege Walker (mini-boss) | Artillery shells plus periodic 3-shell barrages |
-| Warlord (boss) | Machine gun, calls in Raiders |
-| Juggernaut (final boss) | Cannon plus an EMP that disables towers for 3 s |
+| Tower | Role | Path A | Path B |
+|---|---|---|---|
+| Rifle Post | Cheap all-rounder, hits air | Marksmanship: armor piercing, rate, crits | Recon: range, stealth detection, marks, 3 targets |
+| Gatling Nest | Swarms and air | Overdrive: spin-up, rate, tungsten AP, twin mount | Suppression: slow, double damage to air, burning |
+| Breacher | Close-range brawler | Slugger: AP slugs, knockback, stun, fire | Bulwark: HP, toughness, draws enemy fire, thorns |
+| Mortar Pit | Ground splash | Heavy Shells: damage, 3-shell volleys, stun | Artillery: range, airburst vs air, armor shred, fire rate |
+| Marksman Nest | Armor-piercing sniper, sees stealth | Elite Sniper: damage, crits, boss damage | Spotter: hits air, marks, stealth aura, ricochet |
+| Cryo Emitter | Slows (ground) | Deep Freeze: stronger slows, freezes | Brittle: splash, armor shred, shatter mark, hits air |
+| Tesla Coil | Chain lightning, hits air | Overcharge: more arcs, stun | Capacitor: disarm, bonus vs slowed, single ion lance |
+| Flak Battery | Anti-air only | Flak Burst: splash, rate, 3 targets | Dual-Purpose: hits ground, shoots down shells, radar |
+| Command Relay | Support aura | Logistics: rate, damage and range buffs | Engineering: repair, stealth detection, armor, EMP-proof |
+| Railgun | Expensive line piercer | Capacitor Bank: damage, boss damage | Targeting Suite: detection, hits air, slow, twin beams |
 
-Counters: repair towers for cash, place Command Relays (repair aura and damage buff), keep expensive towers out of rocket range, and spread out against grenades.
+All upgrades are data in `src/config/towers.ts` (add / multiply / set on stats). The simulation has no per-tower upgrade code.
 
-Other enemies (Trooper, Raider, Bulwark APC, Brute, Scout Drone, Field Medic, Drone Carrier, and the stealthy Ghost) just follow the road. Ghosts can only be targeted by a Marksman Nest, a level 3 Railgun, or towers near a level 2+ Command Relay.
+## Threats and counters
 
-## Towers
+| Threat | Examples | Counters |
+|---|---|---|
+| Flying | Scout Drone, Kamikaze, Gunship, drones from Carriers | Rifle, Gatling (Flak Belts), Tesla, Flak, Mortar Airburst, Marksman Sky Sights |
+| Stealth | Ghost | Marksman, Rifle Recon Optics, Relay Sensor Mast, Overwatch or Radar auras |
+| Armor | Bulwark APC, Gunship, bosses | Armor pierce (Marksman, Railgun, Rifle AP, Tungsten), shred (Shrapnel, Brittle Frost), burn |
+| Resistances | Shock Trooper (energy), Brute (cold), Juggernaut (fire, explosive) | Mix damage types |
+| Speed | Raider | Slows, Gatling, Tesla, knockback |
+| Tower attackers | Sapper, Rocketeer, Grenadier, Kamikaze, Gunship, Siege Walker | Repair, Draw Fire decoy, Disruptor disarm, Interceptor, Field Armor |
+| Bosses | Siege Walker, Warlord, Juggernaut (EMP) | Executioner, Annihilator, Hardened Grid relays |
 
-| Tower | Role |
-|---|---|
-| Rifle Post | Cheap early-game all-rounder |
-| Gatling Nest | Spins up to a very high fire rate |
-| Breacher | Short-range shotgun cone, very tough |
-| Mortar Pit | Splash damage |
-| Marksman Nest | Long-range sniper, ignores armor, sees stealth |
-| Cryo Emitter | Slows enemies |
-| Tesla Coil | Chain lightning |
-| Command Relay | Support: buffs damage and rate, repairs, reveals stealth |
-| Railgun | Expensive, pierces every enemy in a line |
+Veteran adds elite squads to every wave (new enemy types and tower attackers, not just more health).
+
+## Balance testing
+
+`npm test` includes simulated players (`tests/bot.ts`). Current results with the counter-aware bot: it wins every map on Recruit, wins some Regular runs (narrowly), and has not beaten Veteran. No single tower type and no two-tower combination wins every map. Run `EXPLORE=1 npx vitest run tests/explore.test.ts --reporter=verbose` for per-strategy tables.
 
 Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pass (snow).
 
@@ -65,7 +71,7 @@ src/
   ui/        button and theme helpers
   audio/     Web Audio sound effects and music
   core/      session state shared by scenes, saved settings and progress
-tests/       Vitest tests, including a bot that plays full games for balance checks
+tests/       Vitest tests: rules, every upgrade path and lock, counters, and bots that play full games
 ```
 
 The simulation in `src/sim` is deterministic and independent of rendering, so the rules can be tested in Node. The Game scene steps the `World`, then syncs pooled sprites to its entities and turns its events (shots, deaths, leaks) into effects and sounds. Change balance numbers in `src/config` only, then run `npm test` to confirm a sensible strategy still wins and a lazy one still loses.

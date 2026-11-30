@@ -1,8 +1,13 @@
 import { COLS, ROWS } from '../src/config/game';
 import type { MapDef } from '../src/config/maps';
+import { ENEMIES } from '../src/config/enemies';
 import { TOWERS, type TowerId } from '../src/config/towers';
+import type { Tower } from '../src/sim/types';
 import { World } from '../src/sim/World';
 import type { DifficultyId } from '../src/config/game';
+
+/** A plan entry: a tower and the path it prefers ('rifle' = path A, 'rifle:b' = path B). */
+export type PlanItem = TowerId | `${TowerId}:${'a' | 'b'}`;
 
 /** Picks the free tile that covers the most path not already covered by other towers. */
 function bestTile(w: World, range: number): [number, number] | null {
@@ -20,36 +25,120 @@ function bestTile(w: World, range: number): [number, number] | null {
   return best;
 }
 
-export interface BotResult { status: string; wave: number; lives: number; towers: number; lost: number; leaks: Record<string, number>; by: Record<string, number> }
+export interface BotResult { status: string; wave: number; lives: number; towers: number; lost: number; leaks: Record<string, number>; by: Record<string, number>; tiers: string[]; lifeLog: number[] }
 
-export function playBot(map: MapDef, plan: TowerId[], upgrade: boolean, maxTowers = 30, difficulty: DifficultyId = 'regular'): BotResult {
-  const w = new World(map, { difficulty });
+const parse = (p: PlanItem): [TowerId, 0 | 1] => { const [id, path] = p.split(':'); return [id as TowerId, path === 'b' ? 1 : 0]; };
+
+/**
+ * A simple greedy player. It builds the plan in order (placing each tower where it covers the most
+ * uncovered road), keeps the tower count growing with the wave number, and otherwise buys the cheapest
+ * available upgrade, preferring each tower's chosen path and topping the other path up to tier 2.
+ */
+export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowers = 30, difficulty: DifficultyId = 'regular', seed = 1, smart = false): BotResult {
+  const w = new World(map, { difficulty, seed });
+  const pref = new Map<Tower, 0 | 1>();
   let next = 0;
+  const nextUp = (t: Tower): [0 | 1, number] | null => {
+    const p = pref.get(t) ?? 0;
+    for (const q of [p, (1 - p) as 0 | 1]) { const c = w.upgradeCost(t, q); if (c !== null) return [q, c]; }
+    return null;
+  };
+  const build = (type: TowerId, path: 0 | 1): boolean => {
+    if (w.economy.gold < TOWERS[type].cost) return false;
+    const tile = bestTile(w, Math.min(160, TOWERS[type].base.range ?? 140));
+    const t = tile ? w.placeTower(type, tile[0], tile[1]) : null;
+    if (t) pref.set(t, path);
+    return !!t;
+  };
+  /**
+   * Smart mode reads the wave preview like a player and makes sure the counters exist:
+   * detection for stealth, anti-air for flyers, armor piercing for armor, sniper upgrades for bosses.
+   * Returns false if it is saving up for a needed counter.
+   */
+  const samples: { x: number; y: number }[] = [];
+  for (let d = 0; d < w.path.length; d += 20) { const o = { x: 0, y: 0 }; w.path.sample(d, o); samples.push(o); }
+  /** Fraction of the road covered by at least one fighting tower matching `has`. */
+  const coverage = (has: (t: Tower) => boolean): number => {
+    const ts = w.towers.filter((t) => t.def.kind !== 'support' && has(t));
+    return samples.filter((p) => ts.some((t) => (t.x - p.x) ** 2 + (t.y - p.y) ** 2 <= w.range(t) ** 2)).length / samples.length;
+  };
+  const buyUp = (t: Tower | undefined, p: 0 | 1): boolean | null => {
+    if (!t) return null;
+    const c = w.upgradeCost(t, p);
+    if (c === null) return null;
+    if (w.economy.gold < c) return false;
+    return w.upgradeTower(t, p);
+  };
+  const counters = (): boolean => {
+    const waves = w.waves.waves;
+    const look = [waves[w.wave], waves[w.wave + 1]].filter(Boolean);
+    let stealth = 0, air = 0, armored = 0, boss = false, bigBoss = false;
+    for (const wd of look) for (const g of wd.groups) {
+      const e = ENEMIES[g.enemy];
+      if (e.stealth) stealth += g.count;
+      if (e.flying || e.split) air += g.count * (e.split ? e.split.count : 1);
+      if (e.armor >= 3) armored += g.count;
+      if (e.boss || e.miniBoss) boss = true;
+      if (e.boss && e.hp >= 5000) bigBoss = true;
+    }
+    const fighters = w.towers.filter((t) => t.def.kind !== 'support');
+    if (stealth > 0 && coverage((t) => t.detects) < 0.5) {
+      const r = buyUp(fighters.find((t) => t.type === 'rifle' && !t.detects && t.tiers[1] < 2), 1);
+      if (r !== null) return r;
+      return build('marksman', 1);
+    }
+    if (air > 0 && coverage((t) => t.stats.hitsAir) < 0.45) return build("flak", 0);
+    if (armored > 0 && coverage((t) => t.stats.armorPierce >= 4) < 0.5) {
+      const r = buyUp(fighters.find((t) => t.type === 'rifle' && t.tiers[0] < 2), 0);
+      if (r !== null) return r;
+      return build('marksman', 0);
+    }
+    if (boss) {
+      const r = buyUp(fighters.find((t) => t.type === 'marksman' && t.tiers[0] < (bigBoss ? 4 : 2)), 0);
+      if (r !== null) return r;
+      if (bigBoss && !fighters.some((t) => t.type === 'marksman')) return build('marksman', 0);
+    }
+    return true;
+  };
   const spend = () => {
-    // Repair badly damaged towers first.
-    if (upgrade) for (const t of w.towers) if (t.hp < t.maxHp * 0.5 && w.repairCost(t) <= w.economy.gold) w.repairTower(t);
+    if (upgrade) for (const t of w.towers) if (t.hp < t.maxHp * (smart ? 0.65 : 0.5) && w.repairCost(t) <= w.economy.gold) w.repairTower(t);
+    if (smart) for (let guard = 0; guard < 10; guard++) { const before = w.economy.gold; if (!counters()) return; if (w.economy.gold === before) break; }
     for (let guard = 0; guard < 50; guard++) {
-      const type = plan[next % plan.length];
-      const cost = TOWERS[type].levels[0].cost;
-      // Grow the defence with the wave count, otherwise upgrade the cheapest tower.
-      const up = upgrade ? w.towers.filter((t) => w.upgradeCost(t) !== null).sort((a, b) => w.upgradeCost(a)! - w.upgradeCost(b)!)[0] : undefined;
+      const [type, path] = parse(plan[next % plan.length]);
+      const cost = TOWERS[type].cost;
+      let up: { t: Tower; p: 0 | 1; c: number } | undefined;
+      // Otherwise buy the cheapest available upgrade.
+      if (upgrade) for (const t of w.towers) { const n = nextUp(t); if (n && (!up || n[1] < up.c)) up = { t, p: n[0], c: n[1] }; }
       const wantBuild = w.towers.length < maxTowers && (w.towers.length < 4 + w.wave / 2 || !up);
       if (wantBuild) {
         if (w.economy.gold < cost) break;
         const tile = bestTile(w, 140);
-        if (tile && w.placeTower(type, tile[0], tile[1])) { next++; continue; }
+        const t = tile ? w.placeTower(type, tile[0], tile[1]) : null;
+        if (t) { pref.set(t, path); next++; continue; }
         break;
       }
-      if (up && w.economy.gold >= w.upgradeCost(up)!) { w.upgradeTower(up); continue; }
+      if (up && w.economy.gold >= up.c) { w.upgradeTower(up.t, up.p); continue; }
       break;
     }
   };
   const leaks: Record<string, number> = {};
-  for (let frame = 0; frame < 60 * 60 * 40 && w.status === 'playing'; frame++) {
+  const lifeLog: number[] = [];
+  for (let frame = 0; frame < 60 * 60 * 45 && w.status === 'playing'; frame++) {
     if (frame % 30 === 0) spend();
     if (w.enemies.length === 0 && w.canStartWave()) w.startNextWave();
     w.update(1 / 60);
-    for (const ev of w.drainEvents()) if (ev.type === 'leak') leaks[ev.def.id] = (leaks[ev.def.id] ?? 0) + 1;
+    for (const ev of w.drainEvents()) { if (ev.type === 'leak') leaks[ev.def.id] = (leaks[ev.def.id] ?? 0) + 1; if (ev.type === 'waveCleared') lifeLog[ev.wave - 1] = w.economy.lives; }
   }
-  return { status: w.status, wave: w.wave, lives: w.economy.lives, towers: w.towers.length, lost: w.towersLost, leaks, by: Object.fromEntries(Object.entries(w.towerDamageBy).map(([k, v]) => [k, Math.round(v)])) };
+  return {
+    status: w.status, wave: w.wave, lives: w.economy.lives, towers: w.towers.length, lost: w.towersLost, leaks,
+    by: Object.fromEntries(Object.entries(w.towerDamageBy).map(([k, v]) => [k, Math.round(v)])),
+    tiers: w.towers.map((t) => `${t.type}${t.tiers.join('')}`), lifeLog,
+  };
 }
+
+/** Hand-written mixed builds a sensible player might use (path letter after the colon). */
+export const PLANS: Record<string, PlanItem[]> = {
+  mixed: ['rifle', 'rifle:b', 'mortar', 'marksman', 'gatling:b', 'cryo', 'tesla', 'flak', 'mortar:b', 'relay:b', 'marksman', 'tesla:b', 'breacher:b', 'mortar', 'flak:b'],
+  artillery: ['rifle:a', 'rifle:b', 'mortar', 'marksman', 'flak', 'rifle:a', 'mortar:b', 'tesla', 'gatling:b', 'relay:b', 'marksman', 'cryo:b', 'mortar', 'tesla:b', 'breacher:b', 'flak:b', 'marksman:b', 'railgun'],
+  riflemen: ['rifle:b', 'rifle:a', 'mortar', 'rifle:a', 'marksman', 'tesla', 'flak', 'mortar', 'relay:b', 'gatling', 'marksman', 'mortar:b', 'tesla', 'cryo', 'railgun:b', 'flak'],
+};

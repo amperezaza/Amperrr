@@ -1,5 +1,6 @@
 import type { EnemyDef } from '../config/enemies';
-import type { TowerDef, TowerId } from '../config/towers';
+import type { TowerDef, TowerId, TowerStats } from '../config/towers';
+import type { Tiers } from './upgrades';
 
 export type TargetMode = 'first' | 'last' | 'strong' | 'close';
 export const TARGET_MODES: TargetMode[] = ['first', 'last', 'strong', 'close'];
@@ -29,13 +30,30 @@ export interface Enemy {
   hitFlash: number;
   /** Seconds since this enemy last attacked a tower, for render lunge. */
   attackAnim: number;
+  /** Armor stripped by shred effects. */
+  shred: number;
+  /** Extra damage taken while marked, and time left. */
+  vuln: number;
+  vulnTimer: number;
+  burn: number;
+  burnTimer: number;
+  burnSrc: Tower | null;
+  /** Frozen/stunned: doesn't move or attack. */
+  stunTimer: number;
+  /** Can't be stunned again until this reaches 0 (prevents stun-locking). */
+  stunGuard: number;
+  /** Can't attack towers. */
+  disarmTimer: number;
 }
 
 export interface Tower {
   id: number;
   def: TowerDef;
   type: TowerId;
-  level: number; // 0-based index into def.levels
+  /** Upgrade tiers bought on path A and path B (0..4 each). */
+  tiers: Tiers;
+  /** Effective stats from base + owned upgrades (recomputed on upgrade). */
+  stats: TowerStats;
   col: number;
   row: number;
   x: number;
@@ -62,7 +80,11 @@ export interface Tower {
   /** Buffs from Command Relays, recomputed every frame. */
   buffDamage: number;
   buffRate: number;
+  buffRange: number;
+  buffArmor: number;
+  empImmune: boolean;
   detects: boolean;
+  interceptCd: number;
 }
 
 export interface Projectile {
@@ -77,8 +99,6 @@ export interface Projectile {
   speed: number;
   damage: number;
   splash: number;
-  slow: number;
-  slowDuration: number;
 }
 
 /** A shot fired by an enemy at a tower. */
@@ -116,6 +136,8 @@ export type SimEvent =
   | { type: 'towerHit'; tower: Tower; damage: number }
   | { type: 'towerDestroyed'; tower: Tower; x: number; y: number }
   | { type: 'emp'; x: number; y: number; radius: number }
+  | { type: 'intercept'; tower: Tower; x: number; y: number }
+  | { type: 'stun'; enemy: Enemy }
   | { type: 'barrage'; enemy: Enemy }
   | { type: 'waveStart'; wave: number; early: number; title?: string }
   | { type: 'waveCleared'; wave: number; bonus: number }

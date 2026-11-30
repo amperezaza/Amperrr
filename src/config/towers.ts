@@ -1,146 +1,316 @@
-export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'relay' | 'railgun';
+/**
+ * Tower definitions. Every tower has base stats and exactly two upgrade paths of
+ * four tiers. Upgrades are pure data (add / mul / set on stats); the simulation
+ * has no per-tower upgrade code. Path rule: only ONE path may go past tier 2
+ * (so a tower ends at 4/2, 2/4 or anything below), see src/sim/upgrades.ts.
+ */
+export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun';
 export type TowerKind = 'projectile' | 'chain' | 'hitscan' | 'pellets' | 'support' | 'rail';
+export type DamageType = 'bullet' | 'explosive' | 'energy' | 'cold' | 'fire';
 
-export interface SupportBuff {
-  /** +fraction damage to towers in range (0.2 = +20%). Buffs from several relays don't stack; the best applies. */
-  damage: number;
-  /** +fraction fire rate. */
-  rate: number;
-  /** Lets towers in range target stealth enemies. */
-  detect: boolean;
-  /** HP per second restored to other towers in range. */
-  repair: number;
-}
-
-export interface TowerLevel {
-  /** Cash to reach this level (level 0 = purchase price). */
-  cost: number;
-  /** Tower health at this level. Upgrading adds the difference to current HP. */
+export interface TowerStats {
   hp: number;
   damage: number;
   range: number;
   /** Shots per second (at full spin for spin-up towers). */
   fireRate: number;
-  splash?: number;
-  slow?: number; // speed multiplier applied to enemies (0.5 = half speed)
-  slowDuration?: number;
-  chains?: number;
-  chainRange?: number;
-  chainFalloff?: number;
-  critChance?: number;
-  critMultiplier?: number;
-  /** Shotgun: pellets per blast and cone width in radians. */
-  pellets?: number;
-  spread?: number;
-  /** Minigun: seconds to reach full fire rate, and the starting fraction. */
-  spinUp?: number;
-  spinMin?: number;
-  /** Railgun: width of the piercing line. */
-  lineWidth?: number;
-  /** This level can see stealth enemies. */
-  detect?: boolean;
-  buff?: SupportBuff;
+  damageType: DamageType;
+  /** Splash radius of each shot (0 = single target). */
+  splash: number;
+  /** Speed multiplier applied on hit (1 = no slow, 0.5 = half speed) and its duration. */
+  slow: number;
+  slowDuration: number;
+  /** Chain lightning / ricochet: total enemies hit per shot. */
+  chains: number;
+  chainRange: number;
+  chainFalloff: number;
+  critChance: number;
+  critMultiplier: number;
+  /** Shotgun pellets and cone width (radians). */
+  pellets: number;
+  spread: number;
+  /** Seconds to reach full fire rate, and the starting fraction. */
+  spinUp: number;
+  spinMin: number;
+  /** Railgun beam width. */
+  lineWidth: number;
+  /** Flat armor ignored per hit (99 = all). */
+  armorPierce: number;
+  /** Shots fired per attack; extra shots pick other targets, otherwise the main one. */
+  multishot: number;
+  hitsAir: boolean;
+  hitsGround: boolean;
+  /** Sees stealth enemies. */
+  detect: boolean;
+  /** Fire damage per second (ignores armor) and its duration. */
+  burn: number;
+  burnDuration: number;
+  stunChance: number;
+  stunDuration: number;
+  /** Marked enemies take +mark extra damage from every source. */
+  mark: number;
+  markDuration: number;
+  /** Armor removed per hit, up to shredMax. */
+  shred: number;
+  shredMax: number;
+  /** Pushes ground enemies back along the road (pixels). */
+  knockback: number;
+  /** Seconds an enemy hit can't attack towers. */
+  disarm: number;
+  /** Extra damage fraction vs bosses, flying enemies, and enemies that are slowed, stunned or marked. */
+  bossBonus: number;
+  airBonus: number;
+  debuffBonus: number;
+  /** Enemy shells, grenades and rockets shot down per second inside range. */
+  intercept: number;
+  /** Fraction of incoming damage this tower ignores. */
+  armor: number;
+  /** Attackers in range must target this tower first. */
+  taunt: boolean;
+  /** Damage reflected to melee attackers. */
+  thorns: number;
+  selfRepair: number;
+  /** Support aura (radius 0 = none). Auras don't stack: the best value of each kind applies. */
+  auraRadius: number;
+  auraDamage: number;
+  auraRate: number;
+  auraRange: number;
+  auraDetect: boolean;
+  auraRepair: number;
+  auraArmor: number;
+  auraEmpImmune: boolean;
 }
+
+export type NumericStat = { [K in keyof TowerStats]: TowerStats[K] extends number ? K : never }[keyof TowerStats];
+
+export interface UpgradeDef {
+  name: string;
+  desc: string;
+  cost: number;
+  add?: Partial<Record<NumericStat, number>>;
+  mul?: Partial<Record<NumericStat, number>>;
+  set?: Partial<TowerStats>;
+}
+export interface PathDef { name: string; blurb: string; tiers: [UpgradeDef, UpgradeDef, UpgradeDef, UpgradeDef] }
 
 export interface TowerDef {
   id: TowerId;
   name: string;
   role: string;
-  description: string;
+  strong: string;
+  weak: string;
   kind: TowerKind;
   color: number;
   accent: number;
+  cost: number;
   projectileSpeed?: number;
-  /** Ignores enemy armor. */
-  pierceArmor?: boolean;
-  /** Can see stealth enemies at every level. */
-  detection?: boolean;
   defaultTargeting: 'first' | 'last' | 'strong' | 'close';
-  levels: TowerLevel[];
+  base: Partial<TowerStats>;
+  paths: [PathDef, PathDef];
 }
+
+export const DEFAULT_STATS: TowerStats = {
+  hp: 100, damage: 0, range: 120, fireRate: 1, damageType: 'bullet', splash: 0, slow: 1, slowDuration: 0,
+  chains: 0, chainRange: 0, chainFalloff: 0.8, critChance: 0, critMultiplier: 2, pellets: 0, spread: 0, spinUp: 0, spinMin: 0.3,
+  lineWidth: 0, armorPierce: 0, multishot: 1, hitsAir: false, hitsGround: true, detect: false, burn: 0, burnDuration: 0,
+  stunChance: 0, stunDuration: 0, mark: 0, markDuration: 0, shred: 0, shredMax: 0, knockback: 0, disarm: 0,
+  bossBonus: 0, airBonus: 0, debuffBonus: 0, intercept: 0, armor: 0, taunt: false, thorns: 0, selfRepair: 0,
+  auraRadius: 0, auraDamage: 0, auraRate: 0, auraRange: 0, auraDetect: false, auraRepair: 0, auraArmor: 0, auraEmpImmune: false,
+};
+
+const up = (name: string, cost: number, desc: string, m: Omit<UpgradeDef, 'name' | 'cost' | 'desc'>): UpgradeDef => ({ name, cost, desc, ...m });
 
 export const TOWERS: Record<TowerId, TowerDef> = {
   rifle: {
-    id: 'rifle', name: 'Rifle Post', role: 'Cheap all-rounder', description: 'Affordable rifle team. Solid early-game damage.',
-    kind: 'projectile', color: 0x8fa05a, accent: 0xe8e2b0, projectileSpeed: 900, defaultTargeting: 'first',
-    levels: [
-      { cost: 60, hp: 100, damage: 10, range: 135, fireRate: 2.0 },
-      { cost: 55, hp: 130, damage: 15, range: 145, fireRate: 2.4 },
-      { cost: 115, hp: 170, damage: 24, range: 155, fireRate: 2.8 },
+    id: 'rifle', name: 'Rifle Post', role: 'Cheap all-rounder', strong: 'Early waves, hits air', weak: 'Armor, big health pools',
+    kind: 'projectile', color: 0x8fa05a, accent: 0xe8e2b0, cost: 60, projectileSpeed: 900, defaultTargeting: 'first',
+    base: { hp: 100, damage: 10, range: 135, fireRate: 2, hitsAir: true },
+    paths: [
+      { name: 'Marksmanship', blurb: 'Hard-hitting rifle team', tiers: [
+        up('Steady Aim', 45, '+5 damage, +15% rate.', { add: { damage: 5 }, mul: { fireRate: 1.15 } }),
+        up('AP Rounds', 100, 'Ignores 4 armor, +6 damage, +15% rate.', { add: { armorPierce: 4, damage: 6 }, mul: { fireRate: 1.15 } }),
+        up('Double Tap', 280, 'Fires 60% faster.', { mul: { fireRate: 1.6 } }),
+        up('Veteran Squad', 650, 'Huge damage and 15% x2 crits.', { mul: { damage: 1.8, fireRate: 1.2 }, add: { critChance: 0.15 } }),
+      ] },
+      { name: 'Recon', blurb: 'Spots stealth and marks targets', tiers: [
+        up('Field Glasses', 40, '+30 range, +3 damage.', { add: { range: 30, damage: 3 } }),
+        up('Recon Optics', 100, 'Detects stealth enemies, +4 damage.', { set: { detect: true }, add: { damage: 4 } }),
+        up('Tracer Rounds', 260, 'Hits mark enemies: +15% damage taken from all towers. +3 damage.', { add: { mark: 0.15, markDuration: 3, damage: 3 } }),
+        up('Fire Team', 600, 'Shoots 3 targets at once.', { add: { multishot: 2, damage: 6 } }),
+      ] },
     ],
   },
   gatling: {
-    id: 'gatling', name: 'Gatling Nest', role: 'Sustained fire', description: 'Spins up to a huge fire rate. Weak against armor.',
-    kind: 'projectile', color: 0x6f7a86, accent: 0xffd27a, projectileSpeed: 1000, defaultTargeting: 'first',
-    levels: [
-      { cost: 170, hp: 160, damage: 5, range: 125, fireRate: 10, spinUp: 2.5, spinMin: 0.3 },
-      { cost: 140, hp: 200, damage: 7, range: 130, fireRate: 12, spinUp: 2.2, spinMin: 0.3 },
-      { cost: 260, hp: 260, damage: 10, range: 140, fireRate: 14, spinUp: 2, spinMin: 0.35 },
+    id: 'gatling', name: 'Gatling Nest', role: 'Sustained fire', strong: 'Swarms, fast units, air', weak: 'Armor, spin-up delay',
+    kind: 'projectile', color: 0x6f7a86, accent: 0xffd27a, cost: 170, projectileSpeed: 1000, defaultTargeting: 'first',
+    base: { hp: 160, damage: 5, range: 125, fireRate: 10, spinUp: 2.5, spinMin: 0.3, hitsAir: true },
+    paths: [
+      { name: 'Overdrive', blurb: 'More bullets, faster', tiers: [
+        up('Greased Bearings', 70, 'Spins up twice as fast, +1 damage.', { mul: { spinUp: 0.5 }, add: { spinMin: 0.2, damage: 1 } }),
+        up('High-Cycle Motor', 135, '+35% fire rate, +1 damage.', { mul: { fireRate: 1.35 }, add: { damage: 1 } }),
+        up('Tungsten Rounds', 400, 'Ignores 5 armor, +3 damage.', { add: { armorPierce: 5, damage: 3 } }),
+        up('Twin Mount', 950, 'Second gun: fires at 2 targets, +20% rate.', { add: { multishot: 1 }, mul: { fireRate: 1.2 } }),
+      ] },
+      { name: 'Suppression', blurb: 'Control and anti-air', tiers: [
+        up('Long Barrels', 70, '+25 range, +1 damage.', { add: { range: 25, damage: 1 } }),
+        up('Suppressive Fire', 130, 'Hits slow enemies by 20%. +1 damage.', { set: { slow: 0.8, slowDuration: 0.6 }, add: { damage: 1 } }),
+        up('Flak Belts', 330, 'Double damage to flying enemies.', { add: { airBonus: 1, range: 15 } }),
+        up('Incendiary Belt', 780, 'Sets enemies on fire (12/s, ignores armor).', { add: { burn: 12, burnDuration: 2 } }),
+      ] },
     ],
   },
   breacher: {
-    id: 'breacher', name: 'Breacher', role: 'Close-range spread', description: 'Shotgun blasts hit everything in a short cone. Tough.',
-    kind: 'pellets', color: 0xa0704a, accent: 0xffc98a, defaultTargeting: 'close',
-    levels: [
-      { cost: 110, hp: 180, damage: 9, range: 95, fireRate: 1.1, pellets: 5, spread: 0.7 },
-      { cost: 90, hp: 230, damage: 13, range: 102, fireRate: 1.2, pellets: 6, spread: 0.75 },
-      { cost: 170, hp: 300, damage: 19, range: 112, fireRate: 1.3, pellets: 7, spread: 0.8 },
+    id: 'breacher', name: 'Breacher', role: 'Close-range brawler', strong: 'Crowds at corners, tanking', weak: 'Short range, ground only',
+    kind: 'pellets', color: 0xa0704a, accent: 0xffc98a, cost: 110, defaultTargeting: 'close',
+    base: { hp: 190, damage: 9, range: 95, fireRate: 1.1, pellets: 5, spread: 0.7 },
+    paths: [
+      { name: 'Slugger', blurb: 'Heavy shells that stop enemies', tiers: [
+        up('Heavy Shot', 70, '+5 pellet damage.', { add: { damage: 5 } }),
+        up('Sabot Slugs', 130, 'Pellets ignore 4 armor, +3 damage.', { add: { armorPierce: 4, damage: 3 } }),
+        up('Concussion', 330, 'Knocks enemies back; 15% chance to stun.', { add: { knockback: 22, stunChance: 0.15, stunDuration: 0.5 } }),
+        up("Dragon's Breath", 720, 'Incendiary shells burn 20/s, +2 pellets.', { add: { burn: 20, burnDuration: 3, pellets: 2 } }),
+      ] },
+      { name: 'Bulwark', blurb: 'A fortified decoy', tiers: [
+        up('Reinforced Pit', 60, '+50% tower HP, takes 15% less damage.', { mul: { hp: 1.5 }, add: { armor: 0.15 } }),
+        up('Wide Choke', 110, '+2 pellets, wider cone, +10 range.', { add: { pellets: 2, spread: 0.3, range: 10 } }),
+        up('Draw Fire', 300, 'Enemies in range must attack it; takes 25% less damage.', { set: { taunt: true }, add: { armor: 0.25 } }),
+        up('Fortress', 650, '+60% HP, repairs itself, reflects 15 melee damage.', { mul: { hp: 1.6 }, add: { selfRepair: 6, thorns: 15 } }),
+      ] },
     ],
   },
   mortar: {
-    id: 'mortar', name: 'Mortar Pit', role: 'Splash damage', description: 'Lobbed shells burst and hit groups.',
-    kind: 'projectile', color: 0x5d6b45, accent: 0xff9a4d, projectileSpeed: 360, defaultTargeting: 'first',
-    levels: [
-      { cost: 100, hp: 120, damage: 26, range: 150, fireRate: 0.8, splash: 55 },
-      { cost: 80, hp: 150, damage: 44, range: 160, fireRate: 0.9, splash: 65 },
-      { cost: 155, hp: 190, damage: 74, range: 175, fireRate: 1.0, splash: 78 },
+    id: 'mortar', name: 'Mortar Pit', role: 'Splash damage', strong: 'Groups of ground units', weak: 'Air, fast units, slow shells',
+    kind: 'projectile', color: 0x5d6b45, accent: 0xff9a4d, cost: 100, projectileSpeed: 360, defaultTargeting: 'first',
+    base: { hp: 120, damage: 26, range: 150, fireRate: 0.8, splash: 55, damageType: 'explosive' },
+    paths: [
+      { name: 'Heavy Shells', blurb: 'Bigger booms', tiers: [
+        up('Bigger Charge', 70, '+12 damage, +10 splash radius.', { add: { damage: 12, splash: 10 } }),
+        up('HE Shells', 130, '+20 damage, fires 15% faster.', { add: { damage: 20 }, mul: { fireRate: 1.15 } }),
+        up('Cluster Shells', 380, 'Fires 3 shells per volley.', { add: { multishot: 2 } }),
+        up('Earthshaker', 850, '+60% damage, 35% chance to stun.', { mul: { damage: 1.6 }, add: { stunChance: 0.35, stunDuration: 0.8 } }),
+      ] },
+      { name: 'Artillery', blurb: 'Range, air bursts and armor shred', tiers: [
+        up('Range Tables', 60, '+40 range, +6 damage.', { add: { range: 40, damage: 6 } }),
+        up('Airburst Fuze', 135, 'Shells can hit flying enemies (60% damage to them). +6 damage.', { set: { hitsAir: true }, add: { damage: 6, airBonus: -0.4 } }),
+        up('Shrapnel', 300, 'Each hit strips 2 armor (up to 6).', { add: { shred: 2, shredMax: 6 } }),
+        up('Fire Mission', 800, 'Fires twice as fast, +40 range.', { mul: { fireRate: 2 }, add: { range: 40 } }),
+      ] },
     ],
   },
   marksman: {
-    id: 'marksman', name: 'Marksman Nest', role: 'Sniper, sees stealth', description: 'Huge range, ignores armor and spots stealth units.',
-    kind: 'hitscan', color: 0x4f6b4a, accent: 0xd6ffd9, pierceArmor: true, detection: true, defaultTargeting: 'strong',
-    levels: [
-      { cost: 120, hp: 80, damage: 65, range: 280, fireRate: 0.45 },
-      { cost: 95, hp: 100, damage: 115, range: 310, fireRate: 0.5 },
-      { cost: 165, hp: 130, damage: 190, range: 345, fireRate: 0.55, critChance: 0.2, critMultiplier: 2 },
+    id: 'marksman', name: 'Marksman Nest', role: 'Sniper, sees stealth', strong: 'Armor, stealth, bosses', weak: 'Swarms, slow fire, air (base)',
+    kind: 'hitscan', color: 0x4f6b4a, accent: 0xd6ffd9, cost: 140, defaultTargeting: 'strong',
+    base: { hp: 80, damage: 65, range: 280, fireRate: 0.4, armorPierce: 99, detect: true },
+    paths: [
+      { name: 'Elite Sniper', blurb: 'One shot, one kill', tiers: [
+        up('Match Grade', 70, '+40 damage.', { add: { damage: 40 } }),
+        up('Bolt Tuning', 135, '+30% fire rate, +20 damage.', { mul: { fireRate: 1.3 }, add: { damage: 20 } }),
+        up('Headhunter', 420, '25% chance of x3 critical hits.', { set: { critChance: 0.25, critMultiplier: 3 } }),
+        up('Executioner', 950, '+50% damage, double damage to bosses.', { mul: { damage: 1.5 }, add: { bossBonus: 1 } }),
+      ] },
+      { name: 'Spotter', blurb: 'Helps the whole line', tiers: [
+        up('Sky Sights', 60, 'Can hit flying enemies. +40 range, +10 damage.', { set: { hitsAir: true }, add: { range: 40, damage: 10 } }),
+        up('Spotter Laser', 130, 'Marks targets: +20% damage taken for 4s.', { add: { mark: 0.2, markDuration: 4 } }),
+        up('Overwatch', 280, 'Towers within 150 can see stealth.', { add: { auraRadius: 150 }, set: { auraDetect: true } }),
+        up('Ricochet', 650, 'Bullets bounce through 4 enemies.', { add: { chains: 4, chainRange: 150 }, set: { chainFalloff: 0.85 } }),
+      ] },
     ],
   },
   cryo: {
-    id: 'cryo', name: 'Cryo Emitter', role: 'Slows enemies', description: 'Freezing rounds slow enemies down.',
-    kind: 'projectile', color: 0x6fd8ff, accent: 0xd8f6ff, projectileSpeed: 520, defaultTargeting: 'first',
-    levels: [
-      { cost: 80, hp: 110, damage: 4, range: 125, fireRate: 1.2, slow: 0.55, slowDuration: 1.6 },
-      { cost: 65, hp: 140, damage: 7, range: 135, fireRate: 1.3, slow: 0.48, slowDuration: 2.0, splash: 45 },
-      { cost: 115, hp: 180, damage: 12, range: 150, fireRate: 1.4, slow: 0.38, slowDuration: 2.6, splash: 65 },
+    id: 'cryo', name: 'Cryo Emitter', role: 'Slows enemies', strong: 'Fast units, setting up combos', weak: 'Low damage, ground only',
+    kind: 'projectile', color: 0x6fd8ff, accent: 0xd8f6ff, cost: 80, projectileSpeed: 520, defaultTargeting: 'first',
+    base: { hp: 110, damage: 4, range: 125, fireRate: 1.2, slow: 0.55, slowDuration: 1.6, damageType: 'cold' },
+    paths: [
+      { name: 'Deep Freeze', blurb: 'Stops enemies cold', tiers: [
+        up('Colder Coils', 50, 'Slows 8% more, +2 damage.', { add: { slow: -0.08, damage: 2 } }),
+        up('Lingering Frost', 95, 'Slow lasts 1s longer, +2 damage.', { add: { slowDuration: 1, damage: 2 } }),
+        up('Flash Freeze', 280, '20% chance to freeze solid for 1s.', { add: { stunChance: 0.2, stunDuration: 1 } }),
+        up('Absolute Zero', 650, 'Freezing bursts: wide splash, stronger slow and freeze.', { add: { slow: -0.12, splash: 60, stunChance: 0.1 } }),
+      ] },
+      { name: 'Brittle', blurb: 'Makes enemies easier to kill', tiers: [
+        up('Wide Nozzle', 60, 'Shots splash in a 45 radius.', { add: { splash: 45 } }),
+        up('Brittle Frost', 120, 'Each hit strips 1 armor (up to 4).', { add: { shred: 1, shredMax: 4 } }),
+        up('Shatter', 300, 'Frozen enemies take +25% damage from all towers.', { add: { mark: 0.25, markDuration: 2 } }),
+        up('Cryo Flak', 520, 'Hits flying enemies, +12 damage, +20 range.', { set: { hitsAir: true }, add: { damage: 12, range: 20 } }),
+      ] },
     ],
   },
   tesla: {
-    id: 'tesla', name: 'Tesla Coil', role: 'Chain lightning', description: 'Arcs jump between nearby enemies.',
-    kind: 'chain', color: 0x8c7bff, accent: 0xeadcff, defaultTargeting: 'first',
-    levels: [
-      { cost: 130, hp: 130, damage: 17, range: 130, fireRate: 0.9, chains: 3, chainRange: 95, chainFalloff: 0.78 },
-      { cost: 105, hp: 160, damage: 27, range: 140, fireRate: 1.0, chains: 4, chainRange: 100, chainFalloff: 0.8 },
-      { cost: 175, hp: 200, damage: 42, range: 150, fireRate: 1.15, chains: 6, chainRange: 110, chainFalloff: 0.82 },
+    id: 'tesla', name: 'Tesla Coil', role: 'Chain lightning', strong: 'Swarms, groups, air', weak: 'Insulated troops, armor',
+    kind: 'chain', color: 0x8c7bff, accent: 0xeadcff, cost: 130, defaultTargeting: 'first',
+    base: { hp: 130, damage: 17, range: 130, fireRate: 0.9, chains: 3, chainRange: 95, chainFalloff: 0.78, damageType: 'energy', hitsAir: true },
+    paths: [
+      { name: 'Overcharge', blurb: 'Bigger, longer arcs', tiers: [
+        up('Extra Coil', 75, 'Arcs to 1 more enemy, +6 damage.', { add: { chains: 1, damage: 6 } }),
+        up('Higher Voltage', 145, '+12 damage.', { add: { damage: 12 } }),
+        up('Arc Storm', 400, 'Arcs to 3 more enemies and jump further.', { add: { chains: 3, chainFalloff: 0.08, chainRange: 20 } }),
+        up('Supercharge', 850, '+60% damage, 20% chance to stun everything hit.', { mul: { damage: 1.6 }, add: { stunChance: 0.2, stunDuration: 0.6 } }),
+      ] },
+      { name: 'Capacitor', blurb: 'Disables and punishes', tiers: [
+        up('Capacitor', 75, '+12 damage.', { add: { damage: 12 } }),
+        up('Disruptor', 130, 'Enemies hit can’t attack towers for 1.5s. +4 damage.', { add: { disarm: 1.5, damage: 4 } }),
+        up('Conductive', 320, '+60% damage to slowed, frozen or marked enemies.', { add: { debuffBonus: 0.6 } }),
+        up('Ion Lance', 760, 'Single massive bolt: x4 damage, ignores 6 armor.', { set: { chains: 1 }, mul: { damage: 4, fireRate: 1.3 }, add: { armorPierce: 6 } }),
+      ] },
+    ],
+  },
+  flak: {
+    id: 'flak', name: 'Flak Battery', role: 'Anti-air', strong: 'Drones, gunships, kamikazes', weak: 'Can’t hit ground (base)',
+    kind: 'projectile', color: 0x7a6a4a, accent: 0xffe08a, cost: 110, projectileSpeed: 750, defaultTargeting: 'first',
+    base: { hp: 130, damage: 14, range: 155, fireRate: 1.3, splash: 40, damageType: 'explosive', hitsAir: true, hitsGround: false },
+    paths: [
+      { name: 'Flak Burst', blurb: 'Clear the skies', tiers: [
+        up('Bigger Bursts', 60, '+15 splash radius, +4 damage.', { add: { splash: 15, damage: 4 } }),
+        up('Heavy Flak', 120, '+10 damage.', { add: { damage: 10 } }),
+        up('Proximity Fuze', 320, '+50% fire rate.', { mul: { fireRate: 1.5 } }),
+        up('Sky Fortress', 700, 'Fires at 3 targets, +30% damage.', { add: { multishot: 2 }, mul: { damage: 1.3 } }),
+      ] },
+      { name: 'Dual-Purpose', blurb: 'Ground support and defence', tiers: [
+        up('Tall Mount', 50, '+30 range, +3 damage.', { add: { range: 30, damage: 3 } }),
+        up('Ground Mode', 130, 'Can also shoot ground enemies.', { set: { hitsGround: true } }),
+        up('Interceptor', 300, 'Shoots down enemy rockets, grenades and shells.', { add: { intercept: 0.8 } }),
+        up('Radar Station', 560, 'Detects stealth; towers within 160 see stealth too.', { set: { detect: true, auraDetect: true }, add: { auraRadius: 160, intercept: 0.6 } }),
+      ] },
     ],
   },
   relay: {
-    id: 'relay', name: 'Command Relay', role: 'Support', description: 'Buffs and repairs nearby towers. Level 2 spots stealth. No attack.',
-    kind: 'support', color: 0x4a7fb5, accent: 0xbfe0ff, defaultTargeting: 'first',
-    levels: [
-      { cost: 150, hp: 150, damage: 0, range: 130, fireRate: 1, buff: { damage: 0.15, rate: 0, detect: false, repair: 2 } },
-      { cost: 125, hp: 190, damage: 0, range: 140, fireRate: 1, buff: { damage: 0.2, rate: 0.1, detect: true, repair: 4 } },
-      { cost: 220, hp: 240, damage: 0, range: 155, fireRate: 1, buff: { damage: 0.3, rate: 0.15, detect: true, repair: 7 } },
+    id: 'relay', name: 'Command Relay', role: 'Support', strong: 'Boosts and repairs nearby towers', weak: 'No attack of its own',
+    kind: 'support', color: 0x4a7fb5, accent: 0xbfe0ff, cost: 150, defaultTargeting: 'first',
+    base: { hp: 150, range: 130, auraRadius: 130, auraDamage: 0.15, auraRepair: 1 },
+    paths: [
+      { name: 'Logistics', blurb: 'Make every gun better', tiers: [
+        up('Ammo Supply', 85, 'Nearby towers fire 10% faster.', { add: { auraRate: 0.1 } }),
+        up('Fire Control', 135, 'Nearby towers +10% more damage.', { add: { auraDamage: 0.1 } }),
+        up('Spotting Net', 350, 'Nearby towers +12% range; aura +20.', { add: { auraRange: 0.12, auraRadius: 20, range: 20 } }),
+        up('Command Post', 800, 'Nearby towers +15% damage and +10% rate more.', { add: { auraDamage: 0.15, auraRate: 0.1 } }),
+      ] },
+      { name: 'Engineering', blurb: 'Keep the line standing', tiers: [
+        up('Repair Crew', 70, 'Repairs 3 more HP/s.', { add: { auraRepair: 3 } }),
+        up('Sensor Mast', 110, 'Nearby towers can see stealth.', { set: { auraDetect: true } }),
+        up('Field Armor', 300, 'Nearby towers take 25% less damage.', { add: { auraArmor: 0.25 } }),
+        up('Hardened Grid', 600, 'Nearby towers are immune to EMP; +6 HP/s repair.', { set: { auraEmpImmune: true }, add: { auraRepair: 6 } }),
+      ] },
     ],
   },
   railgun: {
-    id: 'railgun', name: 'Railgun', role: 'Heavy, pierces lines', description: 'Expensive. Slugs pierce every enemy in a line and ignore armor.',
-    kind: 'rail', color: 0x3d4a5c, accent: 0x7fe7ff, pierceArmor: true, defaultTargeting: 'strong',
-    levels: [
-      { cost: 400, hp: 260, damage: 260, range: 270, fireRate: 0.33, lineWidth: 18 },
-      { cost: 300, hp: 320, damage: 420, range: 285, fireRate: 0.38, lineWidth: 20 },
-      { cost: 500, hp: 400, damage: 650, range: 300, fireRate: 0.42, lineWidth: 24, detect: true },
+    id: 'railgun', name: 'Railgun', role: 'Heavy line piercer', strong: 'Armor, bosses, lines of enemies', weak: 'Very expensive, slow, ground only',
+    kind: 'rail', color: 0x3d4a5c, accent: 0x7fe7ff, cost: 400, defaultTargeting: 'strong',
+    base: { hp: 260, damage: 260, range: 270, fireRate: 0.33, lineWidth: 18, armorPierce: 99, damageType: 'energy' },
+    paths: [
+      { name: 'Capacitor Bank', blurb: 'Raw power', tiers: [
+        up('Coolant', 170, '+20% fire rate.', { mul: { fireRate: 1.2 } }),
+        up('Bigger Bank', 300, '+150 damage.', { add: { damage: 150 } }),
+        up('Hypervelocity', 700, '+30% damage, wider beam, +40 range.', { mul: { damage: 1.3 }, add: { lineWidth: 10, range: 40 } }),
+        up('Annihilator', 1500, '+80% damage, +50% vs bosses.', { mul: { damage: 1.8 }, add: { bossBonus: 0.5 } }),
+      ] },
+      { name: 'Targeting Suite', blurb: 'Hit anything', tiers: [
+        up('Thermal Scope', 130, 'Detects stealth.', { set: { detect: true } }),
+        up('Skytrack', 210, 'Can hit flying enemies.', { set: { hitsAir: true } }),
+        up('Magnetic Drag', 450, 'Everything hit is slowed 40% for 1.2s.', { set: { slow: 0.6, slowDuration: 1.2 } }),
+        up('Twin Rails', 1200, 'Fires a second beam at another target.', { add: { multishot: 1 } }),
+      ] },
     ],
   },
 };
 
-export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'relay', 'railgun'];
+export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun'];

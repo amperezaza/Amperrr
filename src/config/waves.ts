@@ -10,33 +10,43 @@ export interface SpawnGroup {
   /** Extra health multiplier for this group (stacks with wave scaling). */
   hpMul?: number;
 }
-export interface WaveDef { title?: string; groups: SpawnGroup[] }
+export interface WaveDef {
+  title?: string;
+  /** One-line hint shown in the wave preview: what this wave tests. */
+  hint?: string;
+  groups: SpawnGroup[];
+  /** Extra groups added on Veteran: a harder composition, not just more health. */
+  elite?: SpawnGroup[];
+}
 
 const g = (enemy: EnemyId, count: number, interval: number, delay = 0, hpMul?: number): SpawnGroup => ({ enemy, count, interval, delay, hpMul });
-const w = (groups: SpawnGroup[], title?: string): WaveDef => ({ groups, title });
+const w = (groups: SpawnGroup[], title?: string, hint?: string, elite?: SpawnGroup[]): WaveDef => ({ groups, title, hint, elite });
 
-/** 20 waves. Mini-bosses on 7, 13 and 15, bosses on 10 and 20. Regular health scales via waveHpScale(). */
+/**
+ * 20 waves. 1-6 teach one threat at a time, 7-13 test specialisation, 14-19 need several
+ * counters at once, bosses on 7, 10, 13, 15 and 20. Veteran adds each wave's elite groups.
+ */
 export const WAVES: WaveDef[] = [
-  w([g('trooper', 8, 1.1)]),
-  w([g('trooper', 10, 0.9), g('raider', 4, 0.8, 6)]),
-  w([g('trooper', 10, 0.75), g('drone', 10, 0.35, 4)]),
-  w([g('trooper', 6, 0.9), g('sapper', 4, 1.6, 3)], 'Sapper Squad'),
-  w([g('bulwark', 4, 2), g('trooper', 10, 0.6, 1), g('raider', 6, 0.5, 6)]),
-  w([g('drone', 24, 0.25), g('kamikaze', 4, 1.2, 3), g('medic', 2, 3, 2)], 'Drone Swarm'),
-  w([g('walker', 1, 1), g('trooper', 10, 0.8, 2)], 'Siege Walker'),
-  w([g('ghost', 6, 1.2), g('trooper', 8, 0.7, 2)], 'Stealth Operation'),
-  w([g('rocketeer', 4, 2), g('bulwark', 5, 1.4, 2), g('medic', 3, 2.5, 3)]),
-  w([g('warlord', 1, 1), g('trooper', 12, 0.8, 2), g('sapper', 4, 1.5, 6)], 'Warlord'),
-  w([g('carrier', 6, 1.4), g('grenadier', 4, 2, 4), g('raider', 12, 0.4, 3)]),
-  w([g('bulwark', 10, 1.0), g('brute', 3, 2.5, 4), g('medic', 3, 2, 5)], 'Armored Column'),
-  w([g('walker', 1, 1, 0, 1.3), g('rocketeer', 6, 1.6, 3), g('kamikaze', 8, 0.7, 5)], 'Siege Walker'),
-  w([g('ghost', 12, 0.7), g('raider', 20, 0.3, 3), g('sapper', 6, 1.2, 5)], 'Shadow Raid'),
-  w([g('walker', 2, 7, 0, 1.5), g('drone', 30, 0.25, 3), g('grenadier', 6, 1.5, 6)], 'Twin Walkers'),
-  w([g('trooper', 28, 0.3), g('bulwark', 12, 0.9, 4), g('medic', 5, 2, 6), g('rocketeer', 4, 1.8, 8)]),
-  w([g('raider', 38, 0.22), g('carrier', 10, 1, 5), g('kamikaze', 10, 0.6, 7)], 'Blitz'),
-  w([g('brute', 10, 1.4), g('ghost', 14, 0.6, 3), g('sapper', 10, 0.9, 6), g('medic', 6, 1.6, 4)]),
-  w([g('trooper', 24, 0.3), g('raider', 24, 0.3, 4), g('carrier', 12, 0.8, 7), g('grenadier', 8, 1.2, 9), g('rocketeer', 8, 1.3, 10)], 'All-Out Assault'),
-  w([g('juggernaut', 1, 1), g('bulwark', 10, 1.2, 3), g('raider', 20, 0.4, 8), g('ghost', 10, 0.8, 12)], 'Juggernaut'),
+  w([g('trooper', 8, 1.1)], 'First Contact', 'Basic infantry. Any tower works.'),
+  w([g('trooper', 10, 0.9), g('raider', 5, 0.8, 6)], 'Fast Movers', 'Raiders are fast: cover the road early.', [g('raider', 2, 0.8, 10)]),
+  w([g('trooper', 8, 0.8), g('drone', 8, 0.5, 4)], 'Eyes in the Sky', 'Drones FLY: Mortar, Breacher and Cryo can’t hit them.', [g('kamikaze', 3, 1.5, 6)]),
+  w([g('trooper', 6, 0.9), g('sapper', 4, 1.6, 3)], 'Sapper Squad', 'Sappers attack towers. Kill them fast or repair.', [g('grenadier', 2, 3, 6)]),
+  w([g('bulwark', 4, 2), g('trooper', 8, 0.7, 1)], 'Armor', 'Armor blocks weak hits: use armor pierce, big hits or shred.', [g('bulwark', 2, 2, 8), g('shock', 2, 2, 5)]),
+  w([g('ghost', 5, 1.4), g('trooper', 8, 0.8, 2)], 'Stealth Operation', 'Ghosts are invisible without detection (Marksman, Recon, Sensor Mast).', [g('ghost', 3, 1, 9)]),
+  w([g('walker', 1, 1), g('trooper', 10, 0.8, 2)], 'Siege Walker', 'Mini-boss with artillery. Interceptors and spacing help.', [g('sapper', 4, 1.2, 4)]),
+  w([g('drone', 20, 0.3), g('kamikaze', 6, 1.2, 3), g('medic', 2, 3, 2)], 'Air Raid', 'Heavy air. Gatling, Tesla and Flak shine.', [g('kamikaze', 4, 0.8, 8)]),
+  w([g('shock', 6, 1.4), g('raider', 10, 0.5, 3), g('medic', 3, 2.5, 4)], 'Insulated', 'Shock Troopers shrug off Tesla. Bring bullets or explosives.', [g('shock', 4, 1.2, 9)]),
+  w([g('warlord', 1, 1), g('trooper', 12, 0.8, 2), g('sapper', 4, 1.5, 6)], 'Warlord', 'Boss that summons raiders. Mix single-target and splash.', [g('rocketeer', 3, 2, 5)]),
+  w([g('gunship', 3, 3), g('carrier', 4, 2, 2), g('raider', 10, 0.5, 5)], 'Air Cavalry', 'Armored gunships fly and shoot towers. Carriers release drones.', [g('gunship', 2, 3, 10)]),
+  w([g('bulwark', 8, 1.1), g('brute', 2, 3, 4), g('medic', 3, 2, 5)], 'Armored Column', 'Lots of armor. Pierce or shred it.', [g('brute', 2, 2, 10), g('shock', 4, 1, 6)]),
+  w([g('walker', 1, 1, 0, 1.3), g('rocketeer', 6, 1.6, 3), g('kamikaze', 8, 0.7, 5)], 'Bombardment', 'Everything here attacks towers. Intercept, repair, disarm.', [g('grenadier', 4, 1.5, 6)]),
+  w([g('ghost', 12, 0.7), g('raider', 18, 0.3, 3), g('sapper', 6, 1.2, 5)], 'Shadow Raid', 'Fast stealth: detection must cover the whole road.', [g('ghost', 6, 0.6, 10)]),
+  w([g('walker', 2, 8, 0, 1.4), g('drone', 24, 0.25, 3), g('gunship', 3, 3, 6), g('grenadier', 5, 1.5, 6)], 'Twin Walkers', 'Bosses, air and artillery together.', [g('gunship', 3, 2.5, 12)]),
+  w([g('shock', 8, 0.9), g('brute', 3, 2, 3), g('ghost', 8, 0.8, 6), g('medic', 2, 2, 4)], 'Resistance', 'Energy-proof, cold-proof and invisible enemies at once.', [g('bulwark', 6, 1, 8)]),
+  w([g('raider', 34, 0.22), g('carrier', 8, 1, 5), g('kamikaze', 10, 0.6, 7)], 'Blitz', 'Speed and swarm. Slow them and fill the sky with flak.', [g('raider', 14, 0.25, 12), g('gunship', 3, 2, 8)]),
+  w([g('gunship', 6, 1.6), g('bulwark', 8, 1.2, 2), g('ghost', 8, 0.9, 5), g('rocketeer', 3, 2, 8)], 'Steel Rain', 'Armored air and armored ground. No single tower handles this.', [g('gunship', 4, 1.4, 12), g('shock', 6, 1, 6)]),
+  w([g('trooper', 20, 0.35), g('raider', 16, 0.35, 4), g('carrier', 5, 1.1, 7), g('grenadier', 5, 1.5, 9), g('rocketeer', 4, 1.6, 10), g('shock', 6, 1, 6)], 'All-Out Assault', 'Everything at once.', [g('gunship', 6, 1.5, 10), g('ghost', 10, 0.6, 5)]),
+  w([g('juggernaut', 1, 1), g('bulwark', 6, 1.5, 3), g('raider', 14, 0.45, 8), g('ghost', 8, 0.9, 12), g('gunship', 3, 3, 15)], 'Juggernaut', 'EMP boss: Hardened Grid relays keep towers online.', [g('walker', 1, 1, 20), g('shock', 10, 0.8, 6)]),
 ];
 
 const isBoss = (id: EnemyId) => !!(ENEMIES[id].boss || ENEMIES[id].miniBoss);

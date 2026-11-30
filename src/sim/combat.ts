@@ -12,14 +12,25 @@ export function slowFactor(slow: number, resist = 0): number {
   return 1 - (1 - slow) * (1 - resist);
 }
 
-/** Picks the best target in range (stealth enemies only if `detects`) according to the mode. Returns null if none. */
-export function pickTarget(enemies: readonly Enemy[], x: number, y: number, range: number, mode: TargetMode, detects = true): Enemy | null {
+/** What a tower is able to shoot at. */
+export interface TargetFilter { detects: boolean; air: boolean; ground: boolean; exclude?: ReadonlySet<Enemy> }
+const ANY: TargetFilter = { detects: true, air: true, ground: true };
+
+export function canTarget(e: Enemy, f: TargetFilter): boolean {
+  if (!e.alive || (e.def.stealth && !f.detects)) return false;
+  if (e.def.flying ? !f.air : !f.ground) return false;
+  return !f.exclude?.has(e);
+}
+
+/** Picks the best target in range that the filter allows, according to the mode. Returns null if none. */
+export function pickTarget(enemies: readonly Enemy[], x: number, y: number, range: number, mode: TargetMode, filter: TargetFilter | boolean = ANY): Enemy | null {
+  const f = typeof filter === 'boolean' ? { ...ANY, detects: filter } : filter;
   const r2 = range * range;
   let best: Enemy | null = null;
   let bestScore = -Infinity;
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
-    if (!e.alive || (e.def.stealth && !detects)) continue;
+    if (!canTarget(e, f)) continue;
     const dx = e.x - x, dy = e.y - y;
     const d2 = dx * dx + dy * dy;
     if (d2 > r2) continue;

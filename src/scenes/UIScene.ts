@@ -2,11 +2,12 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { ENEMIES, type EnemyId } from '../config/enemies';
 import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X, TOWER_COMBAT } from '../config/game';
-import { TOWERS, TOWER_ORDER, type TowerDef, type TowerId, type TowerLevel } from '../config/towers';
-import { WAVES } from '../config/waves';
+import { TOWERS, TOWER_ORDER, type TowerId, type TowerStats } from '../config/towers';
 import type { Session } from '../core/session';
+import { PATH_COLORS } from '../render/textures';
 import type { Tower } from '../sim/types';
 import { TARGET_LABELS } from '../sim/types';
+import { computeStats, describeStats, LOCK_TIER, MAX_TIER, nextUpgrade, statDiff, upgradeStatus } from '../sim/upgrades';
 import { Button } from '../ui/Button';
 import { COLORS, text } from '../ui/theme';
 import type { GameScene } from './GameScene';
@@ -14,13 +15,24 @@ import type { GameScene } from './GameScene';
 const PAD = 10;
 const X0 = PANEL_X + PAD;
 const INNER = PANEL_WIDTH - PAD * 2;
-const CELL_W = (INNER - 8) / 3;
-const CELL_H = 70;
-const SHOP_Y = 92;
+const COLS_SHOP = 5;
+const CELL_W = (INNER - 4 * (COLS_SHOP - 1)) / COLS_SHOP;
+const CELL_H = 62;
+const SHOP_Y = 76;
+const INFO_Y = SHOP_Y + 2 * (CELL_H + 4) + 6; // ~214
+const CARD_Y = 310;
+const CARD_W = (INNER - 6) / 2;
+const CARD_H = 206;
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 interface ShopItem { id: TowerId; bg: Phaser.GameObjects.Graphics; cost: Phaser.GameObjects.Text; x: number; y: number; hovered: boolean }
+interface PathCard {
+  p: 0 | 1; x: number; bg: Phaser.GameObjects.Graphics; pips: Phaser.GameObjects.Graphics;
+  title: Phaser.GameObjects.Text; next: Phaser.GameObjects.Text; desc: Phaser.GameObjects.Text; diff: Phaser.GameObjects.Text; cost: Phaser.GameObjects.Text;
+  zone: Phaser.GameObjects.Zone; hovered: boolean;
+}
 
-/** Right-hand side panel: stats, 3x3 tower shop, selection info and wave controls. */
+/** Right-hand side panel: stats, tower shop, selected tower with its two upgrade paths, and wave controls. */
 export class UIScene extends Phaser.Scene {
   private session!: Session;
   private game_!: GameScene;
@@ -28,16 +40,20 @@ export class UIScene extends Phaser.Scene {
   private goldText!: Phaser.GameObjects.Text;
   private waveText!: Phaser.GameObjects.Text;
   private shop: ShopItem[] = [];
+  private cards: PathCard[] = [];
   private infoTitle!: Phaser.GameObjects.Text;
+  private infoTiers!: Phaser.GameObjects.Text;
   private infoBody!: Phaser.GameObjects.Text;
+  private infoFoot!: Phaser.GameObjects.Text;
   private hpBar!: Phaser.GameObjects.Graphics;
   private targetBtn!: Button;
   private repairBtn!: Button;
-  private upgradeBtn!: Button;
   private sellBtn!: Button;
   private waveBtn!: Button;
   private speedBtn!: Button;
   private hoverType: TowerId | null = null;
+  /** Touch: first tap on a path card previews it, second tap buys. */
+  private armed: 0 | 1 | null = null;
   private last = { gold: -1, lives: -1, wave: -1, canStart: false, enemies: -1 };
   private tick = 0;
 
@@ -46,7 +62,9 @@ export class UIScene extends Phaser.Scene {
   init(data: { session: Session }): void {
     this.session = data.session;
     this.shop = [];
+    this.cards = [];
     this.hoverType = null;
+    this.armed = null;
     this.last = { gold: -1, lives: -1, wave: -1, canStart: false, enemies: -1 };
   }
 
@@ -56,27 +74,29 @@ export class UIScene extends Phaser.Scene {
     g.fillStyle(COLORS.bg); g.fillRect(PANEL_X, 0, PANEL_WIDTH, GAME_HEIGHT);
     g.fillStyle(0x000000, 0.4); g.fillRect(PANEL_X, 0, 4, GAME_HEIGHT);
 
-    text(this, X0, 8, 'IRONLINE', 20, COLORS.gold, { fontStyle: 'bold' });
-    text(this, PANEL_X + PANEL_WIDTH - PAD, 8, this.session.map.name, 13, COLORS.muted).setOrigin(1, 0);
-    text(this, PANEL_X + PANEL_WIDTH - PAD, 24, DIFFICULTIES[this.session.difficulty].name, 12, '#7d86a8').setOrigin(1, 0);
+    text(this, X0, 6, 'IRONLINE', 19, COLORS.gold, { fontStyle: 'bold' });
+    text(this, PANEL_X + PANEL_WIDTH - PAD, 6, this.session.map.name, 13, COLORS.muted).setOrigin(1, 0);
+    text(this, PANEL_X + PANEL_WIDTH - PAD, 22, DIFFICULTIES[this.session.difficulty].name, 12, '#7d86a8').setOrigin(1, 0);
 
-    const sy = 56;
+    const sy = 50;
     const stat = (x: number, icon: string) => { this.add.image(x + 12, sy, icon); return text(this, x + 28, sy, '', 19, COLORS.text, { fontStyle: 'bold' }).setOrigin(0, 0.5); };
     this.livesText = stat(X0, 'icon-heart');
     this.goldText = stat(X0 + 86, 'icon-coin');
     this.waveText = stat(X0 + 200, 'icon-wave');
 
-    TOWER_ORDER.forEach((id, i) => this.makeShopItem(id, X0 + (i % 3) * (CELL_W + 4), SHOP_Y + Math.floor(i / 3) * (CELL_H + 4), i));
+    TOWER_ORDER.forEach((id, i) => this.makeShopItem(id, X0 + (i % COLS_SHOP) * (CELL_W + 4), SHOP_Y + Math.floor(i / COLS_SHOP) * (CELL_H + 4), i));
 
-    // Info area
-    const iy = SHOP_Y + 3 * (CELL_H + 4) + 6; // ~320
-    this.infoTitle = text(this, X0, iy, '', 17, COLORS.text, { fontStyle: 'bold' });
+    this.infoTitle = text(this, X0, INFO_Y, '', 16, COLORS.text, { fontStyle: 'bold' });
+    this.infoTiers = text(this, X0 + INNER, INFO_Y + 2, '', 13, COLORS.muted, { fontStyle: 'bold' }).setOrigin(1, 0);
     this.hpBar = this.add.graphics();
-    this.infoBody = text(this, X0, iy + 24, '', 13, COLORS.muted, { lineSpacing: 3, wordWrap: { width: INNER } });
-    this.targetBtn = new Button(this, X0 + 74, 548, 'Target', () => this.game_.cycleTargeting(), { width: 148, height: 34, fontSize: 14, color: 0x34405f });
-    this.repairBtn = new Button(this, X0 + INNER - 74, 548, 'Repair', () => this.game_.repairSelected(), { width: 148, height: 34, fontSize: 14, color: 0x2f5f7f, icon: 'icon-wrench', iconScale: 0.6 });
-    this.upgradeBtn = new Button(this, X0 + 88, 592, 'Upgrade', () => this.game_.upgradeSelected(), { width: 176, height: 42, fontSize: 15, color: 0x3c7a4a, icon: 'icon-coin', iconScale: 0.65 });
-    this.sellBtn = new Button(this, X0 + INNER - 56, 592, 'Sell', () => this.game_.sellSelected(), { width: 112, height: 42, fontSize: 15, color: 0x7a3c46 });
+    this.infoBody = text(this, X0, INFO_Y + 22, '', 11, COLORS.muted, { lineSpacing: 2, wordWrap: { width: INNER } });
+    this.infoFoot = text(this, X0, 590, '', 11, '#7d86a8', { wordWrap: { width: INNER } });
+    for (const p of [0, 1] as const) this.makeCard(p, X0 + p * (CARD_W + 6));
+
+    const by = 540;
+    this.targetBtn = new Button(this, X0 + 48, by, 'Target', () => this.game_.cycleTargeting(), { width: 96, height: 36, fontSize: 13, color: 0x34405f });
+    this.repairBtn = new Button(this, X0 + INNER / 2, by, 'Repair', () => this.game_.repairSelected(), { width: 96, height: 36, fontSize: 13, color: 0x2f5f7f, icon: 'icon-wrench', iconScale: 0.5 });
+    this.sellBtn = new Button(this, X0 + INNER - 48, by, 'Sell', () => this.game_.sellSelected(), { width: 96, height: 36, fontSize: 13, color: 0x7a3c46 });
 
     const cy = 674;
     this.waveBtn = new Button(this, X0 + 94, cy, 'Start Wave', () => this.game_.startWave(), { width: 188, height: 54, fontSize: 17, color: 0xb5652b });
@@ -84,28 +104,30 @@ export class UIScene extends Phaser.Scene {
     new Button(this, X0 + 274, cy, 'II', () => this.game_.pauseGame(), { width: 40, height: 54, fontSize: 18 });
 
     this.session.on('build', this.refreshInfo, this);
-    this.session.on('select', this.refreshInfo, this);
+    this.session.on('select', () => { this.armed = null; this.refreshInfo(); }, this);
     this.session.on('speed', (s: number) => this.speedBtn.setLabel(`${s}x`).setActiveState(s > 1));
     this.input.on('pointerdown', () => sfx.unlock());
     this.refreshInfo();
   }
 
+  // ------------------------------------------------------------------ shop
+
   private makeShopItem(id: TowerId, x: number, y: number, index: number): void {
     const def = TOWERS[id];
     const bg = this.add.graphics();
     const cx = x + CELL_W / 2;
-    this.add.image(cx, y + 27, 'base-0').setScale(0.62);
-    this.add.image(cx, y + 26, `head-${id}-0`).setScale(0.62).setRotation(-Math.PI / 2);
-    text(this, x + 5, y + 3, `${index + 1}`, 10, '#5d6788');
-    const cost = text(this, x + CELL_W - 5, y + 3, `$${def.levels[0].cost}`, 12, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0);
-    text(this, cx, y + CELL_H - 6, def.name, 11, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5, 1);
+    this.add.image(cx, y + 30, 'base-0-0').setScale(0.55);
+    this.add.image(cx, y + 29, `head-${id}-0`).setScale(0.55).setRotation(-Math.PI / 2);
+    text(this, x + 4, y + 2, `${(index + 1) % 10}`, 10, '#5d6788');
+    const cost = text(this, x + CELL_W - 4, y + 2, `$${def.cost}`, 11, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0);
+    text(this, cx, y + CELL_H - 3, def.name.split(' ')[0], 10, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5, 1);
     const zone = this.add.zone(x, y, CELL_W, CELL_H).setOrigin(0).setInteractive({ useHandCursor: true });
     const item: ShopItem = { id, bg, cost, x, y, hovered: false };
     zone.on('pointerover', () => { item.hovered = true; this.hoverType = id; this.drawShopItem(item); this.refreshInfo(); });
     zone.on('pointerout', () => { item.hovered = false; if (this.hoverType === id) this.hoverType = null; this.drawShopItem(item); this.refreshInfo(); });
     zone.on('pointerup', () => {
       sfx.unlock();
-      if (!this.session.world.economy.canAfford(def.levels[0].cost) && this.session.buildType !== id) { sfx.play('error'); return; }
+      if (!this.session.world.economy.canAfford(def.cost) && this.session.buildType !== id) { sfx.play('error'); this.hoverType = id; this.refreshInfo(); return; }
       sfx.play('click');
       this.session.setBuild(id);
     });
@@ -114,46 +136,103 @@ export class UIScene extends Phaser.Scene {
   }
 
   private drawShopItem(it: ShopItem): void {
-    const afford = this.session.world.economy.canAfford(TOWERS[it.id].levels[0].cost);
+    const afford = this.session.world.economy.canAfford(TOWERS[it.id].cost);
     const active = this.session.buildType === it.id;
     const g = it.bg;
     g.clear();
     g.fillStyle(active ? 0x3a4670 : it.hovered ? 0x2c3554 : COLORS.panel, afford || active ? 1 : 0.55);
-    g.fillRoundedRect(it.x, it.y, CELL_W, CELL_H, 8);
+    g.fillRoundedRect(it.x, it.y, CELL_W, CELL_H, 7);
     g.lineStyle(2, active ? COLORS.accent : COLORS.border, active ? 1 : 0.6);
-    g.strokeRoundedRect(it.x, it.y, CELL_W, CELL_H, 8);
+    g.strokeRoundedRect(it.x, it.y, CELL_W, CELL_H, 7);
     it.cost.setColor(afford ? COLORS.good : COLORS.bad);
   }
 
-  private statLines(def: TowerDef, s: TowerLevel, next?: TowerLevel, detectsNow = false): string[] {
-    const d = (a: number, b: number | undefined, fmt = (v: number) => `${Math.round(v)}`) =>
-      b !== undefined && b !== a ? `${fmt(a)} → ${fmt(b)}` : fmt(a);
-    if (s.buff) {
-      const b = s.buff, nb = next?.buff;
-      const pct = (v: number) => `+${Math.round(v * 100)}%`;
-      return [
-        `Aura     ${d(s.range, next?.range)}`,
-        `Damage   ${d(b.damage, nb?.damage, pct)}`,
-        `Rate     ${d(b.rate, nb?.rate, pct)}`,
-        `Repair   ${d(b.repair, nb?.repair)} HP/s`,
-        `Detects stealth: ${b.detect ? 'yes' : nb?.detect ? 'no → yes' : 'no'}`,
-      ];
-    }
-    const lines = [
-      `Damage   ${d(s.damage, next?.damage)}${s.pellets ? ` x${d(s.pellets, next?.pellets)} pellets` : ''}${def.pierceArmor ? '  (ignores armor)' : ''}`,
-      `Range    ${d(s.range, next?.range)}     Rate ${d(s.fireRate, next?.fireRate, (v) => `${v.toFixed(1)}/s`)}`,
-    ];
-    if (s.splash) lines.push(`Splash   ${d(s.splash, next?.splash)}`);
-    if (s.slow) lines.push(`Slow     ${d(s.slow, next?.slow, (v) => `${Math.round((1 - v) * 100)}%`)} for ${s.slowDuration}s`);
-    if (s.chains) lines.push(`Chains   ${d(s.chains, next?.chains)} enemies`);
-    if (s.spinUp) lines.push(`Spin-up  ${s.spinUp}s to full speed`);
-    if (s.lineWidth) lines.push('Pierces every enemy in a line');
-    if (next?.critChance && !s.critChance) lines.push(`New: ${Math.round(next.critChance * 100)}% chance of x${next.critMultiplier} crit`);
-    else if (s.critChance) lines.push(`Crit     ${Math.round(s.critChance * 100)}% for x${s.critMultiplier}`);
-    const det = def.detection || s.detect, nextDet = next?.detect;
-    lines.push(det ? 'Detects stealth' : detectsNow ? 'Sees stealth (Relay)' : nextDet ? 'Next level: detects stealth' : 'Needs a Relay (Lv2+) to see stealth');
-    return lines;
+  // ------------------------------------------------------------------ path cards
+
+  private makeCard(p: 0 | 1, x: number): void {
+    const bg = this.add.graphics();
+    const pips = this.add.graphics();
+    const w = CARD_W - 12;
+    const title = text(this, x + 6, CARD_Y + 5, '', 12, hex(PATH_COLORS[p]), { fontStyle: 'bold' });
+    const next = text(this, x + 6, CARD_Y + 38, '', 12, COLORS.text, { fontStyle: 'bold', wordWrap: { width: w } });
+    const desc = text(this, x + 6, CARD_Y + 56, '', 11, COLORS.muted, { wordWrap: { width: w }, lineSpacing: 1 });
+    const diff = text(this, x + 6, CARD_Y + 118, '', 11, COLORS.good, { wordWrap: { width: w }, lineSpacing: 1 });
+    const cost = text(this, x + CARD_W / 2, CARD_Y + CARD_H - 18, '', 14, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
+    const zone = this.add.zone(x, CARD_Y, CARD_W, CARD_H).setOrigin(0).setInteractive({ useHandCursor: true });
+    const card: PathCard = { p, x, bg, pips, title, next, desc, diff, cost, zone, hovered: false };
+    zone.on('pointerover', () => { card.hovered = true; this.refreshInfo(); });
+    zone.on('pointerout', () => { card.hovered = false; this.refreshInfo(); });
+    zone.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+      sfx.unlock();
+      const sel = this.session.selected;
+      if (!sel) return;
+      // On touch, the first tap arms the card so a stray tap can't spend cash.
+      if (ptr.wasTouch && this.armed !== p && this.session.world.canUpgrade(sel, p) === 'ok') { this.armed = p; sfx.play('click'); this.refreshInfo(); return; }
+      this.armed = null;
+      this.game_.upgradeSelected(p);
+      this.refreshInfo();
+    });
+    this.cards.push(card);
   }
+
+  private drawCard(c: PathCard, sel: Tower): void {
+    const w = this.session.world, def = sel.def, path = def.paths[c.p], tier = sel.tiers[c.p];
+    const status = upgradeStatus(sel.tiers, c.p);
+    const check = w.canUpgrade(sel, c.p);
+    const color = PATH_COLORS[c.p];
+    const armed = this.armed === c.p;
+    const g = c.bg;
+    g.clear();
+    g.fillStyle(armed ? 0x34405f : c.hovered && check === 'ok' ? 0x283049 : COLORS.panel, status === 'locked' ? 0.6 : 1);
+    g.fillRoundedRect(c.x, CARD_Y, CARD_W, CARD_H, 8);
+    g.lineStyle(2, armed ? 0xffffff : color, status === 'ok' ? 0.9 : 0.35);
+    g.strokeRoundedRect(c.x, CARD_Y, CARD_W, CARD_H, 8);
+    // Cost strip
+    g.fillStyle(check === 'ok' ? (c.p === 0 ? 0x7a4a2a : 0x2a5a7a) : 0x262b3d, 1);
+    g.fillRoundedRect(c.x + 4, CARD_Y + CARD_H - 32, CARD_W - 8, 28, 6);
+
+    c.title.setText(`${c.p === 0 ? 'A' : 'B'}  ${path.name}`);
+    // Tier pips; the lock line sits after tier 2.
+    const pg = c.pips;
+    pg.clear();
+    const otherHigh = sel.tiers[1 - c.p] > LOCK_TIER;
+    for (let i = 0; i < MAX_TIER; i++) {
+      const px = c.x + 8 + i * 22, py = CARD_Y + 24;
+      const owned = i < tier, locked = otherHigh && i >= LOCK_TIER;
+      pg.fillStyle(owned ? color : locked ? 0x3a2a30 : 0x2a3048); pg.fillRoundedRect(px, py, 18, 8, 3);
+      if (locked) { pg.lineStyle(1, 0xff6b7f, 0.8); pg.lineBetween(px + 2, py + 1, px + 16, py + 7); }
+    }
+    pg.lineStyle(2, 0xffffff, 0.3); pg.lineBetween(c.x + 8 + LOCK_TIER * 22 - 2, CARD_Y + 21, c.x + 8 + LOCK_TIER * 22 - 2, CARD_Y + 35);
+
+    const up = nextUpgrade(def, sel.tiers, c.p);
+    if (status === 'max' || !up) {
+      c.next.setText('Path complete');
+      c.desc.setText(path.tiers.map((t, i) => `${i + 1}. ${t.name}`).join('\n'));
+      c.diff.setText('');
+      c.cost.setText('MAXED').setColor(COLORS.muted);
+      return;
+    }
+    c.next.setText(`${tier + 1}. ${up.name}`);
+    if (status === 'locked') {
+      c.desc.setText(`Locked: the other path is past tier ${LOCK_TIER}. Only one path can go higher.`);
+      c.diff.setText('');
+      c.cost.setText(`LOCKED  $${up.cost}`).setColor(COLORS.bad);
+      return;
+    }
+    const hpScale = (st: TowerStats): TowerStats => ({ ...st, hp: st.hp * TOWER_COMBAT.towerHpMul });
+    const before = hpScale(sel.stats);
+    const after = hpScale(computeStats(def, c.p === 0 ? [tier + 1, sel.tiers[1]] : [sel.tiers[0], tier + 1]));
+    const warn = tier + 1 === LOCK_TIER + 1 ? [`! Caps ${def.paths[1 - c.p].name} at tier ${LOCK_TIER}`] : [];
+    c.desc.setText(up.desc);
+    // Stat changes go under the description, as many as fit above the cost strip.
+    const top = c.desc.y + c.desc.height + 6, room = Math.max(1, Math.floor((CARD_Y + CARD_H - 36 - top) / 14));
+    const lines = [...warn, ...statDiff(before, after)];
+    c.diff.setY(top).setText(lines.slice(0, room).join('\n')).setColor(COLORS.good);
+    const label = armed ? `Tap to buy $${up.cost}` : `Buy $${up.cost}`;
+    c.cost.setText(label).setColor(check === 'gold' ? COLORS.bad : COLORS.text);
+  }
+
+  // ------------------------------------------------------------------ info
 
   private refreshInfo(): void {
     const s = this.session, w = s.world;
@@ -162,55 +241,74 @@ export class UIScene extends Phaser.Scene {
     const showType = s.buildType ?? this.hoverType;
     this.targetBtn.setVisible(!!sel && sel.def.kind !== 'support');
     this.repairBtn.setVisible(!!sel);
-    this.upgradeBtn.setVisible(!!sel);
     this.sellBtn.setVisible(!!sel);
+    for (const c of this.cards) for (const o of [c.bg, c.pips, c.title, c.next, c.desc, c.diff, c.cost]) o.setVisible(!!sel);
+    for (const c of this.cards) { c.zone.setVisible(!!sel); if (c.zone.input) c.zone.input.enabled = !!sel; if (!sel) c.hovered = false; }
     this.hpBar.clear();
+    this.infoTiers.setText('');
+    this.infoFoot.setText('');
 
     if (sel) {
-      const cur = w.stats(sel);
-      const upCost = w.upgradeCost(sel);
-      const next = upCost !== null ? sel.def.levels[sel.level + 1] : undefined;
-      this.infoTitle.setText(`${sel.def.name}  •  Lv ${sel.level + 1}`);
-      // HP bar
-      const y = this.infoTitle.y + 26, pct = sel.hp / sel.maxHp;
-      this.hpBar.fillStyle(0x000000, 0.5); this.hpBar.fillRoundedRect(X0, y, INNER, 14, 4);
-      this.hpBar.fillStyle(pct > 0.6 ? 0x5ec8ff : pct > 0.3 ? 0xffb347 : 0xff4d4d); this.hpBar.fillRoundedRect(X0, y, Math.max(4, INNER * pct), 14, 4);
+      this.infoTitle.setText(sel.def.name);
+      this.infoTiers.setText(`${sel.tiers[0]}-${sel.tiers[1]}`).setColor(sel.tiers[0] > LOCK_TIER ? hex(PATH_COLORS[0]) : sel.tiers[1] > LOCK_TIER ? hex(PATH_COLORS[1]) : COLORS.muted);
+      const y = INFO_Y + 22, pct = sel.hp / sel.maxHp;
+      this.hpBar.fillStyle(0x000000, 0.5); this.hpBar.fillRoundedRect(X0, y, INNER, 12, 4);
+      this.hpBar.fillStyle(pct > 0.6 ? 0x5ec8ff : pct > 0.3 ? 0xffb347 : 0xff4d4d); this.hpBar.fillRoundedRect(X0, y, Math.max(4, INNER * pct), 12, 4);
       const buffs: string[] = [];
       if (sel.buffDamage > 0) buffs.push(`+${Math.round(sel.buffDamage * 100)}% dmg`);
       if (sel.buffRate > 0) buffs.push(`+${Math.round(sel.buffRate * 100)}% rate`);
+      if (sel.buffRange > 0) buffs.push(`+${Math.round(sel.buffRange * 100)}% range`);
+      if (sel.buffArmor > 0) buffs.push(`-${Math.round(sel.buffArmor * 100)}% dmg taken`);
+      if (sel.detects && !sel.stats.detect) buffs.push('sees stealth');
+      if (sel.empImmune) buffs.push('EMP-proof');
       if (sel.stun > 0) buffs.push('EMP: disabled');
-      this.infoBody.setY(y + 20).setText([
-        `HP ${Math.ceil(sel.hp)} / ${Math.round(sel.maxHp)}${next ? `  (→ ${Math.round(sel.maxHp * next.hp / cur.hp)})` : ''}`,
-        ...this.statLines(sel.def, cur, next, sel.detects),
-        `Kills ${sel.kills}   Damage ${Math.round(sel.damageDealt)}${buffs.length ? `   ${buffs.join(', ')}` : ''}`,
-      ]);
+      this.infoBody.setY(y + 16).setText([
+        `HP ${Math.ceil(sel.hp)}/${Math.round(sel.maxHp)}  •  ${describeStats(sel.stats, sel.def.kind).join('  •  ')}`,
+        buffs.length ? `Relay: ${buffs.join(', ')}` : '',
+      ].filter(Boolean).join('\n'));
+      for (const c of this.cards) this.drawCard(c, sel);
       this.targetBtn.setLabel(`${TARGET_LABELS[sel.mode]} (T)`);
       const rc = w.repairCost(sel);
       this.repairBtn.setLabel(rc > 0 ? `$${rc}` : 'Full HP').setEnabled(rc > 0 && w.economy.canAfford(rc));
-      if (upCost === null) this.upgradeBtn.setLabel('Max level').setEnabled(false);
-      else this.upgradeBtn.setLabel(`Upgrade $${upCost}`).setEnabled(w.economy.canAfford(upCost));
       this.sellBtn.setLabel(`Sell $${w.sellValue(sel)}`);
+      this.infoFoot.setText(`Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Q / E buy path A / B`);
     } else if (showType) {
       const def = TOWERS[showType];
-      this.infoTitle.setText(`${def.name}  •  ${def.role}`);
+      const st = computeStats(def, [0, 0]);
+      this.infoTitle.setText(def.name);
+      this.infoTiers.setText(`$${def.cost}`).setColor(w.economy.canAfford(def.cost) ? COLORS.good : COLORS.bad);
       const hint = s.buildType ? (this.sys.game.device.input.touch ? 'Tap a tile to preview, tap again to build.' : 'Click a tile to build. Right-click or Esc to cancel.') : '';
-      this.infoBody.setY(this.infoTitle.y + 24).setText([def.description, `HP ${Math.round(def.levels[0].hp * TOWER_COMBAT.towerHpMul)}`, ...this.statLines(def, def.levels[0]), '', hint]);
+      const paths = def.paths.map((p, i) => `${i === 0 ? 'A' : 'B'} ${p.name}: ${p.blurb}\n   ${p.tiers.map((t) => t.name).join(' › ')}`);
+      this.infoBody.setY(INFO_Y + 22).setText([
+        def.role,
+        `Strong vs: ${def.strong}`,
+        `Weak vs: ${def.weak}`,
+        '',
+        `HP ${Math.round(st.hp * TOWER_COMBAT.towerHpMul)}  •  ${describeStats(st, def.kind).join('  •  ')}`,
+        '',
+        'Upgrade paths (only one can pass tier 2):',
+        ...paths,
+        '',
+        hint,
+      ].join('\n'));
     } else {
-      this.infoBody.setY(this.infoTitle.y + 24);
+      this.infoBody.setY(INFO_Y + 22);
       const n = w.wave + 1;
       if (n > w.totalWaves) {
         this.infoTitle.setText('Final wave!');
-        this.infoBody.setText(['Destroy every enemy on the field to win.', '', `${w.enemies.length} enemies remaining`]);
+        this.infoBody.setText(['Destroy every enemy on the field to win.', '', `${w.enemies.length} enemies remaining`].join('\n'));
       } else {
-        const wave = WAVES[n - 1];
+        const wave = w.waves.waves[n - 1];
         this.infoTitle.setText(`Next: wave ${n}/${w.totalWaves}${wave.title ? ` • ${wave.title}` : ''}`);
         const counts = new Map<EnemyId, number>();
         for (const grp of wave.groups) counts.set(grp.enemy, (counts.get(grp.enemy) ?? 0) + grp.count);
         const lines = [...counts].map(([id, c]) => { const e = ENEMIES[id]; return `${e.name} x${c}${e.tag ? `  • ${e.tag}` : ''}`; });
+        const ids = [...counts.keys()];
         const warn: string[] = [];
-        if ([...counts.keys()].some((id) => ENEMIES[id].stealth)) warn.push('! Stealth: you need a Marksman or a Lv2 Relay.');
-        if ([...counts.keys()].some((id) => ENEMIES[id].attack)) warn.push('! Some enemies attack towers. Repair or spread out.');
-        this.infoBody.setText([...lines, '', ...warn, ...(w.wave === 0 ? ['Pick a tower and place it near the road,', 'then press Start Wave (Space).'] : [])]);
+        if (ids.some((id) => ENEMIES[id].stealth)) warn.push('! Stealth: needs detection (Marksman, Rifle Recon 2, Relay Sensor Mast).');
+        if (ids.some((id) => ENEMIES[id].flying || ENEMIES[id].split)) warn.push('! Air: Mortar, Breacher and Cryo can’t hit flyers without upgrades.');
+        if (ids.some((id) => ENEMIES[id].attack)) warn.push('! Some enemies attack towers. Repair, intercept or spread out.');
+        this.infoBody.setText([...(wave.hint ? [wave.hint, ''] : []), ...lines, '', ...warn, ...(w.wave === 0 ? ['', 'Pick a tower and place it near the road,', 'then press Start Wave (Space).'] : [])].join('\n'));
       }
     }
   }

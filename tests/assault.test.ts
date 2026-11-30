@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TILE, TOWER_COMBAT } from '../src/config/game';
+import { ECONOMY, TILE, TOWER_COMBAT } from '../src/config/game';
 import { MAPS } from '../src/config/maps';
 import { TOWERS } from '../src/config/towers';
 import type { EnemyId } from '../src/config/enemies';
@@ -18,11 +18,12 @@ describe('enemies attacking towers', () => {
     const w = new World(map);
     w.economy.gold = 9999;
     const t = w.placeTower('rifle', 4, 4)!;
-    expect(t.hp).toBe(TOWERS.rifle.levels[0].hp * TOWER_COMBAT.towerHpMul);
+    expect(t.hp).toBe(TOWERS.rifle.base.hp! * TOWER_COMBAT.towerHpMul);
     t.hp -= 30;
-    w.upgradeTower(t);
-    expect(t.maxHp).toBe(TOWERS.rifle.levels[1].hp * TOWER_COMBAT.towerHpMul);
-    expect(t.hp).toBe(TOWERS.rifle.levels[1].hp * TOWER_COMBAT.towerHpMul - 30);
+    w.upgradeTower(t, 0);
+    const up = TOWERS.rifle.base.hp! * (1 + TOWER_COMBAT.hpPerTier) * TOWER_COMBAT.towerHpMul;
+    expect(t.maxHp).toBeCloseTo(up);
+    expect(t.hp).toBeCloseTo(up - 30);
   });
 
   it('a melee sapper damages an adjacent tower, then moves on', () => {
@@ -55,7 +56,7 @@ describe('enemies attacking towers', () => {
     expect(w.towers).not.toContain(t);
     expect(w.getTowerAt(2, 1)).toBeUndefined();
     expect(w.enemies.every((e) => e.targetTower !== t)).toBe(true);
-    expect(w.upgradeTower(t)).toBe(false);
+    expect(w.upgradeTower(t, 0)).toBe(false);
     expect(w.placeTower('rifle', 2, 1)).not.toBeNull();
   });
 
@@ -102,7 +103,7 @@ describe('enemies attacking towers', () => {
     run(w, 10, (e) => { if (e.type === 'shotImpact' && e.style === 'suicide') blew = true; });
     expect(blew).toBe(true);
     expect(t.hp).toBeLessThan(t.maxHp);
-    expect(w.economy.gold).toBe(gold + 20 + 4); // wave bonus only
+    expect(w.economy.gold).toBe(gold + ECONOMY.waveBonusBase + ECONOMY.waveBonusPerWave); // wave bonus only
   });
 
   it('Juggernaut EMP stuns towers so they stop firing', () => {
@@ -147,17 +148,20 @@ describe('stealth and support', () => {
     expect(seeing.kills).toBe(1);
   });
 
-  it('a level 2 Command Relay lets nearby towers see stealth, buffs damage and repairs', () => {
+  it('a Command Relay with Sensor Mast (B2) lets nearby towers see stealth, buffs damage and repairs', () => {
     const w = new World(map, { waves: one('ghost') });
     w.economy.gold = 9999;
     const rifle = w.placeTower('rifle', 4, 3)!;
     const relay = w.placeTower('relay', 5, 3)!;
-    w.upgradeTower(relay);
-    rifle.hp = 50;
+    expect(w.upgradeTower(relay, 1)).toBe(true);
     w.startNextWave();
+    run(w, 0.1);
+    expect(rifle.detects).toBe(false); // Repair Crew alone doesn't spot stealth
+    expect(w.upgradeTower(relay, 1)).toBe(true);
+    rifle.hp = 50;
     run(w, 1);
     expect(rifle.detects).toBe(true);
-    expect(rifle.buffDamage).toBeCloseTo(TOWERS.relay.levels[1].buff!.damage);
+    expect(rifle.buffDamage).toBeCloseTo(TOWERS.relay.base.auraDamage!);
     expect(rifle.hp).toBeGreaterThan(50);
     run(w, 40);
     expect(w.kills).toBe(1);

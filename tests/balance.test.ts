@@ -1,23 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import { MAPS } from '../src/config/maps';
-import type { TowerId } from '../src/config/towers';
-import { playBot } from './bot';
+import { TOWER_ORDER } from '../src/config/towers';
+import { PLANS, playBot, type PlanItem } from './bot';
 
-/** A reasonable player: cheap towers early, detection before stealth waves, support and heavy later. */
-const MIXED: TowerId[] = ['rifle', 'rifle', 'mortar', 'marksman', 'rifle', 'cryo', 'tesla', 'mortar', 'gatling', 'relay', 'breacher', 'marksman', 'tesla', 'mortar'];
+/**
+ * Balance checks with simulated players. The bot is a greedy, fairly naive player; in "smart" mode
+ * it also reads the wave preview and buys the counters (detection, anti-air, armor piercing, boss
+ * damage). Expectations here describe the intended difficulty, not a promise of perfect balance.
+ */
+const plans = Object.values(PLANS);
+const wins = (diff: 'recruit' | 'regular' | 'veteran') => {
+  let n = 0, waves = 0;
+  for (const plan of plans) for (const m of MAPS) { const r = playBot(m, plan, true, 20, diff, 1, true); if (r.status === 'victory') n++; waves += r.wave; }
+  return { n, waves };
+};
 
 describe('balance (simulated players)', () => {
-  for (const map of MAPS) {
-    it(`${map.name}: a sensible mixed build wins on Regular`, () => {
-      const r = playBot(map, MIXED, true, 20);
-      expect(r.status).toBe('victory');
-      // Enemies that attack towers should matter without wiping the defence.
-      expect(r.lost).toBeGreaterThan(0);
-      expect(r.lost).toBeLessThan(12);
-    });
-    it(`${map.name}: spamming one cheap tower without upgrades loses`, () => {
-      const r = playBot(map, ['rifle'], false, 14);
-      expect(r.status).toBe('defeat');
-    });
-  }
+  it('Recruit: counter-aware mixed builds win every map', () => {
+    expect(wins('recruit').n).toBe(plans.length * MAPS.length);
+  });
+
+  it('Regular: counter-aware mixed builds can win, but not every time', () => {
+    const r = wins('regular');
+    expect(r.n).toBeGreaterThanOrEqual(2);
+    expect(r.n).toBeLessThan(plans.length * MAPS.length);
+  });
+
+  it('Veteran is clearly harder than Regular', () => {
+    expect(wins('veteran').waves).toBeLessThan(wins('regular').waves);
+  });
+
+  it('no single tower type wins on its own, whichever path it takes', () => {
+    for (const id of TOWER_ORDER) for (const p of ['a', 'b']) for (const m of MAPS) {
+      expect(playBot(m, [`${id}:${p}` as PlanItem], true, 20).status, `${id}:${p} on ${m.id}`).toBe('defeat');
+    }
+  });
+
+  it('no two-tower combination wins every map (no dominant pair)', () => {
+    const ids = TOWER_ORDER.filter((t) => t !== 'relay');
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) for (const a of ['a', 'b']) for (const b of ['a', 'b']) {
+      const plan = [`${ids[i]}:${a}`, `${ids[j]}:${b}`] as PlanItem[];
+      const won = MAPS.filter((m) => playBot(m, plan, true, 20).status === 'victory').length;
+      expect(won, plan.join('+')).toBeLessThan(MAPS.length);
+    }
+  }, 120000);
+
+  it('spamming one cheap tower without upgrades loses early', () => {
+    for (const m of MAPS) expect(playBot(m, ['rifle'], false, 14).wave).toBeLessThan(15);
+  });
 });

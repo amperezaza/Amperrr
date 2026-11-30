@@ -1,17 +1,27 @@
 import { COLS, DIFFICULTIES, ECONOMY, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
 import { ENEMIES, type EnemyAttack, type EnemyId } from '../config/enemies';
 import type { MapDef } from '../config/maps';
-import { TOWERS, type TowerId, type TowerLevel } from '../config/towers';
+import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
 import { WAVES, type WaveDef } from '../config/waves';
-import { inRange, mitigate, pickTarget, slowFactor } from './combat';
+import { canTarget, inRange, mitigate, pickTarget, slowFactor, type TargetFilter } from './combat';
 import { Economy } from './economy';
 import { Path, type Point } from './path';
 import { createRng } from './rng';
 import type { Enemy, EnemyShot, Projectile, SimEvent, TargetMode, Tower } from './types';
+import { computeStats, upgradeStatus, type Tiers } from './upgrades';
 import { WaveScheduler, type ActiveWave } from './waves';
 
 export type GameStatus = 'playing' | 'victory' | 'defeat';
 export type PlaceResult = 'ok' | 'invalid' | 'occupied' | 'gold';
+export type UpgradeCheck = 'ok' | 'max' | 'locked' | 'gold' | 'dead';
+
+/** Applies a difficulty to wave definitions: scales group sizes and adds elite groups on Veteran. */
+export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
+  return waves.map((w) => ({
+    ...w,
+    groups: [...w.groups, ...(d.elite ? w.elite ?? [] : [])].map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * (ENEMIES[g.enemy].boss || ENEMIES[g.enemy].miniBoss ? 1 : d.countMul))) })),
+  }));
+}
 
 export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId }
 
@@ -49,7 +59,7 @@ export class World {
     this.path = new Path(map.path);
     this.difficulty = DIFFICULTIES[opts.difficulty ?? 'regular'];
     this.economy = new Economy(Math.round(new Economy().gold * this.difficulty.startCash), this.difficulty.lives);
-    this.waves = new WaveScheduler(opts.waves ?? WAVES);
+    this.waves = new WaveScheduler(wavesFor(opts.waves ?? WAVES, this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
     for (const [c, r] of map.blocked) this.blocked.add(`${c},${r}`);
   }
@@ -71,13 +81,23 @@ export class World {
   canPlace(type: TowerId, col: number, row: number): PlaceResult {
     if (!this.isBuildable(col, row)) return 'invalid';
     if (this.towerAt.has(`${col},${row}`)) return 'occupied';
-    if (!this.economy.canAfford(TOWERS[type].levels[0].cost)) return 'gold';
+    if (!this.economy.canAfford(TOWERS[type].cost)) return 'gold';
     return 'ok';
   }
 
-  stats(t: Tower): TowerLevel { return t.def.levels[t.level]; }
-  range(t: Tower): number { return this.stats(t).range; }
-  upgradeCost(t: Tower): number | null { return t.level + 1 < t.def.levels.length ? t.def.levels[t.level + 1].cost : null; }
+  stats(t: Tower): TowerStats { return t.stats; }
+  /** Attack range (with Relay range buffs), or aura radius for support towers. */
+  range(t: Tower): number { return t.def.kind === 'support' ? t.stats.auraRadius : t.stats.range * (1 + t.buffRange); }
+  /** Cost of the next tier on path `p`, or null if the path is maxed or locked. */
+  upgradeCost(t: Tower, p: 0 | 1): number | null {
+    return upgradeStatus(t.tiers, p) === 'ok' ? t.def.paths[p].tiers[t.tiers[p]].cost : null;
+  }
+  canUpgrade(t: Tower, p: 0 | 1): UpgradeCheck {
+    if (!t.alive || this.status !== 'playing') return 'dead';
+    const st = upgradeStatus(t.tiers, p);
+    if (st !== 'ok') return st;
+    return this.economy.canAfford(t.def.paths[p].tiers[t.tiers[p]].cost) ? 'ok' : 'gold';
+  }
   sellValue(t: Tower): number { return Economy.refund(t.invested, t.fresh); }
   repairCost(t: Tower): number {
     const missing = t.maxHp - t.hp;
@@ -93,24 +113,30 @@ export class World {
   placeTower(type: TowerId, col: number, row: number): Tower | null {
     if (this.status !== 'playing' || this.canPlace(type, col, row) !== 'ok') return null;
     const def = TOWERS[type];
-    const l0 = def.levels[0];
-    this.economy.spend(l0.cost);
+    const tiers: Tiers = [0, 0];
+    const stats = computeStats(def, tiers);
+    this.economy.spend(def.cost);
+    const hp = stats.hp * TOWER_COMBAT.towerHpMul;
     const t: Tower = {
-      id: this.nextId++, def, type, level: 0, col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
-      hp: l0.hp * TOWER_COMBAT.towerHpMul, maxHp: l0.hp * TOWER_COMBAT.towerHpMul, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested: l0.cost, fresh: true,
-      angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, detects: !!(def.detection || l0.detect),
+      id: this.nextId++, def, type, tiers, stats, col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
+      hp, maxHp: hp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested: def.cost, fresh: true,
+      angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
+      empImmune: false, detects: stats.detect, interceptCd: 0,
     };
     this.towers.push(t);
     this.towerAt.set(`${col},${row}`, t);
     return t;
   }
 
-  upgradeTower(t: Tower): boolean {
-    const cost = this.upgradeCost(t);
-    if (this.status !== 'playing' || !t.alive || cost === null || !this.economy.spend(cost)) return false;
-    t.level++;
+  /** Buys the next tier on path `p` (0 = A, 1 = B). Fails if maxed, locked by the other path, or unaffordable. */
+  upgradeTower(t: Tower, p: 0 | 1): boolean {
+    if (this.canUpgrade(t, p) !== 'ok') return false;
+    const cost = t.def.paths[p].tiers[t.tiers[p]].cost;
+    this.economy.spend(cost);
+    t.tiers[p]++;
     t.invested += cost;
-    const hp = this.stats(t).hp * TOWER_COMBAT.towerHpMul;
+    t.stats = computeStats(t.def, t.tiers);
+    const hp = t.stats.hp * TOWER_COMBAT.towerHpMul;
     t.hp += hp - t.maxHp;
     t.maxHp = hp;
     return true;
@@ -203,6 +229,15 @@ export class World {
     e.wave = wave.wave;
     e.hitFlash = 1;
     e.attackAnim = 1;
+    e.shred = 0;
+    e.vuln = 0;
+    e.vulnTimer = 0;
+    e.burn = 0;
+    e.burnTimer = 0;
+    e.burnSrc = null;
+    e.stunTimer = 0;
+    e.stunGuard = 0;
+    e.disarmTimer = 0;
     e.heading = this.path.sample(dist, this.tmp);
     e.x = this.tmp.x;
     e.y = this.tmp.y;
@@ -222,7 +257,18 @@ export class World {
         e.slowTimer -= dt;
         if (e.slowTimer <= 0) e.speedMul = 1;
       }
-      e.dist += e.def.speed * e.speedMul * dt;
+      if (e.vulnTimer > 0) { e.vulnTimer -= dt; if (e.vulnTimer <= 0) e.vuln = 0; }
+      if (e.disarmTimer > 0) e.disarmTimer -= dt;
+      if (e.stunGuard > 0) e.stunGuard -= dt;
+      if (e.burnTimer > 0) {
+        e.burnTimer -= dt;
+        const src = e.burnSrc && e.burnSrc.alive ? e.burnSrc : null;
+        this.applyDamage(e, e.burn * dt * (1 - (e.def.resist?.fire ?? 0)) * (1 + e.vuln), src);
+        if (!e.alive) continue;
+      }
+      const stunned = e.stunTimer > 0;
+      if (stunned) e.stunTimer -= dt;
+      else e.dist += e.def.speed * e.speedMul * dt;
       if (e.dist >= end) {
         this.economy.loseLives(e.def.leakDamage);
         this.events.push({ type: 'leak', enemy: e, def: e.def, x: e.x, y: e.y, damage: e.def.leakDamage });
@@ -234,6 +280,7 @@ export class World {
       e.y = this.tmp.y;
 
       const def = e.def;
+      if (stunned) continue;
       if (def.heal || def.summon) {
         e.abilityTimer -= dt;
         if (e.abilityTimer <= 0) {
@@ -250,7 +297,7 @@ export class World {
           }
         }
       }
-      if (def.attack && this.towers.length > 0) this.enemyAttack(e, def.attack, dt);
+      if (def.attack && this.towers.length > 0 && e.disarmTimer <= 0) this.enemyAttack(e, def.attack, dt);
       if (def.special) this.enemySpecial(e, dt);
     }
   }
@@ -269,6 +316,7 @@ export class World {
       let score = -d2;
       if (rule === 'valuable') score = t.invested * 1e6 - d2;
       else if (rule === 'support') score = (t.def.kind === 'support' ? 1e9 : 0) - d2;
+      if (t.stats.taunt) score += 1e13;
       if (score > bestScore) { bestScore = score; best = t; }
     }
     return best;
@@ -289,6 +337,7 @@ export class World {
     switch (a.style) {
       case 'melee':
         this.damageTower(t, dmg, e.def.id);
+        if (t.stats.thorns > 0) this.applyDamage(e, t.stats.thorns, t.alive ? t : null);
         break;
       case 'ranged':
         this.fireShot(e.x, e.y, t, a.damage >= 18 ? 'rocket' : 'bullet', a.projectileSpeed ?? 400, dmg, 0, e.def.id);
@@ -323,7 +372,7 @@ export class World {
       for (const t of this.towers) {
         if (!t.alive || (t.x - e.x) ** 2 + (t.y - e.y) ** 2 > sp.radius * sp.radius) continue;
         any = true;
-        t.stun = Math.max(t.stun, sp.stun);
+        if (!t.empImmune) t.stun = Math.max(t.stun, sp.stun);
         this.damageTower(t, sp.damage * e.damageMul, e.def.id);
       }
       if (any) this.events.push({ type: 'emp', x: e.x, y: e.y, radius: sp.radius });
@@ -371,6 +420,7 @@ export class World {
 
   private damageTower(t: Tower, dmg: number, src = '?'): void {
     if (!t.alive || dmg <= 0) return;
+    dmg *= 1 - Math.min(0.6, t.stats.armor + t.buffArmor);
     this.towerDamageBy[src] = (this.towerDamageBy[src] ?? 0) + Math.min(dmg, t.hp);
     t.hp -= dmg;
     t.lastHit = 0;
@@ -396,139 +446,197 @@ export class World {
 
   // ---------------------------------------------------------------- towers
 
-  /** Command Relays buff and repair towers around them. Buffs don't stack; the best one applies. */
+  /** Auras (Command Relay, Overwatch, Radar) buff towers around them. Auras don't stack; the best value of each kind applies. */
   private applySupport(dt: number): void {
     for (const t of this.towers) {
-      const l = this.stats(t);
       t.buffDamage = 0;
       t.buffRate = 0;
-      t.detects = !!(t.def.detection || l.detect);
+      t.buffRange = 0;
+      t.buffArmor = 0;
+      t.empImmune = false;
+      t.detects = t.stats.detect;
+      if (t.stats.selfRepair > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + t.stats.selfRepair * dt);
     }
     for (const r of this.towers) {
-      const b = this.stats(r).buff;
-      if (!b || r.stun > 0) continue;
-      const range = this.stats(r).range;
+      const a = r.stats;
+      if (a.auraRadius <= 0 || r.stun > 0) continue;
+      const r2 = a.auraRadius * a.auraRadius;
       for (const t of this.towers) {
-        if (t === r || (t.x - r.x) ** 2 + (t.y - r.y) ** 2 > range * range) continue;
-        if (b.damage > t.buffDamage) t.buffDamage = b.damage;
-        if (b.rate > t.buffRate) t.buffRate = b.rate;
-        if (b.detect) t.detects = true;
-        if (b.repair > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + b.repair * dt);
+        if ((t.x - r.x) ** 2 + (t.y - r.y) ** 2 > r2) continue;
+        if (a.auraDetect) t.detects = true;
+        if (t === r) continue;
+        if (a.auraDamage > t.buffDamage) t.buffDamage = a.auraDamage;
+        if (a.auraRate > t.buffRate) t.buffRate = a.auraRate;
+        if (a.auraRange > t.buffRange) t.buffRange = a.auraRange;
+        if (a.auraArmor > t.buffArmor) t.buffArmor = a.auraArmor;
+        if (a.auraEmpImmune) t.empImmune = true;
+        if (a.auraRepair > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + a.auraRepair * dt);
       }
     }
   }
 
+  private filterFor(t: Tower, exclude?: ReadonlySet<Enemy>): TargetFilter {
+    return { detects: t.detects, air: t.stats.hitsAir, ground: t.stats.hitsGround, exclude };
+  }
+
   private updateTowers(dt: number): void {
     for (const t of this.towers) {
-      const s = this.stats(t);
+      const s = t.stats;
       t.lastHit += dt;
-      if (t.def.kind === 'support') continue;
       if (t.stun > 0) { t.stun -= dt; t.spin = 0; continue; }
+      const range = this.range(t);
+      if (s.intercept > 0) this.intercept(t, range, dt);
+      if (t.def.kind === 'support') continue;
       t.cooldown -= dt;
       t.retarget -= dt;
-      if (t.target && (!t.target.alive || !inRange(t.target, t.x, t.y, s.range) || (t.target.def.stealth && !t.detects))) t.target = null;
+      const f = this.filterFor(t);
+      if (t.target && (!inRange(t.target, t.x, t.y, range) || !canTarget(t.target, f))) t.target = null;
       if (t.retarget <= 0 && (!t.target || t.mode !== 'first')) {
         t.retarget = 0.1;
-        t.target = pickTarget(this.enemies, t.x, t.y, s.range, t.mode, t.detects);
+        t.target = pickTarget(this.enemies, t.x, t.y, range, t.mode, f);
       }
       if (s.spinUp) t.spin = t.target ? Math.min(1, t.spin + dt / s.spinUp) : Math.max(0, t.spin - dt / s.spinUp * 2);
       if (!t.target) { if (t.cooldown < 0) t.cooldown = 0; continue; }
       t.angle = Math.atan2(t.target.y - t.y, t.target.x - t.x);
       if (t.cooldown > 0) continue;
       // Re-pick at the moment of firing so "first" always shoots the leader.
-      t.target = pickTarget(this.enemies, t.x, t.y, s.range, t.mode, t.detects) ?? t.target;
+      t.target = pickTarget(this.enemies, t.x, t.y, range, t.mode, f) ?? t.target;
       t.angle = Math.atan2(t.target.y - t.y, t.target.x - t.x);
       let rate = s.fireRate * (1 + t.buffRate);
-      if (s.spinUp) rate *= (s.spinMin ?? 0.3) + (1 - (s.spinMin ?? 0.3)) * t.spin;
+      if (s.spinUp) rate *= s.spinMin + (1 - s.spinMin) * t.spin;
       t.cooldown += 1 / rate;
       if (t.cooldown < 0) t.cooldown = 0;
-      this.fire(t, s, t.target, s.damage * (1 + t.buffDamage));
+      const dmg = s.damage * (1 + t.buffDamage);
+      this.events.push({ type: 'fire', tower: t });
+      // Multishot: extra shots pick other targets in range, otherwise the main one again.
+      const main = t.target;
+      this.fire(t, s, main, dmg, range);
+      if (s.multishot > 1) {
+        const used = new Set<Enemy>([main]);
+        for (let k = 1; k < s.multishot; k++) {
+          const o = pickTarget(this.enemies, t.x, t.y, range, t.mode, this.filterFor(t, used)) ?? main;
+          used.add(o);
+          if (o.alive) this.fire(t, s, o, dmg, range);
+        }
+        t.angle = Math.atan2(main.y - t.y, main.x - t.x);
+      }
     }
   }
 
-  private fire(t: Tower, s: TowerLevel, target: Enemy, dmg: number): void {
-    this.events.push({ type: 'fire', tower: t });
+  /** Shoots down one incoming enemy shell, grenade or rocket in range. */
+  private intercept(t: Tower, range: number, dt: number): void {
+    t.interceptCd -= dt;
+    if (t.interceptCd > 0) return;
+    t.interceptCd = 0;
+    const r2 = range * range;
+    let best: EnemyShot | null = null, bestD = Infinity;
+    for (const sh of this.enemyShots) {
+      if (!sh.alive || sh.style === 'bullet') continue;
+      const d2 = (sh.x - t.x) ** 2 + (sh.y - t.y) ** 2;
+      if (d2 > r2) continue;
+      // Prefer the shot closest to landing.
+      const left = (sh.tx - sh.x) ** 2 + (sh.ty - sh.y) ** 2;
+      if (left < bestD) { bestD = left; best = sh; }
+    }
+    if (!best) return;
+    best.alive = false;
+    t.interceptCd = 1 / t.stats.intercept;
+    this.events.push({ type: 'intercept', tower: t, x: best.x, y: best.y });
+  }
+
+  private fire(t: Tower, s: TowerStats, target: Enemy, dmg: number, range: number): void {
     switch (t.def.kind) {
       case 'projectile': {
         const p = this.projectilePool.pop() ?? ({} as Projectile);
+        const a = Math.atan2(target.y - t.y, target.x - t.x);
         p.id = this.nextId++;
         p.alive = true;
         p.tower = t;
-        p.x = t.x + Math.cos(t.angle) * 18;
-        p.y = t.y + Math.sin(t.angle) * 18;
+        p.x = t.x + Math.cos(a) * 18;
+        p.y = t.y + Math.sin(a) * 18;
         p.target = target;
         p.tx = target.x;
         p.ty = target.y;
         p.speed = t.def.projectileSpeed ?? 500;
         p.damage = dmg;
-        p.splash = s.splash ?? 0;
-        p.slow = s.slow ?? 1;
-        p.slowDuration = s.slowDuration ?? 0;
+        p.splash = s.splash;
         this.projectiles.push(p);
         break;
       }
       case 'chain': {
-        const hit = new Set<Enemy>();
         const points = [{ x: t.x, y: t.y - 12 }];
-        let cur: Enemy | null = target;
-        const jumps = s.chains ?? 1;
-        for (let n = 0; n < jumps && cur; n++) {
-          hit.add(cur);
-          points.push({ x: cur.x, y: cur.y });
-          this.damage(cur, dmg, t, false);
-          dmg *= s.chainFalloff ?? 0.8;
-          const from: Enemy = cur;
-          cur = null;
-          let best = (s.chainRange ?? 90) ** 2;
-          for (const o of this.enemies) {
-            if (!o.alive || hit.has(o) || (o.def.stealth && !t.detects)) continue;
-            const d2 = (o.x - from.x) ** 2 + (o.y - from.y) ** 2;
-            if (d2 <= best) { best = d2; cur = o; }
-          }
-        }
+        this.chainFrom(t, s, target, dmg, Math.max(1, s.chains), points);
         this.events.push({ type: 'chain', tower: t, points });
         break;
       }
       case 'hitscan': {
-        const crit = !!s.critChance && this.rng() < s.critChance;
+        const crit = s.critChance > 0 && this.rng() < s.critChance;
         const x = target.x, y = target.y;
-        this.damage(target, dmg * (crit ? s.critMultiplier ?? 2 : 1), t, !!t.def.pierceArmor);
         this.events.push({ type: 'snipe', tower: t, x, y, crit });
+        if (s.chains > 1) {
+          // Ricochet: bounces on to nearby enemies.
+          const points = [{ x, y }];
+          this.chainFrom(t, s, target, dmg * (crit ? s.critMultiplier : 1), s.chains, points);
+          if (points.length > 2) this.events.push({ type: 'chain', tower: t, points });
+        } else this.hit(target, dmg * (crit ? s.critMultiplier : 1), t);
         break;
       }
       case 'pellets': {
         // The main target takes half the pellets; the rest spread over others in the cone, nearest first.
-        const half = (s.spread ?? 0.6) / 2;
+        const half = s.spread / 2;
+        const f = this.filterFor(t);
         const cone: Enemy[] = [];
         for (const o of this.enemies) {
-          if (!o.alive || o === target || !inRange(o, t.x, t.y, s.range)) continue;
-          const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(o.y - t.y, o.x - t.x) - t.angle), Math.cos(Math.atan2(o.y - t.y, o.x - t.x) - t.angle)));
-          if (diff <= half) cone.push(o);
+          if (o === target || !canTarget(o, f) || !inRange(o, t.x, t.y, range)) continue;
+          const ang = Math.atan2(o.y - t.y, o.x - t.x) - t.angle;
+          if (Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) <= half) cone.push(o);
         }
         cone.sort((a, b) => (a.x - t.x) ** 2 + (a.y - t.y) ** 2 - ((b.x - t.x) ** 2 + (b.y - t.y) ** 2));
-        let pellets = s.pellets ?? 1;
+        let pellets = Math.max(1, Math.round(s.pellets));
         const main = Math.max(1, Math.ceil(pellets / 2));
         pellets -= main;
         const others = cone.slice(0, pellets);
         const mainHits = main + (pellets - others.length);
-        this.damage(target, dmg * mainHits, t, false, mainHits);
-        for (const o of others) this.damage(o, dmg, t, false);
-        this.events.push({ type: 'blast', tower: t, angle: t.angle, range: s.range, spread: s.spread ?? 0.6 });
+        this.hit(target, dmg * mainHits, t, mainHits);
+        for (const o of others) this.hit(o, dmg, t);
+        this.events.push({ type: 'blast', tower: t, angle: t.angle, range, spread: s.spread });
         break;
       }
       case 'rail': {
-        const ex = t.x + Math.cos(t.angle) * s.range, ey = t.y + Math.sin(t.angle) * s.range;
-        const lw = s.lineWidth ?? 18;
+        const a = Math.atan2(target.y - t.y, target.x - t.x);
+        const ex = t.x + Math.cos(a) * range, ey = t.y + Math.sin(a) * range;
+        const f = this.filterFor(t);
         let hits = 0;
         for (const o of this.enemies.slice()) {
-          if (!o.alive) continue;
-          if (distToSegment(o.x, o.y, t.x, t.y, ex, ey) <= lw + o.def.radius) { this.damage(o, dmg, t, true); hits++; }
+          if (!canTarget(o, f)) continue;
+          if (distToSegment(o.x, o.y, t.x, t.y, ex, ey) <= s.lineWidth + o.def.radius) { this.hit(o, dmg, t); hits++; }
         }
         this.events.push({ type: 'rail', tower: t, x: ex, y: ey, hits });
         break;
       }
       case 'support':
         break;
+    }
+  }
+
+  /** Hits `first`, then jumps to the nearest un-hit enemy within chainRange, `count` hits in total. */
+  private chainFrom(t: Tower, s: TowerStats, first: Enemy, dmg: number, count: number, points: { x: number; y: number }[]): void {
+    const hit = new Set<Enemy>();
+    const f = this.filterFor(t, hit);
+    let cur: Enemy | null = first;
+    for (let n = 0; n < count && cur; n++) {
+      hit.add(cur);
+      points.push({ x: cur.x, y: cur.y });
+      const from: Enemy = cur;
+      this.hit(cur, dmg, t);
+      dmg *= s.chainFalloff;
+      cur = null;
+      let best = s.chainRange ** 2;
+      for (const o of this.enemies) {
+        if (!canTarget(o, f)) continue;
+        const d2 = (o.x - from.x) ** 2 + (o.y - from.y) ** 2;
+        if (d2 <= best) { best = d2; cur = o; }
+      }
     }
   }
 
@@ -563,15 +671,13 @@ export class World {
     p.alive = false;
     const t = p.tower;
     if (p.splash > 0) {
-      for (const e of this.enemies) {
-        if (!e.alive || !inRange(e, p.tx, p.ty, p.splash + e.def.radius)) continue;
-        this.damage(e, p.damage, t, false);
-        if (p.slow < 1) this.applySlow(e, p.slow, p.slowDuration);
+      const f = this.filterFor(t);
+      for (const e of this.enemies.slice()) {
+        if (!canTarget(e, f) || !inRange(e, p.tx, p.ty, p.splash + e.def.radius)) continue;
+        this.hit(e, p.damage, t);
       }
     } else if (p.target && p.target.alive) {
-      const e = p.target;
-      if (p.slow < 1) this.applySlow(e, p.slow, p.slowDuration);
-      this.damage(e, p.damage, t, false);
+      this.hit(p.target, p.damage, t);
     }
     this.events.push({ type: 'impact', x: p.tx, y: p.ty, tower: t, splash: p.splash });
   }
@@ -582,23 +688,59 @@ export class World {
     e.slowTimer = Math.max(e.slowTimer, duration);
   }
 
-  /** `hits` lets a multi-pellet hit apply armor once per pellet. */
-  private damage(e: Enemy, raw: number, t: Tower, pierce: boolean, hits = 1): void {
+  /**
+   * A tower hits an enemy: armor (minus pierce and shred), resistances, marks and bonuses,
+   * then on-hit effects. `hits` lets a multi-pellet hit apply armor once per pellet.
+   */
+  private hit(e: Enemy, raw: number, t: Tower, hits = 1): void {
     if (!e.alive) return;
-    const dmg = mitigate(raw / hits, e.armor, pierce) * hits;
+    const s = t.stats, def = e.def;
+    const armor = Math.max(0, e.armor - e.shred - s.armorPierce);
+    let dmg = mitigate(raw / hits, armor) * hits;
+    dmg *= 1 - (def.resist?.[s.damageType] ?? 0);
+    let bonus = e.vulnTimer > 0 ? e.vuln : 0;
+    if (s.bossBonus && (def.boss || def.miniBoss)) bonus += s.bossBonus;
+    if (s.airBonus && def.flying) bonus += s.airBonus;
+    if (s.debuffBonus && (e.slowTimer > 0 || e.stunTimer > 0 || e.vulnTimer > 0)) bonus += s.debuffBonus;
+    this.applyDamage(e, dmg * (1 + bonus), t);
+    if (!e.alive) return;
+
+    const big = def.boss ? 0.25 : def.miniBoss ? 0.5 : 1;
+    if (s.slow < 1) this.applySlow(e, s.slow, s.slowDuration);
+    if (s.burn > 0) {
+      e.burn = Math.max(e.burnTimer > 0 ? e.burn : 0, s.burn);
+      e.burnTimer = Math.max(e.burnTimer, s.burnDuration);
+      e.burnSrc = t;
+    }
+    if (s.mark > 0) {
+      e.vuln = Math.max(e.vulnTimer > 0 ? e.vuln : 0, s.mark);
+      e.vulnTimer = Math.max(e.vulnTimer, s.markDuration);
+    }
+    if (s.shred > 0 && e.shred < s.shredMax) e.shred = Math.min(s.shredMax, e.shred + s.shred);
+    if (s.disarm > 0) e.disarmTimer = Math.max(e.disarmTimer, s.disarm * big);
+    if (s.knockback > 0 && !def.flying && !def.boss) e.dist = Math.max(0, e.dist - s.knockback * big);
+    if (s.stunChance > 0 && e.stunGuard <= 0 && this.rng() < s.stunChance) {
+      e.stunTimer = s.stunDuration * big;
+      e.stunGuard = e.stunTimer + 1;
+      this.events.push({ type: 'stun', enemy: e });
+    }
+  }
+
+  private applyDamage(e: Enemy, dmg: number, t: Tower | null): void {
+    if (!e.alive || dmg <= 0) return;
     const dealt = Math.min(dmg, e.hp);
     e.hp -= dmg;
     e.hitFlash = 0;
-    t.damageDealt += dealt;
+    if (t) t.damageDealt += dealt;
     if (e.hp <= 0) {
-      t.kills++;
+      if (t) t.kills++;
       this.kills++;
       this.kill(e);
     }
   }
 
   private kill(e: Enemy): void {
-    const reward = Math.round(e.def.reward * ECONOMY.rewardMul);
+    const reward = Math.round(e.def.reward * ECONOMY.rewardMul * this.difficulty.rewardMul);
     this.economy.earn(reward);
     this.events.push({ type: 'death', enemy: e, def: e.def, x: e.x, y: e.y, reward });
     const split = e.def.split;
@@ -610,6 +752,7 @@ export class World {
   private removeEnemy(e: Enemy): void {
     e.alive = false;
     e.targetTower = null;
+    e.burnSrc = null;
     const w = this.waves.find(e.wave);
     if (w) w.alive--;
   }
