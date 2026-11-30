@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Enemy, EnemyShot, Projectile, Tower } from '../sim/types';
+import type { Enemy, EnemyShot, Projectile, Tower, Unit } from '../sim/types';
 import type { World } from '../sim/World';
 import { headLook } from './textures';
 
@@ -11,6 +11,8 @@ const FIXED_ENEMIES = new Set(['drone']);
 /** Flying enemies hover above the road. */
 const FLY_LIFT = 10;
 const SPINNING_TOWERS = new Set(['tesla', 'relay']);
+/** Towers whose head never turns. */
+const FIXED_TOWERS = new Set(['depot']);
 
 /**
  * Keeps Phaser sprites in sync with simulation entities. Sprites are pooled and
@@ -21,6 +23,7 @@ export class Views {
   private readonly towerViews = new Map<number, TowerView>();
   private readonly projViews = new Map<number, SpriteView>();
   private readonly shotViews = new Map<number, SpriteView>();
+  private readonly unitViews = new Map<number, SpriteView & { look: string }>();
   private readonly spritePool: Phaser.GameObjects.Image[] = [];
   private readonly bars: Phaser.GameObjects.Graphics;
   private readonly shadows: Phaser.GameObjects.Graphics;
@@ -69,7 +72,8 @@ export class Views {
         if (!v.stun) v.stun = this.take('stun', 26);
         v.stun.setPosition(t.x + 14, t.y - 18).setAlpha(0.6 + 0.4 * Math.sin(this.clock * 20));
       } else if (v.stun) { this.give(v.stun); v.stun = null; }
-      if (spinning) v.head.rotation += dt * (t.stun > 0 ? 0 : t.type === 'relay' ? 1 : t.target ? 2.5 : 0.6);
+      if (FIXED_TOWERS.has(t.type)) v.head.rotation = 0;
+      else if (spinning) v.head.rotation += dt * (t.stun > 0 ? 0 : t.type === 'relay' ? 1 : t.target ? 2.5 : 0.6);
       else if (t.stun <= 0) v.head.rotation = Phaser.Math.Angle.RotateTo(v.head.rotation, t.angle, dt * 12);
       v.recoil = Math.max(0, v.recoil - dt * 6);
       const k = spinning ? 0 : v.recoil * 4;
@@ -113,6 +117,36 @@ export class Views {
       this.drawShot(s, v);
     }
     for (const [id, v] of this.shotViews) if (v.seen !== f) { this.give(v.sprite); this.shotViews.delete(id); }
+
+    for (const u of world.units) {
+      if (!u.alive) continue;
+      const look = headLook(u.tower.tiers);
+      let v = this.unitViews.get(u.id);
+      if (!v) {
+        v = { sprite: this.take(`unit-${look}`, 11), seen: f, look };
+        v.sprite.setScale(0.3).setRotation(u.heading);
+        this.scene.tweens.add({ targets: v.sprite, scale: 1, duration: 220, ease: 'Back.Out' });
+        this.unitViews.set(u.id, v);
+      }
+      v.seen = f;
+      if (v.look !== look) { v.look = look; v.sprite.setTexture(`unit-${look}`); }
+      this.drawUnit(u, v.sprite);
+    }
+    for (const [id, v] of this.unitViews) if (v.seen !== f) { this.give(v.sprite); this.unitViews.delete(id); }
+  }
+
+  private drawUnit(u: Unit, s: Phaser.GameObjects.Image): void {
+    // Units drive on the right-hand side of the road so they don't sit on top of enemies.
+    const side = 9;
+    s.setPosition(u.x + Math.cos(u.heading + Math.PI / 2) * side, u.y + Math.sin(u.heading + Math.PI / 2) * side + (u.blocked ? Math.sin(this.clock * 40) * 0.8 : 0));
+    s.setDepth(11 + u.y * 0.001);
+    s.rotation = Phaser.Math.Angle.RotateTo(s.rotation, u.angle, 0.2);
+    if (u.hitFlash < 0.06) s.setTintFill(0xffffff); else if (u.owner === 1) s.setTint(0xd8f0ff); else s.clearTint();
+    if (u.hp < u.maxHp) {
+      const w = 24, x = s.x - w / 2, y = s.y - 18, b = this.bars, pct = Math.max(0, u.hp / u.maxHp);
+      b.fillStyle(0x000000, 0.6); b.fillRect(x - 1, y - 1, w + 2, 5);
+      b.fillStyle(0x7ee08a); b.fillRect(x, y, w * pct, 3);
+    }
   }
 
   private drawEnemy(e: Enemy, v: EnemyView): void {

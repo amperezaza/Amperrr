@@ -93,7 +93,9 @@ describe('tower config sanity', () => {
     for (const t of Object.values(TOWERS)) {
       const s = computeStats(t, [0, 0]);
       expect(t.cost).toBeGreaterThan(0);
-      if (t.kind !== 'support') { expect(s.damage).toBeGreaterThan(0); expect(s.fireRate).toBeGreaterThan(0); expect(s.range).toBeGreaterThan(0); }
+      if (t.kind === 'income') expect(s.income).toBeGreaterThan(0);
+      else if (t.kind === 'summon') { expect(s.unitHp * s.unitMax * s.unitSpeed * s.damage).toBeGreaterThan(0); }
+      if (t.kind === 'income') { /* checked above */ } else if (t.kind !== 'support') { expect(s.damage).toBeGreaterThan(0); expect(s.fireRate).toBeGreaterThan(0); expect(s.range).toBeGreaterThan(0); }
       else expect(s.auraRadius).toBeGreaterThan(0);
       expect(s.hp).toBeGreaterThan(0);
       expect(s.hitsAir || s.hitsGround || t.kind === 'support').toBe(true);

@@ -32,12 +32,12 @@ export class ArmoryScene extends Phaser.Scene {
     TOWER_ORDER.forEach((id, i) => {
       const def = TOWERS[id];
       const col = i % 2, row = Math.floor(i / 2);
-      const x = x0 + 20 + col * 370, y = 222 + row * 78;
+      const x = x0 + 20 + col * 370, y = 220 + row * 66;
       const owned = isUnlocked(id), price = TOWER_PRICES[id];
-      this.page.add(this.add.image(x + 26, y + 30, 'base-0-0').setScale(0.7).setAlpha(owned ? 1 : 0.5));
-      this.page.add(this.add.image(x + 26, y + 29, `head-${id}-0`).setScale(0.7).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.5));
-      this.page.add(text(this, x + 60, y + 8, def.name, 17, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold' }));
-      this.page.add(text(this, x + 60, y + 32, def.role, 13, COLORS.muted));
+      this.page.add(this.add.image(x + 26, y + 30, 'base-0-0').setScale(0.62).setAlpha(owned ? 1 : 0.5));
+      this.page.add(this.add.image(x + 26, y + 29, `head-${id}-0`).setScale(0.62).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.5));
+      this.page.add(text(this, x + 60, y + 10, def.name, 17, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold' }));
+      this.page.add(text(this, x + 60, y + 33, def.role, 13, COLORS.muted));
       if (owned) this.page.add(text(this, x + 340, y + 30, price === undefined ? 'Starter' : 'Unlocked', 14, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0.5));
       else {
         this.page.add(text(this, x + 230, y + 30, `or rank ${TOWER_RANKS[id]}`, 12, COLORS.muted).setOrigin(1, 0.5));

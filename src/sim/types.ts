@@ -92,6 +92,30 @@ export interface Tower {
   interceptCd: number;
   /** Seconds left before an enemy can stun this tower again (EMP ignores it). */
   stunGuard: number;
+  /** Cash this tower has made (Supply Depot). */
+  earned: number;
+  /** Motor Pool: road distance where its units start (-1 = no road in range), and seconds to the next deployment. */
+  home: number;
+  deployCd: number;
+}
+
+/** A vehicle sent by a Motor Pool. It drives from near its garage back up the road toward the enemy spawn. */
+export interface Unit {
+  id: number;
+  alive: boolean;
+  tower: Tower;
+  owner: number;
+  dist: number;
+  x: number;
+  y: number;
+  heading: number;
+  hp: number;
+  maxHp: number;
+  cooldown: number;
+  /** Stopped by an enemy in front of it. */
+  blocked: boolean;
+  angle: number;
+  hitFlash: number;
 }
 
 export interface Projectile {
@@ -152,6 +176,10 @@ export type SimEvent =
   | { type: 'intercept'; tower: Tower; x: number; y: number }
   | { type: 'stun'; enemy: Enemy }
   | { type: 'barrage'; enemy: Enemy }
+  | { type: 'unitDeploy'; unit: Unit }
+  | { type: 'unitFire'; unit: Unit; x: number; y: number; splash: number }
+  | { type: 'unitLost'; unit: Unit; x: number; y: number; crushed: boolean }
+  | { type: 'income'; tower: Tower; amount: number }
   | { type: 'waveStart'; wave: number; early: number; title?: string }
   | { type: 'waveCleared'; wave: number; bonus: number }
   | { type: 'victory' }

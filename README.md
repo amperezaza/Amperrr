@@ -37,6 +37,11 @@ Two players on two devices defend one base together. It works two ways:
 - **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 10 adds a 6th slot.
 - **Daily quests:** three a day, the same all day and new at your local midnight. They count solo and co-op matches, and pay coins and XP. See them on **HQ: Rank & Quests**.
 
+## Cash and summon towers
+
+- **Supply Depot** (200, unlock at rank 2 or 200 coins): no attack. Pays its owner cash every time a wave is cleared (45 at base, up to 390 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 6 at most.
+- **Motor Pool** (300, unlock at rank 7 or 350 coins): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
+
 ## New threats
 
 - **Aegis Trooper:** carries a blue shield bar that must break before its health. Shields ignore armor, and energy (Tesla) breaks them twice as fast.

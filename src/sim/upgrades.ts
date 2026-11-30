@@ -87,6 +87,13 @@ const NUMERIC_LABELS: { key: NumericStat; label: string; fmt: (v: number) => str
   { key: 'auraRange', label: 'Aura range', fmt: (v) => `+${pct(v)}` },
   { key: 'auraRepair', label: 'Aura repair', fmt: (v) => `${r0(v)}/s` },
   { key: 'auraArmor', label: 'Aura armor', fmt: pct },
+  { key: 'income', label: 'Cash per wave', fmt: (v) => `$${r0(v)}` },
+  { key: 'bounty', label: 'Kill bonus', fmt: (v) => `+${pct(v)}` },
+  { key: 'unitMax', label: 'Units', fmt: r0 },
+  { key: 'unitHp', label: 'Unit HP', fmt: r0 },
+  { key: 'unitEvery', label: 'Deploy every', fmt: (v) => `${r1(v)}s` },
+  { key: 'unitRam', label: 'Ram', fmt: (v) => `${r0(v)}/s` },
+  { key: 'unitRange', label: 'Gun range', fmt: r0, show: () => false },
 ];
 const FLAG_LABELS: { key: keyof TowerStats; on: string; off?: string }[] = [
   { key: 'hitsAir', on: 'Hits air', off: 'Can’t hit air' },
@@ -108,7 +115,7 @@ export function describeStats(s: TowerStats, kind: TowerDef['kind']): string[] {
     parts.push(`${l.label} ${l.fmt(v)}`);
   }
   const flags: string[] = [];
-  if (kind !== 'support') {
+  if (kind !== 'support' && kind !== 'income') {
     if (!s.hitsGround) flags.push('Air only');
     else flags.push(s.hitsAir ? 'Hits air' : 'Ground only');
     if (s.detect) flags.push('Sees stealth');

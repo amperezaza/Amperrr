@@ -60,6 +60,8 @@ export function generateTextures(scene: Phaser.Scene): void {
     });
   }
   for (const id of TOWER_ORDER) for (const look of HEAD_LOOKS) bake(`head-${id}-${look}`, 64, 64, () => drawHead(g, TOWERS[id], look));
+  // Motor Pool vehicles (face right), one per head look.
+  for (const look of HEAD_LOOKS) bake(`unit-${look}`, 40, 40, () => drawUnit(g, look));
 
   // Tower projectiles
   bake('proj-rifle', 12, 4, () => { g.fillStyle(0xfff1a8); g.fillRect(0, 0, 12, 4); });
@@ -252,6 +254,28 @@ function drawHeadBase(g: G, def: TowerDef, lvl: number): void {
       g.fillStyle(a); g.fillRect(cx - 10, cy - 2, 12, 4);
       if (lvl >= 1) { g.fillStyle(0x4a4e55); g.fillRect(cx - 14, cy - 16, 10, 4); }
       break;
+    case 'depot':
+      // Crates under a tarp, with a cash marker.
+      g.fillStyle(0x000000, 0.3); g.fillRect(cx - 15, cy - 12, 32, 28);
+      g.fillStyle(0x6b5a34); g.fillRect(cx - 16, cy - 14, 15, 13); g.fillRect(cx + 1, cy - 14, 15, 13); g.fillRect(cx - 9, cy + 1, 18, 13);
+      g.lineStyle(1.5, 0x3e3420); g.strokeRect(cx - 16, cy - 14, 15, 13); g.strokeRect(cx + 1, cy - 14, 15, 13); g.strokeRect(cx - 9, cy + 1, 18, 13);
+      g.fillStyle(c); g.fillRect(cx - 16, cy - 9, 15, 3); g.fillRect(cx + 1, cy - 9, 15, 3);
+      g.fillStyle(0x000000, 0.4); g.fillCircle(cx + 1, cy + 9, 6 + lvl);
+      g.fillStyle(a); g.fillCircle(cx, cy + 8, 5 + lvl);
+      g.fillStyle(0x1f4a2a); g.fillRect(cx - 1, cy + 4 - lvl * 0.5, 2, 8 + lvl);
+      if (lvl >= 1) { g.fillStyle(0xd8c59a); g.fillRect(cx - 14, cy - 13, 4, 4); }
+      break;
+    case 'garage':
+      // A vehicle bay with a roll-up door facing the barrel direction.
+      g.fillStyle(0x000000, 0.3); g.fillRoundedRect(cx - 15, cy - 13, 32, 28, 4);
+      g.fillStyle(0x3e4a34); g.fillRoundedRect(cx - 16, cy - 15, 32, 28, 4);
+      g.fillStyle(c); g.fillRoundedRect(cx - 13, cy - 12, 24, 22, 3);
+      g.fillStyle(0x2b2e33); g.fillRect(cx + 10, cy - 10, 6, 18);
+      g.fillStyle(a); for (let i = 0; i < 4; i++) g.fillRect(cx + 11, cy - 9 + i * 4.5, 4, 2);
+      g.fillStyle(0xd8c59a); g.fillTriangle(cx - 8, cy - 6, cx + 2, cy - 1, cx - 8, cy + 4);
+      if (lvl >= 1) { g.fillStyle(0x4a4e55); g.fillRect(cx - 13, cy - 18, 10, 4); }
+      if (lvl >= 2) { g.fillStyle(a); g.fillCircle(cx - 9, cy + 6, 2.5); }
+      break;
     case 'railgun':
       g.fillStyle(0x23262b); g.fillRect(cx, cy - 7, 30, 4); g.fillRect(cx, cy + 3, 30, 4);
       g.fillStyle(a); g.fillRect(cx + 2, cy - 2, 26 + lvl, 4);
@@ -370,5 +394,41 @@ function drawEnemy(g: G, def: EnemyDef, c: number): void {
       g.fillStyle(0x1a1a1a); g.fillRect(c, c - 4, r * 1.35, 8);
       g.fillStyle(0x7fe7ff); g.fillCircle(c - 2, c, 5); g.lineStyle(2, 0x7fe7ff, 0.6); g.strokeCircle(c - 2, c, r * 0.55);
       break;
+  }
+}
+
+/** Motor Pool vehicles: jeeps early, tanks on path A, AA jeeps and strike buggies on path B. */
+function drawUnit(g: G, look: HeadLook): void {
+  const c = 20, olive = 0x5a6a3a, dark = 0x2b2e33;
+  const tracks = () => { g.fillStyle(0x1e1f1b); g.fillRect(c - 15, c - 12, 30, 6); g.fillRect(c - 15, c + 6, 30, 6); g.fillStyle(0x50544a); for (let i = -3; i <= 3; i++) { g.fillRect(c + i * 4 - 1, c - 12, 2, 6); g.fillRect(c + i * 4 - 1, c + 6, 2, 6); } };
+  const wheels = () => { g.fillStyle(0x1a1a1a); for (const [dx, dy] of [[-8, -9], [8, -9], [-8, 9], [8, 9]]) g.fillRoundedRect(c + dx - 4, c + dy - 2.5, 8, 5, 2); };
+  switch (look) {
+    case 'a3': case 'a4': {
+      const big = look === 'a4';
+      tracks();
+      g.fillStyle(big ? 0x4a5236 : olive); g.fillRoundedRect(c - 14, c - 8, 28, 16, 3);
+      g.fillStyle(0x000000, 0.25); g.fillCircle(c, c + 1, big ? 8 : 7);
+      g.fillStyle(big ? 0x6b7448 : 0x7a8a4a); g.fillCircle(c - 1, c, big ? 8 : 6.5);
+      g.fillStyle(dark); g.fillRect(c + 4, c - (big ? 2.5 : 1.5), big ? 16 : 13, big ? 5 : 3);
+      if (big) { g.fillStyle(0xff8a3d); g.fillRect(c - 12, c - 7, 4, 14); }
+      break;
+    }
+    case 'b3': case 'b4': {
+      wheels();
+      g.fillStyle(0x6a6a4a); g.fillRoundedRect(c - 12, c - 7, 24, 14, 4);
+      g.fillStyle(0x3a3a2a); g.fillRect(c - 6, c - 5, 8, 10);
+      g.fillStyle(dark); g.fillRect(c, c - 4, 14, 2.5); g.fillRect(c, c + 1.5, 14, 2.5);
+      g.fillStyle(0x5ec8ff); g.fillCircle(c - 2, c, 2.5);
+      if (look === 'b4') { g.lineStyle(2, 0x5ec8ff, 0.9); g.strokeRoundedRect(c - 12, c - 7, 24, 14, 4); }
+      break;
+    }
+    default: {
+      wheels();
+      g.fillStyle(olive); g.fillRoundedRect(c - 12, c - 7, 24, 14, 4);
+      g.fillStyle(0x8a9a5a); g.fillRect(c + 4, c - 6, 6, 12);
+      g.fillStyle(0x3a4a2a); g.fillCircle(c - 3, c, 4);
+      g.fillStyle(dark); g.fillRect(c - 3, c - 1.5, look === '1' ? 14 : 11, 3);
+      if (look === '1') { g.fillStyle(0x4a4e55); g.fillRect(c - 12, c - 7, 4, 14); }
+    }
   }
 }

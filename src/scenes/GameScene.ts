@@ -246,7 +246,8 @@ export class GameScene extends Phaser.Scene {
     const res = s.world.canPlace(type, c, r);
     if (res !== 'ok') {
       sfx.play('error');
-      this.fx.floatText((c + 0.5) * TILE, (r + 0.5) * TILE, res === 'gold' ? 'Not enough cash' : 'Can’t build here', '#ff6b7f', 14);
+      const msg = res === 'gold' ? 'Not enough cash' : res === 'limit' ? `Limit: ${TOWERS[type].limit} per player` : res === 'far' ? 'Must be next to the road' : 'Can’t build here';
+      this.fx.floatText((c + 0.5) * TILE, (r + 0.5) * TILE, msg, '#ff6b7f', 14);
       return;
     }
     const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
@@ -483,6 +484,23 @@ export class GameScene extends Phaser.Scene {
         this.session.emit('select', this.session.selected); // refresh sell values
         break;
       }
+      case 'unitDeploy':
+        fx.ring(e.unit.x, e.unit.y, 22, 0xffd27a, 300);
+        break;
+      case 'unitFire':
+        fx.tracer(e.unit.x, e.unit.y, e.x, e.y, e.splash > 0 ? 0xff9a4d : 0xffe27a, e.splash > 0 ? 3 : 1.5);
+        if (e.splash > 0) { fx.ring(e.x, e.y, e.splash, 0xff8a3d, 220); fx.smoke(e.x, e.y, 1); }
+        else fx.sparks(e.x, e.y, 0xffe27a, 2);
+        break;
+      case 'unitLost':
+        fx.explosion(e.x, e.y, 26, 0xffa35d);
+        if (e.crushed) fx.floatText(e.x, e.y - 14, 'CRUSHED', '#ff9a6a', 12);
+        break;
+      case 'income':
+        fx.ring(e.tower.x, e.tower.y, 34, 0x7ee08a, 400);
+        fx.floatText(e.tower.x, e.tower.y - 28, '+$' + e.amount, '#7ee08a', 15);
+        if (this.session.selected === e.tower) this.session.emit('select', e.tower);
+        break;
       case 'waveCleared':
         sfx.play('coin');
         fx.floatText(MAP_WIDTH / 2, 360, `Wave ${e.wave} cleared  +$${e.bonus}`, '#7ee08a', 24);

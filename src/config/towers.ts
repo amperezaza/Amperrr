@@ -4,8 +4,9 @@
  * has no per-tower upgrade code. Path rule: only ONE path may go past tier 2
  * (so a tower ends at 4/2, 2/4 or anything below), see src/sim/upgrades.ts.
  */
-export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun';
-export type TowerKind = 'projectile' | 'chain' | 'hitscan' | 'pellets' | 'support' | 'rail';
+export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun' | 'depot' | 'garage';
+/** income = makes cash (Supply Depot); summon = sends units down the road (Motor Pool). */
+export type TowerKind = 'projectile' | 'chain' | 'hitscan' | 'pellets' | 'support' | 'rail' | 'income' | 'summon';
 export type DamageType = 'bullet' | 'explosive' | 'energy' | 'cold' | 'fire';
 
 export interface TowerStats {
@@ -79,6 +80,18 @@ export interface TowerStats {
   auraRepair: number;
   auraArmor: number;
   auraEmpImmune: boolean;
+  /** Cash paid to the owner when each wave is cleared (Supply Depot). */
+  income: number;
+  /** Extra share of the kill reward for enemies that die within range (Supply Depot). */
+  bounty: number;
+  /** Motor Pool units: HP, speed (px/s), seconds between deployments, most alive at once, and damage per second to enemies they touch. */
+  unitHp: number;
+  unitSpeed: number;
+  unitEvery: number;
+  unitMax: number;
+  unitRam: number;
+  /** Range of the units' own gun (the tower's damage, rate and effects). */
+  unitRange: number;
 }
 
 export type NumericStat = { [K in keyof TowerStats]: TowerStats[K] extends number ? K : never }[keyof TowerStats];
@@ -107,6 +120,8 @@ export interface TowerDef {
   defaultTargeting: 'first' | 'last' | 'strong' | 'close';
   base: Partial<TowerStats>;
   paths: [PathDef, PathDef];
+  /** Most of this tower one player may own at once. */
+  limit?: number;
 }
 
 export const DEFAULT_STATS: TowerStats = {
@@ -116,6 +131,7 @@ export const DEFAULT_STATS: TowerStats = {
   stunChance: 0, stunDuration: 0, mark: 0, markDuration: 0, shred: 0, shredMax: 0, knockback: 0, disarm: 0,
   bossBonus: 0, airBonus: 0, debuffBonus: 0, intercept: 0, armor: 0, taunt: false, thorns: 0, selfRepair: 0,
   auraRadius: 0, auraDamage: 0, auraRate: 0, auraRange: 0, auraDetect: false, auraRepair: 0, auraArmor: 0, auraEmpImmune: false,
+  income: 0, bounty: 0, unitHp: 0, unitSpeed: 0, unitEvery: 0, unitMax: 0, unitRam: 0, unitRange: 0,
 };
 
 const up = (name: string, cost: number, desc: string, m: Omit<UpgradeDef, 'name' | 'cost' | 'desc'>): UpgradeDef => ({ name, cost, desc, ...m });
@@ -311,6 +327,44 @@ export const TOWERS: Record<TowerId, TowerDef> = {
       ] },
     ],
   },
+  depot: {
+    id: 'depot', name: 'Supply Depot', role: 'Makes cash', strong: 'Pays out after every wave', weak: 'No attack; costs early defense',
+    kind: 'income', color: 0x8a7a4a, accent: 0x7ee08a, cost: 200, defaultTargeting: 'first', limit: 6,
+    base: { hp: 140, range: 110, income: 45 },
+    paths: [
+      { name: 'Trade', blurb: 'Bigger payouts', tiers: [
+        up('Bigger Crates', 150, '+30 cash per wave.', { add: { income: 30 } }),
+        up('Supply Contract', 300, '+45 cash per wave.', { add: { income: 45 } }),
+        up('Trade Hub', 650, '+90 cash per wave.', { add: { income: 90 } }),
+        up('War Bonds', 1300, '+180 cash per wave.', { add: { income: 180 } }),
+      ] },
+      { name: 'Salvage', blurb: 'Cash from kills nearby', tiers: [
+        up('Salvage Crew', 120, 'Enemies killed in range pay 25% more.', { add: { bounty: 0.25 } }),
+        up('Fortified Yard', 160, '+100% HP, +15 cash per wave.', { mul: { hp: 2 }, add: { income: 15 } }),
+        up('Scrap Market', 420, 'Kills in range pay 60% more; +40 range.', { add: { bounty: 0.35, range: 40 } }),
+        up('Bounty Office', 900, 'Kills in range pay double; +40 range, +40 cash per wave.', { add: { bounty: 0.4, range: 40, income: 40 } }),
+      ] },
+    ],
+  },
+  garage: {
+    id: 'garage', name: 'Motor Pool', role: 'Sends units down the road', strong: 'Blocking crowds, fast units, buying time', weak: 'Bosses run units over',
+    kind: 'summon', color: 0x5a6a4a, accent: 0xffd27a, cost: 300, defaultTargeting: 'first',
+    base: { hp: 180, range: 130, damage: 8, fireRate: 2, unitRange: 110, unitHp: 120, unitSpeed: 55, unitEvery: 7, unitMax: 2, unitRam: 15 },
+    paths: [
+      { name: 'Armor Column', blurb: 'Heavier vehicles', tiers: [
+        up('Armored Jeeps', 140, 'Units +80 HP, +4 damage.', { add: { unitHp: 80, damage: 4 } }),
+        up('Halftracks', 260, 'Units +120 HP, ignore 3 armor, ram harder.', { add: { unitHp: 120, armorPierce: 3, unitRam: 15 } }),
+        up('Light Tanks', 650, 'Tank shells: +30 damage, splash, 500 HP.', { add: { unitHp: 300, damage: 30, splash: 40, unitRam: 20 }, mul: { fireRate: 0.5 }, set: { damageType: 'explosive' } }),
+        up('Siege Tanks', 1400, 'Heavy tanks: 1100 HP, double damage, can stand up to bosses.', { add: { unitHp: 600, unitRam: 50 }, mul: { damage: 2 } }),
+      ] },
+      { name: 'Rapid Deployment', blurb: 'More units, more often', tiers: [
+        up('Fast Turnaround', 120, 'Deploys 30% more often.', { mul: { unitEvery: 0.7 } }),
+        up('Extra Crews', 230, '+1 unit at a time; units +3 damage.', { add: { unitMax: 1, damage: 3 } }),
+        up('AA Jeeps', 520, 'Units hit flying enemies and see stealth; fire 50% faster.', { set: { hitsAir: true, detect: true }, mul: { fireRate: 1.5 } }),
+        up('Strike Team', 1100, '+2 units at a time, deploys twice as often, +6 damage.', { add: { unitMax: 2, damage: 6 }, mul: { unitEvery: 0.5 } }),
+      ] },
+    ],
+  },
 };
 
-export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun'];
+export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun', 'depot', 'garage'];

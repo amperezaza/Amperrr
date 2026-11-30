@@ -1,7 +1,7 @@
 import { ENEMIES, type EnemyId } from '../config/enemies';
 import { TILE } from '../config/game';
 import { TOWERS, TOWER_ORDER } from '../config/towers';
-import type { Enemy, EnemyShot, Projectile, SimEvent, TargetMode, Tower } from '../sim/types';
+import type { Enemy, EnemyShot, Projectile, SimEvent, TargetMode, Tower, Unit } from '../sim/types';
 import { TARGET_MODES } from '../sim/types';
 import { computeStats, type Tiers } from '../sim/upgrades';
 import type { World } from '../sim/World';
@@ -26,6 +26,8 @@ export interface Snapshot {
   P: number[][];
   /** id, style, x, y, sx, sy, tx, ty */
   S: number[][];
+  /** Motor Pool units: id, towerId, x, y, heading*100, hp, maxHp, angle*100 */
+  U?: number[][];
   V: Record<string, unknown>[];
 }
 
@@ -58,6 +60,10 @@ export function encodeEvents(events: SimEvent[]): Record<string, unknown>[] {
       case 'stun': out.push({ y: 'stun', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
       case 'towerStun': out.push({ y: 'towerStun', t: e.tower.id, s: r1(e.seconds) }); break;
       case 'enrage': out.push({ y: 'enrage', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
+      case 'unitDeploy': out.push({ y: 'unitDeploy', u: e.unit.id, x: r1(e.unit.x), z: r1(e.unit.y) }); break;
+      case 'unitFire': out.push({ y: 'unitFire', u: e.unit.id, x: r1(e.x), z: r1(e.y), s: e.splash }); break;
+      case 'unitLost': out.push({ y: 'unitLost', x: r1(e.x), z: r1(e.y), c: e.crushed ? 1 : 0 }); break;
+      case 'income': out.push({ y: 'income', t: e.tower.id, m: e.amount }); break;
       case 'waveStart': out.push({ y: 'waveStart', w: e.wave, e: e.early, ti: e.title ?? '' }); break;
       case 'waveCleared': out.push({ y: 'waveCleared', w: e.wave, b: e.bonus }); break;
       case 'victory': case 'defeat': out.push({ y: e.type }); break;
@@ -76,13 +82,14 @@ export function encodeSnapshot(w: World, n: number, speedIndex: number, events: 
     g: w.wallets.map((x) => x.gold), kl: w.kills, tl: w.towersLost, te: w.wallets.map((x) => x.totalEarned), l: w.wallets[0].lives, w: w.wave, cs: w.canStartWave() ? 1 : 0, eb: w.earlyBonusNow(), st: w.status, sp: speedIndex,
     ws: w.waves.active.length,
     T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
-      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0]),
+      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned]),
     E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), r1(e.shred),
       (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0),
       e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, r1(e.armor), Math.ceil(e.shield), Math.round(e.maxShield), e.enraged ? 1 : 0]),
     // Capped: these are cosmetic on the guest's screen and the room limits message size.
     P: w.projectiles.filter((p) => p.alive).slice(0, 40).map((p) => [p.id, p.tower.id, ri(p.x), ri(p.y), ri(p.tx), ri(p.ty)]),
     S: w.enemyShots.filter((s) => s.alive).slice(0, 20).map((s) => [s.id, SHOT_STYLES.indexOf(s.style), ri(s.x), ri(s.y), ri(s.sx), ri(s.sy), ri(s.tx), ri(s.ty)]),
+    U: w.units.filter((u) => u.alive).slice(0, 30).map((u) => [u.id, u.tower.id, ri(u.x), ri(u.y), Math.round(u.heading * 100), Math.ceil(u.hp), Math.round(u.maxHp), Math.round(u.angle * 100)]),
     V: events,
   };
 }
@@ -116,6 +123,7 @@ export class Mirror {
     this.syncEnemies(s.E);
     this.syncProjectiles(s.P);
     this.syncShots(s.S);
+    this.syncUnits(s.U ?? []);
     w.refreshAuras();
     return { events, speed: s.sp };
   }
@@ -127,6 +135,7 @@ export class Mirror {
     for (const p of this.w.projectiles) { const g = this.goals.get(p); if (g) { p.x += (g.x - p.x) * Math.min(1, dt * 18); p.y += (g.y - p.y) * Math.min(1, dt * 18); } }
     for (const sh of this.w.enemyShots) { const g = this.goals.get(sh); if (g) { sh.x += (g.x - sh.x) * k; sh.y += (g.y - sh.y) * k; } }
     for (const t of this.w.towers) { t.lastHit += dt; if (t.stun > 0) t.stun -= dt; }
+    for (const u of this.w.units) { const g = this.goals.get(u); if (g) { u.x += (g.x - u.x) * k; u.y += (g.y - u.y) * k; } u.hitFlash += dt; }
   }
 
   private towerById(id: number): Tower | undefined { return this.w.towers.find((t) => t.id === id); }
@@ -135,23 +144,24 @@ export class Mirror {
     const w = this.w, seen = new Set<number>();
     const towerAt = (w as unknown as { towerAt: Map<string, Tower> }).towerAt;
     for (const r of rows) {
-      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit] = r;
+      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0] = r;
       seen.add(id);
       let t = this.towerById(id);
       const type = TOWER_ORDER[ti];
+      if (!type) continue;
       if (!t) {
         const def = TOWERS[type];
         t = {
           id, def, type, owner, tiers: [a, b], stats: computeStats(def, [a, b]), col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
           hp, maxHp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested, fresh: !!fresh, angle: angle / 100,
-          kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0,
+          kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0, earned, home: -1, deployCd: 0,
         };
         w.towers.push(t);
         towerAt.set(`${col},${row}`, t);
       }
       if (t.tiers[0] !== a || t.tiers[1] !== b) { t.tiers = [a, b] as Tiers; t.stats = computeStats(t.def, t.tiers); }
       t.owner = owner; t.hp = hp; t.maxHp = maxHp; t.mode = TARGET_MODES[mode] as TargetMode; t.angle = angle / 100;
-      t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh;
+      t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh; t.earned = earned;
       if (hit) t.lastHit = 0;
     }
     for (let i = w.towers.length - 1; i >= 0; i--) {
@@ -208,6 +218,27 @@ export class Mirror {
     w.projectiles.push(...next);
   }
 
+  private syncUnits(rows: number[][]): void {
+    const w = this.w, byId = new Map(w.units.map((u) => [u.id, u]));
+    const next: Unit[] = [];
+    for (const [id, tid, x, y, heading, hp, maxHp, angle] of rows) {
+      const tower = this.towerById(tid);
+      if (!tower) continue;
+      let u = byId.get(id);
+      if (!u) u = { id, alive: true, tower, owner: tower.owner, dist: 0, x, y, heading: heading / 100, hp, maxHp, cooldown: 0, blocked: false, angle: angle / 100, hitFlash: 1 };
+      byId.delete(id);
+      if (hp < u.hp) u.hitFlash = 0;
+      u.hp = hp; u.maxHp = maxHp; u.heading = heading / 100; u.angle = angle / 100;
+      this.goals.set(u, { x, y });
+      next.push(u);
+    }
+    for (const gone of byId.values()) { gone.alive = false; this.goals.delete(gone); }
+    w.units.length = 0;
+    w.units.push(...next);
+  }
+
+  private unitById(id: unknown): Unit | undefined { return this.w.units.find((u) => u.id === id); }
+
   private syncShots(rows: number[][]): void {
     const w = this.w, byId = new Map(w.enemyShots.map((s) => [s.id, s]));
     const next: EnemyShot[] = [];
@@ -250,6 +281,10 @@ export class Mirror {
         case 'intercept': if (t) out.push({ type: 'intercept', tower: t, x: num(v.x), y: num(v.z) }); break;
         case 'towerStun': if (t) out.push({ type: 'towerStun', tower: t, seconds: num(v.s) }); break;
         case 'enrage': out.push({ type: 'enrage', enemy: fake(v.d, v.x, v.z) }); break;
+        case 'unitDeploy': { const u = this.unitById(v.u); if (u) out.push({ type: 'unitDeploy', unit: u }); break; }
+        case 'unitFire': { const u = this.unitById(v.u); if (u) out.push({ type: 'unitFire', unit: u, x: num(v.x), y: num(v.z), splash: num(v.s) }); break; }
+        case 'unitLost': out.push({ type: 'unitLost', unit: { x: num(v.x), y: num(v.z) } as Unit, x: num(v.x), y: num(v.z), crushed: !!v.c }); break;
+        case 'income': if (t) out.push({ type: 'income', tower: t, amount: num(v.m) }); break;
         case 'waveStart': out.push({ type: 'waveStart', wave: num(v.w), early: num(v.e), title: String(v.ti ?? '') || undefined }); break;
         case 'waveCleared': out.push({ type: 'waveCleared', wave: num(v.w), bonus: num(v.b) }); break;
         case 'victory': out.push({ type: 'victory' }); break;

@@ -256,7 +256,7 @@ export class UIScene extends Phaser.Scene {
     const sel: Tower | null = s.selected && s.selected.alive ? s.selected : null;
     const showType = s.buildType ?? this.hoverType;
     const mine = !!sel && sel.owner === s.me;
-    this.targetBtn.setVisible(mine && sel!.def.kind !== 'support');
+    this.targetBtn.setVisible(mine && sel!.def.kind !== 'support' && sel!.def.kind !== 'income' && sel!.def.kind !== 'summon');
     this.sellBtn.setVisible(mine);
     for (const c of this.cards) for (const o of [c.bg, c.pips, c.title, c.next, c.desc, c.diff, c.cost]) o.setVisible(!!sel);
     for (const c of this.cards) { c.zone.setVisible(!!sel); if (c.zone.input) c.zone.input.enabled = !!sel; if (!sel) c.hovered = false; }
@@ -285,8 +285,9 @@ export class UIScene extends Phaser.Scene {
       for (const c of this.cards) this.drawCard(c, sel);
       this.targetBtn.setLabel(`${TARGET_LABELS[sel.mode]} (T)`);
       this.sellBtn.setLabel(`Sell $${w.sellValue(sel)}`);
-      this.infoFoot.setText(mine ? `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Q / E buy path A / B`
-        : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Only your partner can upgrade or sell it.`);
+      const record = sel.def.kind === 'income' ? `Made $${sel.earned}` : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}`
+        + (sel.def.kind === 'summon' ? `  •  Units out ${w.units.filter((u) => u.tower === sel).length}/${sel.stats.unitMax}${sel.home < 0 && !this.session.isGuest ? '  •  No road in range!' : ''}` : '');
+      this.infoFoot.setText(mine ? `${record}  •  Q / E buy path A / B` : `${record}  •  Only your partner can upgrade or sell it.`);
     } else if (showType) {
       const def = TOWERS[showType];
       const st = computeStats(def, [0, 0]);

@@ -7,12 +7,12 @@ import { canTarget, inRange, mitigate, pickTarget, slowFactor, type TargetFilter
 import { Economy } from './economy';
 import { Path, type Point } from './path';
 import { createRng } from './rng';
-import type { Enemy, EnemyShot, Projectile, SimEvent, TargetMode, Tower } from './types';
+import type { Enemy, EnemyShot, Projectile, SimEvent, TargetMode, Tower, Unit } from './types';
 import { computeStats, upgradeStatus, type Tiers } from './upgrades';
 import { WaveScheduler, type ActiveWave } from './waves';
 
 export type GameStatus = 'playing' | 'victory' | 'defeat';
-export type PlaceResult = 'ok' | 'invalid' | 'occupied' | 'gold';
+export type PlaceResult = 'ok' | 'invalid' | 'occupied' | 'gold' | 'limit' | 'far';
 export type UpgradeCheck = 'ok' | 'max' | 'locked' | 'gold' | 'dead' | 'owner';
 
 /** Applies a difficulty to wave definitions: scales group sizes and adds elite groups on Veteran. */
@@ -46,6 +46,8 @@ export class World {
   readonly towers: Tower[] = [];
   readonly projectiles: Projectile[] = [];
   readonly enemyShots: EnemyShot[] = [];
+  /** Motor Pool vehicles on the road. */
+  readonly units: Unit[] = [];
   events: SimEvent[] = [];
   status: GameStatus = 'playing';
   time = 0;
@@ -59,6 +61,7 @@ export class World {
   private readonly enemyPool: Enemy[] = [];
   private readonly projectilePool: Projectile[] = [];
   private readonly shotPool: EnemyShot[] = [];
+  private readonly unitPool: Unit[] = [];
   private readonly rng: () => number;
   private nextId = 1;
   private readonly tmp: Point = { x: 0, y: 0 };
@@ -103,8 +106,25 @@ export class World {
   canPlace(type: TowerId, col: number, row: number): PlaceResult {
     if (!this.isBuildable(col, row)) return 'invalid';
     if (this.towerAt.has(`${col},${row}`)) return 'occupied';
-    if (!this.economy.canAfford(TOWERS[type].cost)) return 'gold';
+    const def = TOWERS[type];
+    if (def.limit !== undefined && this.countOwned(type) >= def.limit) return 'limit';
+    if (def.kind === 'summon' && this.roadPoint((col + 0.5) * TILE, (row + 0.5) * TILE, def.base.range ?? 0) < 0) return 'far';
+    if (!this.economy.canAfford(def.cost)) return 'gold';
     return 'ok';
+  }
+
+  /** Towers of a type the active player owns. */
+  countOwned(type: TowerId): number { let n = 0; for (const t of this.towers) if (t.type === type && t.owner === this.activePlayer) n++; return n; }
+
+  /** Road distance of the point on the road nearest to (x, y), or -1 if none is within `range`. */
+  roadPoint(x: number, y: number, range: number): number {
+    let best = -1, bestD = range * range;
+    for (let d = 0; d <= this.path.length; d += 5) {
+      this.path.sample(d, this.tmp);
+      const d2 = (this.tmp.x - x) ** 2 + (this.tmp.y - y) ** 2;
+      if (d2 <= bestD) { bestD = d2; best = d; }
+    }
+    return best;
   }
 
   stats(t: Tower): TowerStats { return t.stats; }
@@ -140,7 +160,8 @@ export class World {
       id: this.nextId++, def, type, tiers, stats, col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
       owner: this.activePlayer, hp, maxHp: hp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested: def.cost, fresh: true,
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
-      empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0,
+      empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0, earned: 0,
+      home: def.kind === 'summon' ? this.roadPoint((col + 0.5) * TILE, (row + 0.5) * TILE, stats.range) : -1, deployCd: 1,
     };
     this.towers.push(t);
     this.towerAt.set(`${col},${row}`, t);
@@ -200,6 +221,7 @@ export class World {
     this.time += dt;
     this.waves.update(dt, (id, w, hpMul) => this.spawnEnemy(id, w, 0, hpMul));
     this.updateEnemies(dt);
+    this.updateUnits(dt);
     this.applySupport(dt);
     this.updateTowers(dt);
     this.updateProjectiles(dt);
@@ -210,6 +232,13 @@ export class World {
       const bonus = Economy.waveBonus(wave);
       this.payAll(bonus);
       this.events.push({ type: 'waveCleared', wave, bonus });
+      for (const t of this.towers) {
+        if (t.stats.income <= 0) continue;
+        const amount = Math.round(t.stats.income);
+        this.wallets[t.owner]?.earn(amount);
+        t.earned += amount;
+        this.events.push({ type: 'income', tower: t, amount });
+      }
     }
     if (this.economy.lives <= 0) {
       this.status = 'defeat';
@@ -284,6 +313,7 @@ export class World {
       }
       const stunned = e.stunTimer > 0;
       if (stunned) e.stunTimer -= dt;
+      else if (this.units.length > 0 && this.blockedByUnit(e)) { /* held up by a Motor Pool unit */ }
       else e.dist += e.def.speed * e.speedMul * (e.enraged ? e.def.enrage!.speed : 1) * dt;
       if (e.dist >= end) {
         this.loseLives(e.def.leakDamage);
@@ -474,6 +504,7 @@ export class World {
     for (const p of this.projectiles) if (p.tower === t) p.alive = false;
     for (const e of this.enemies) if (e.targetTower === t) e.targetTower = null;
     for (const s of this.enemyShots) if (s.target === t) s.target = null;
+    for (const u of this.units) if (u.tower === t) u.alive = false;
   }
 
   // ---------------------------------------------------------------- towers
@@ -522,7 +553,8 @@ export class World {
       if (t.stun > 0) { t.stun -= dt; t.spin = 0; continue; }
       const range = this.range(t);
       if (s.intercept > 0) this.intercept(t, range, dt);
-      if (t.def.kind === 'support') continue;
+      if (t.def.kind === 'support' || t.def.kind === 'income') continue;
+      if (t.def.kind === 'summon') { this.deploy(t, dt); continue; }
       t.cooldown -= dt;
       t.retarget -= dt;
       const f = this.filterFor(t);
@@ -651,6 +683,8 @@ export class World {
         break;
       }
       case 'support':
+      case 'income':
+      case 'summon':
         break;
     }
   }
@@ -793,8 +827,17 @@ export class World {
   }
 
   private kill(e: Enemy): void {
-    const reward = Math.round(e.def.reward * ECONOMY.rewardMul * this.difficulty.rewardMul);
+    let reward = Math.round(e.def.reward * ECONOMY.rewardMul * this.difficulty.rewardMul);
     this.payAll(reward);
+    // Supply Depot salvage: the best depot covering the spot pays its owner extra.
+    let depot: Tower | null = null;
+    for (const t of this.towers) if (t.stats.bounty > 0 && t.stun <= 0 && inRange(e, t.x, t.y, this.range(t)) && (!depot || t.stats.bounty > depot.stats.bounty)) depot = t;
+    if (depot) {
+      const extra = Math.round(reward * depot.stats.bounty);
+      this.wallets[depot.owner]?.earn(extra);
+      depot.earned += extra;
+      reward += extra;
+    }
     this.events.push({ type: 'death', enemy: e, def: e.def, x: e.x, y: e.y, reward });
     const split = e.def.split;
     const w = this.waves.find(e.wave);
@@ -818,6 +861,104 @@ export class World {
     compact(this.enemies, this.enemyPool);
     compact(this.projectiles, this.projectilePool, (p) => { p.target = null; });
     compact(this.enemyShots, this.shotPool, (s) => { s.target = null; });
+    compact(this.units, this.unitPool);
+  }
+
+  // ---------------------------------------------------------------- Motor Pool units
+
+  /** True if a unit is standing in front of this ground enemy. Bosses and flyers are never held. */
+  private blockedByUnit(e: Enemy): boolean {
+    if (e.def.flying || e.def.boss) return false;
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      const gap = u.dist - e.dist;
+      if (gap >= -4 && gap <= e.def.radius + UNIT_RADIUS) return true;
+    }
+    return false;
+  }
+
+  /** A Motor Pool sends a unit while enemies are on the field, up to its limit. */
+  private deploy(t: Tower, dt: number): void {
+    const s = t.stats;
+    if (t.home < 0 || this.enemies.length === 0) return;
+    t.deployCd -= dt;
+    if (t.deployCd > 0) return;
+    let alive = 0;
+    for (const u of this.units) if (u.alive && u.tower === t) alive++;
+    if (alive >= s.unitMax) { t.deployCd = 0.5; return; }
+    t.deployCd = s.unitEvery;
+    const u = this.unitPool.pop() ?? ({} as Unit);
+    u.id = this.nextId++;
+    u.alive = true;
+    u.tower = t;
+    u.owner = t.owner;
+    u.dist = t.home;
+    u.hp = u.maxHp = s.unitHp * this.towerHpMul;
+    u.cooldown = 0.3;
+    u.blocked = false;
+    u.hitFlash = 1;
+    u.heading = this.path.sample(u.dist, this.tmp) + Math.PI;
+    u.x = this.tmp.x; u.y = this.tmp.y;
+    u.angle = u.heading;
+    this.units.push(u);
+    this.events.push({ type: 'unitDeploy', unit: u });
+  }
+
+  /**
+   * Units drive up the road toward the spawn. A ground enemy in front stops them (and is stopped
+   * by them); both trade damage until one gives way. Bosses run units over. Units shoot with their
+   * garage's damage, rate and effects, and head home when they reach the spawn.
+   */
+  private updateUnits(dt: number): void {
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      const t = u.tower, s = t.stats;
+      u.hitFlash += dt;
+      u.blocked = false;
+      for (const e of this.enemies) {
+        if (!e.alive || e.def.flying) continue;
+        const gap = u.dist - e.dist;
+        if (gap < -4 || gap > e.def.radius + UNIT_RADIUS) continue;
+        if (e.def.boss) {
+          // Bosses don't stop: they crush the unit, taking ram damage on the way.
+          this.applyDamage(e, s.unitRam * 3 * dt, t);
+          this.hurtUnit(u, (250 + e.maxHp * 0.02) * this.difficulty.enemyDamage * dt, true);
+        } else {
+          u.blocked = true;
+          if (s.unitRam > 0) this.applyDamage(e, s.unitRam * dt, t);
+          this.hurtUnit(u, (6 + e.maxHp * 0.05) * this.difficulty.enemyDamage * dt, false);
+        }
+        if (!u.alive) break;
+      }
+      if (!u.alive) continue;
+      if (!u.blocked) {
+        u.dist -= s.unitSpeed * dt;
+        if (u.dist <= 0) { u.alive = false; continue; }
+      }
+      u.heading = this.path.sample(u.dist, this.tmp) + Math.PI;
+      u.x = this.tmp.x; u.y = this.tmp.y;
+      // The gun.
+      u.cooldown -= dt;
+      const f: TargetFilter = { detects: t.detects || s.detect, air: s.hitsAir, ground: s.hitsGround };
+      const target = pickTarget(this.enemies, u.x, u.y, s.unitRange, 'close', f);
+      if (target) u.angle = Math.atan2(target.y - u.y, target.x - u.x);
+      else u.angle = u.heading;
+      if (!target || u.cooldown > 0) continue;
+      u.cooldown = 1 / (s.fireRate * (1 + t.buffRate));
+      const dmg = s.damage * (1 + t.buffDamage);
+      this.events.push({ type: 'unitFire', unit: u, x: target.x, y: target.y, splash: s.splash });
+      if (s.splash > 0) {
+        for (const e of this.enemies.slice()) if (canTarget(e, f) && inRange(e, target.x, target.y, s.splash + e.def.radius)) this.hit(e, dmg, t);
+      } else this.hit(target, dmg, t);
+    }
+  }
+
+  private hurtUnit(u: Unit, dmg: number, crushed: boolean): void {
+    u.hp -= dmg;
+    u.hitFlash = 0;
+    if (u.hp > 0) return;
+    u.alive = false;
+    this.events.push({ type: 'unitLost', unit: u, x: u.x, y: u.y, crushed });
   }
 
   drainEvents(): SimEvent[] {
@@ -826,6 +967,9 @@ export class World {
     return ev;
   }
 }
+
+/** Collision radius of a Motor Pool unit. */
+const UNIT_RADIUS = 12;
 
 function compact<T extends { alive: boolean }>(list: T[], pool: T[], reset?: (x: T) => void): void {
   for (let i = list.length - 1; i >= 0; i--) {

@@ -20,9 +20,9 @@ export interface Meta {
 /** Towers you start with: enough to answer air, stealth and armor. */
 export const STARTER_TOWERS: TowerId[] = ['rifle', 'mortar', 'marksman', 'cryo', 'flak'];
 /** Coin price of each locked tower (or reach its rank to get it free). */
-export const TOWER_PRICES: Partial<Record<TowerId, number>> = { gatling: 150, breacher: 150, tesla: 250, relay: 300, railgun: 600 };
+export const TOWER_PRICES: Partial<Record<TowerId, number>> = { gatling: 150, breacher: 150, depot: 200, tesla: 250, relay: 300, garage: 350, railgun: 600 };
 /** Rank at which each locked tower unlocks for free. */
-export const TOWER_RANKS: Partial<Record<TowerId, number>> = { gatling: 3, breacher: 4, tesla: 6, relay: 8, railgun: 12 };
+export const TOWER_RANKS: Partial<Record<TowerId, number>> = { depot: 2, gatling: 3, breacher: 4, tesla: 6, garage: 7, relay: 8, railgun: 12 };
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;
 /** Loadout size, and the rank that adds a sixth slot. */
@@ -77,7 +77,7 @@ const QUEST_POOL: { kind: QuestKind; make: (r: () => number) => Omit<Quest, 'pro
   { kind: 'kills', make: (r) => { const n = [150, 300, 500][Math.floor(r() * 3)]; return { kind: 'kills', target: n, reward: 30 + n / 5, xp: n / 5 }; } },
   { kind: 'air', make: (r) => { const n = [40, 80][Math.floor(r() * 2)]; return { kind: 'air', target: n, reward: 50 + n / 2, xp: 30 }; } },
   { kind: 'boss', make: () => ({ kind: 'boss', target: 2, reward: 90, xp: 50 }) },
-  { kind: 'damage', make: (r) => { const t = TOWER_ORDER.filter((id) => TOWERS[id].kind !== 'support')[Math.floor(r() * 9)]; return { kind: 'damage', target: 20000, arg: t, reward: 80, xp: 40 }; } },
+  { kind: 'damage', make: (r) => { const pool = TOWER_ORDER.filter((id) => TOWERS[id].kind !== 'support' && TOWERS[id].kind !== 'income'); const t = pool[Math.floor(r() * pool.length)]; return { kind: 'damage', target: 20000, arg: t, reward: 80, xp: 40 }; } },
   { kind: 'build', make: (r) => { const t = TOWER_ORDER[Math.floor(r() * TOWER_ORDER.length)]; return { kind: 'build', target: 6, arg: t, reward: 50, xp: 30 }; } },
   { kind: 'coop', make: () => ({ kind: 'coop', target: 1, reward: 100, xp: 60 }) },
 ];
