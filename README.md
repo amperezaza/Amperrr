@@ -62,6 +62,14 @@ Selecting a tower swaps the shop for the tower view (✕ or Esc goes back): HP a
 - **Supply Depot** (200, unlock at rank 5 or 200 coins): no attack. Pays its owner cash every time a wave is cleared (45 at base, up to 390 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 6 at most.
 - **Motor Pool** (300, unlock at rank 9 or 350 coins): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
 
+## 3D battlefield
+
+The battlefield is drawn in 3D by default, with a tilted camera that shows the whole map. Settings has **3D battlefield** (turn off for Classic 2D) and **Low graphics** (no shadows or antialiasing and fewer pixels, for older iPads). Both switch during a battle.
+
+How it works: the game logic, co-op and menus are unchanged. `src/render3d/World3D.ts` uses Three.js to build simple low-poly models from boxes and cylinders, and reads the World every frame. The Phaser canvas sits on top with a transparent map area, so the side panel, health bars, effects and boss warnings are still Phaser, placed at the projected 3D positions (`src/render/proj.ts`). Taps are traced onto the ground plane to find the tile. Three.js is loaded as a separate file only when 3D is on, and the offline cache includes it.
+
+This is step 1 of 3. Still to come: 3D effects and projectiles with more detail (step 2), then pinch zoom, panning and polish (step 3).
+
 ## Chopper Pad (movable helicopter)
 
 The Chopper Pad ($300, unlocks at rank 11 or for 450 coins, 2 per player) launches a helicopter that fights from wherever it is flying. It starts over the nearest road. **Select the pad (or tap the helicopter), then tap anywhere on the map to send it there.** Its range circle follows the helicopter, and an X marks where it is heading.

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { settings } from '../core/storage';
 import { FONT } from '../ui/theme';
+import { FLAT, type Projector } from './proj';
 
 interface Bolt { pts: { x: number; y: number }[]; life: number; max: number; color: number; width: number }
 interface Cone { x: number; y: number; angle: number; range: number; spread: number; life: number; max: number; color: number }
@@ -17,6 +18,9 @@ export class Effects {
   private readonly smokeEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly debrisEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly scorches: Phaser.GameObjects.Image[] = [];
+  /** Where world positions land on screen (tilted in 3D view). Effects are placed when they start. */
+  proj: Projector = FLAT;
+  private at(x: number, y: number, h = 0): { x: number; y: number; k: number } { return this.proj.pt(x, y, h); }
 
   constructor(private readonly scene: Phaser.Scene) {
     this.burstEmitter = scene.add.particles(0, 0, 'particle', {
@@ -42,42 +46,48 @@ export class Effects {
     this.ring(x, y, radius, color, 450);
     this.burst(x, y, color, 24);
     this.burst(x, y, 0xffe9a8, 10);
-    this.smokeEmitter.explode(10, x, y);
-    this.debrisEmitter.explode(14, x, y);
+    const p = this.at(x, y, 0.3);
+    this.smokeEmitter.explode(10, p.x, p.y);
+    this.debrisEmitter.explode(14, p.x, p.y);
   }
 
-  smoke(x: number, y: number, count = 3): void { this.smokeEmitter.explode(count, x, y); }
+  smoke(x: number, y: number, count = 3): void { const p = this.at(x, y, 0.3); this.smokeEmitter.explode(count, p.x, p.y); }
 
   /** Scorch mark left on the ground; fades over a few seconds. */
   scorch(x: number, y: number, scale = 1): void {
     let s = this.scorches.pop();
     if (!s) s = this.scene.add.image(0, 0, 'scorch').setDepth(1.6);
-    s.setActive(true).setVisible(true).setPosition(x, y).setScale(scale).setAlpha(0.9).setRotation(Math.random() * 6);
+    const p = this.at(x, y), sq = this.proj.squash(x, y);
+    s.setActive(true).setVisible(true).setPosition(p.x, p.y).setScale(scale * p.k, scale * p.k * sq).setAlpha(0.9).setRotation(sq < 1 ? 0 : Math.random() * 6);
     this.scene.tweens.add({ targets: s, alpha: 0, delay: 4000, duration: 3000, onComplete: () => { s!.setVisible(false).setActive(false); this.scorches.push(s!); } });
   }
 
   /** Shotgun muzzle cone. */
   cone(x: number, y: number, angle: number, range: number, spread: number, color: number): void {
-    this.cones.push({ x, y, angle, range, spread, life: 0.12, max: 0.12, color });
+    const p = this.at(x, y, 0.3);
+    this.cones.push({ x: p.x, y: p.y, angle, range: range * p.k, spread, life: 0.12, max: 0.12, color });
   }
 
   burst(x: number, y: number, color: number, count = 10): void {
+    const p = this.at(x, y, 0.3);
     this.burstEmitter.setParticleTint(color);
-    this.burstEmitter.explode(count, x, y);
+    this.burstEmitter.explode(count, p.x, p.y);
   }
 
   sparks(x: number, y: number, color: number, count = 5): void {
+    const p = this.at(x, y, 0.3);
     this.sparkEmitter.setParticleTint(color);
-    this.sparkEmitter.explode(count, x, y);
+    this.sparkEmitter.explode(count, p.x, p.y);
   }
 
   ring(x: number, y: number, radius: number, color: number, duration = 300, startScale = 0.2): void {
     let r = this.rings.pop();
     if (!r) r = this.scene.add.image(0, 0, 'ring').setDepth(29).setBlendMode(Phaser.BlendModes.ADD);
-    const target = radius / 60;
-    r.setActive(true).setVisible(true).setPosition(x, y).setTint(color).setAlpha(0.9).setScale(target * startScale);
+    const p = this.at(x, y), sq = this.proj === FLAT ? 1 : this.proj.squash(x, y);
+    const target = (radius / 60) * p.k;
+    r.setActive(true).setVisible(true).setPosition(p.x, p.y).setTint(color).setAlpha(0.9).setScale(target * startScale, target * startScale * sq);
     this.scene.tweens.add({
-      targets: r, scale: target, alpha: 0, duration, ease: 'Cubic.Out',
+      targets: r, scaleX: target, scaleY: target * sq, alpha: 0, duration, ease: 'Cubic.Out',
       onComplete: () => { r!.setVisible(false).setActive(false); this.rings.push(r!); },
     });
   }
@@ -89,15 +99,18 @@ export class Effects {
         .setOrigin(0.5).setDepth(40);
       t.setResolution(2);
     }
-    t.setText(str).setColor(color).setFontSize(size).setPosition(x, y).setAlpha(1).setVisible(true).setActive(true);
+    // In 3D the text floats above the spot (the 2D callers already lift it a little).
+    const p = this.proj === FLAT ? { x, y } : this.at(x, y + 24, 0.8);
+    t.setText(str).setColor(color).setFontSize(size).setPosition(p.x, p.y).setAlpha(1).setVisible(true).setActive(true);
     this.scene.tweens.add({
-      targets: t, y: y - 32, alpha: 0, duration: 800, ease: 'Quad.Out',
+      targets: t, y: p.y - 32, alpha: 0, duration: 800, ease: 'Quad.Out',
       onComplete: () => { t!.setVisible(false).setActive(false); this.texts.push(t!); },
     });
   }
 
   lightning(points: { x: number; y: number }[], color: number): void {
     // Jagged segments between each pair of points.
+    if (this.proj !== FLAT) points = points.map((q) => this.at(q.x, q.y, 0.5));
     const pts: { x: number; y: number }[] = [points[0]];
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i];
@@ -111,8 +124,9 @@ export class Effects {
     this.bolts.push({ pts, life: 0.16, max: 0.16, color, width: 3 });
   }
 
-  tracer(x1: number, y1: number, x2: number, y2: number, color: number, width = 2): void {
-    this.bolts.push({ pts: [{ x: x1, y: y1 }, { x: x2, y: y2 }], life: 0.12, max: 0.12, color, width });
+  tracer(x1: number, y1: number, x2: number, y2: number, color: number, width = 2, fromH = 0.4): void {
+    const a = this.at(x1, y1, fromH), b = this.at(x2, y2, 0.3);
+    this.bolts.push({ pts: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], life: 0.12, max: 0.12, color, width });
   }
 
   shake(intensity = 0.004, duration = 120): void {

@@ -11,8 +11,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@types/three": "^0.187.0",
     "peerjs": "^1.5.5",
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

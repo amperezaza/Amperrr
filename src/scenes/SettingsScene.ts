@@ -1,5 +1,6 @@
 import type { World } from '../sim/World';
 import Phaser from 'phaser';
+import type { GameScene } from './GameScene';
 import { sfx } from '../audio/Sfx';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { saveSettings, settings } from '../core/storage';
@@ -15,20 +16,22 @@ export class SettingsScene extends Phaser.Scene {
   create(): void {
     const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.7).setOrigin(0).setInteractive();
-    panel(this, cx - 230, cy - 230, 460, 460);
-    text(this, cx, cy - 190, 'Settings', 34, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
+    panel(this, cx - 230, cy - 285, 460, 570);
+    text(this, cx, cy - 245, 'Settings', 34, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
 
-    this.volumeRow(cy - 140, 'Sound effects', () => settings.sfx, (v) => { settings.sfx = v; sfx.play('click'); });
-    this.volumeRow(cy - 88, 'Music', () => settings.music, (v) => { settings.music = v; });
-    this.toggleRow(cy - 36, 'Screen shake', () => settings.shake, (v) => { settings.shake = v; });
-    this.toggleRow(cy + 16, 'Show build grid', () => settings.showGrid, (v) => { settings.showGrid = v; });
-    this.toggleRow(cy + 68, 'Wave timer', () => settings.autoWaves, (v) => { settings.autoWaves = v; const w = this.wantWorld(); if (w && !w.remote) w.autoWaves = v; });
+    this.volumeRow(cy - 195, 'Sound effects', () => settings.sfx, (v) => { settings.sfx = v; sfx.play('click'); });
+    this.volumeRow(cy - 145, 'Music', () => settings.music, (v) => { settings.music = v; });
+    this.toggleRow(cy - 95, 'Screen shake', () => settings.shake, (v) => { settings.shake = v; });
+    this.toggleRow(cy - 45, 'Show build grid', () => settings.showGrid, (v) => { settings.showGrid = v; });
+    this.toggleRow(cy + 5, 'Wave timer', () => settings.autoWaves, (v) => { settings.autoWaves = v; const w = this.wantWorld(); if (w && !w.remote) w.autoWaves = v; });
+    this.toggleRow(cy + 55, '3D battlefield', () => settings.view3d, (v) => { settings.view3d = v; this.gameScene()?.set3D(v); });
+    this.toggleRow(cy + 105, 'Low graphics', () => settings.lowGfx, (v) => { settings.lowGfx = v; const g = this.gameScene(); if (g && settings.view3d) { g.set3D(false); g.set3D(true); } });
 
-    const fs = new Button(this, cx, cy + 132, this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen', () => {
+    const fs = new Button(this, cx, cy + 170, this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen', () => {
       if (this.scale.isFullscreen) this.scale.stopFullscreen(); else this.scale.startFullscreen();
       this.time.delayedCall(200, () => fs.setLabel(this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'));
     }, { width: 300, height: 46 });
-    new Button(this, cx, cy + 192, 'Done', () => this.close(), { width: 300, height: 50, color: 0xc7902a });
+    new Button(this, cx, cy + 232, 'Done', () => this.close(), { width: 300, height: 50, color: 0xc7902a });
     this.input.keyboard!.on('keydown-ESC', () => this.close());
   }
 
@@ -59,6 +62,12 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   /** The running match's world, if Settings was opened from a game. */
+  /** The running battle, if Settings was opened from one. */
+  private gameScene(): GameScene | null {
+    const g = this.scene.get('Game') as GameScene | null;
+    return g && (this.scene.isActive('Game') || this.scene.isPaused('Game')) ? g : null;
+  }
+
   private wantWorld(): World | null {
     const g = this.scene.get('Game') as unknown as { session?: { world: World } } | null;
     return g && this.scene.isActive('Game') || this.scene.isPaused('Game') ? g?.session?.world ?? null : null;

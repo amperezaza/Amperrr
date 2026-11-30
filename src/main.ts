@@ -21,6 +21,8 @@ const game = new Phaser.Game({
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
   backgroundColor: '#0f1322',
+  // Transparent so the 3D battlefield can show through under the map area; the canvas CSS background keeps 2D looking the same.
+  transparent: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'app' },
   render: { antialias: true, powerPreference: 'high-performance' },
   input: { activePointers: 2 },

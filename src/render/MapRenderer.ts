@@ -7,7 +7,7 @@ import type { World } from '../sim/World';
 const PROPS: Record<MapDef['theme'], string[]> = { desert: ['crate', 'barrels', 'wreck'], urban: ['wreck', 'crate', 'barrels'], snow: ['rock', 'pine', 'crate'] };
 
 /** Bakes the static battlefield into a single RenderTexture (one draw call per frame). */
-export function drawMap(scene: Phaser.Scene, map: MapDef, world: World): { base: Phaser.GameObjects.Image; gate: Phaser.GameObjects.Image } {
+export function drawMap(scene: Phaser.Scene, map: MapDef, world: World): { base: Phaser.GameObjects.Image; gate: Phaser.GameObjects.Image; ground: Phaser.GameObjects.RenderTexture; props: Phaser.GameObjects.Image[] } {
   const rng = createRng(map.seed);
   const pal = map.palette;
   const g = scene.make.graphics({}, false);
@@ -65,11 +65,11 @@ export function drawMap(scene: Phaser.Scene, map: MapDef, world: World): { base:
   g.destroy();
 
   const props = PROPS[map.theme];
-  map.blocked.forEach(([c, r], i) => scene.add.image((c + 0.5) * TILE, (r + 0.5) * TILE, props[i % props.length]).setDepth(2 + r * 0.01));
+  const propImgs = map.blocked.map(([c, r], i) => scene.add.image((c + 0.5) * TILE, (r + 0.5) * TILE, props[i % props.length]).setDepth(2 + r * 0.01));
   const start = pts[0];
   const gate = scene.add.image(Phaser.Math.Clamp(start.x, 24, MAP_WIDTH - 24), Phaser.Math.Clamp(start.y, 24, GAME_HEIGHT - 24), 'gate')
     .setDepth(1).setAlpha(0.85).setRotation(Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x));
   const end = world.path.end;
   const base = scene.add.image(end.x, end.y - 6, 'bunker').setDepth(3);
-  return { base, gate };
+  return { base, gate, ground: rt, props: propImgs };
 }

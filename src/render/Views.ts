@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { Enemy, EnemyShot, Projectile, Tower, Unit } from '../sim/types';
 import type { World } from '../sim/World';
 import { headLook } from './textures';
+import type { Projector } from './proj';
 
 interface EnemyView { sprite: Phaser.GameObjects.Image; seen: number; bob: number }
 interface TowerView { base: Phaser.GameObjects.Image; head: Phaser.GameObjects.Image; stun: Phaser.GameObjects.Image | null; look: string; seen: number; recoil: number }
@@ -41,6 +42,39 @@ export class Views {
     return s.setTexture(texture).setActive(true).setVisible(true).setDepth(depth).setAlpha(1).setScale(1).setRotation(0).clearTint();
   }
   private give(s: Phaser.GameObjects.Image): void { this.scene.tweens.killTweensOf(s); s.setActive(false).setVisible(false); this.spritePool.push(s); }
+
+  /** Switching to the 3D view: drop every 2D sprite (the 3D renderer draws the units). */
+  clearAll(): void {
+    for (const v of this.towerViews.values()) { this.give(v.base); this.give(v.head); if (v.stun) this.give(v.stun); }
+    for (const v of this.enemyViews.values()) this.give(v.sprite);
+    for (const v of this.projViews.values()) this.give(v.sprite);
+    for (const v of this.shotViews.values()) this.give(v.sprite);
+    for (const v of this.unitViews.values()) this.give(v.sprite);
+    for (const v of this.heliViews.values()) { this.give(v.body); this.give(v.rotor); }
+    this.towerViews.clear(); this.enemyViews.clear(); this.projViews.clear(); this.shotViews.clear(); this.unitViews.clear(); this.heliViews.clear();
+    this.bars.clear(); this.shadows.clear();
+  }
+
+  /** 3D view: only health bars and ability rings, drawn over the 3D scene at projected positions. */
+  syncOverlay3D(world: World, dt: number, selected: Tower | null, proj: Projector, enemyBarH: (e: Enemy) => number): void {
+    this.clock += dt;
+    const bars = this.bars, sh = this.shadows;
+    bars.clear(); sh.clear();
+    for (const t of world.towers) {
+      if (!t.alive) continue;
+      const top = proj.pt(t.x, t.y, 0.95);
+      if (t.hp < t.maxHp || t === selected) this.drawTowerBar(t, top.x, top.y);
+      const c = proj.pt(t.x, t.y), sq = proj.squash(t.x, t.y), r = 27 * c.k;
+      if (world.hasAbility(t) && t.abilityCd <= 0) { sh.lineStyle(2, 0xffd34d, 0.45 + 0.35 * Math.sin(this.clock * 5)); sh.strokeEllipse(c.x, c.y, r * 2, r * 2 * sq, 32); }
+      if (t.boost > 0) { sh.lineStyle(3, 0xff8a3d, 0.7); sh.strokeEllipse(c.x, c.y, r * 1.8, r * 1.8 * sq, 32); }
+      if (t.stun > 0) { bars.fillStyle(0x8fd8ff, 0.6 + 0.4 * Math.sin(this.clock * 20)); bars.fillCircle(top.x + 16, top.y - 6, 4); }
+    }
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      const p = proj.pt(e.x, e.y, enemyBarH(e));
+      this.drawEnemyBar(e, p.x, p.y);
+    }
+  }
 
   recoil(t: Tower): void { const v = this.towerViews.get(t.id); if (v) v.recoil = 1; }
 
@@ -207,11 +241,11 @@ export class Views {
     else s.clearTint();
   }
 
-  private drawEnemyBar(e: Enemy): void {
+  private drawEnemyBar(e: Enemy, cx = e.x, top = e.y - e.def.radius - 12 - (e.def.flying ? FLY_LIFT : 0)): void {
     const big = e.def.boss || e.def.miniBoss;
     if (e.hp >= e.maxHp && !big && e.maxShield <= 0) return;
     const w = big ? 60 : Math.max(22, e.def.radius * 2.2), h = big ? 6 : 4;
-    const x = e.x - w / 2, y = e.y - e.def.radius - 12 - (e.def.flying ? FLY_LIFT : 0);
+    const x = cx - w / 2, y = top;
     const pct = Math.max(0, e.hp / e.maxHp);
     const b = this.bars;
     b.fillStyle(0x000000, 0.6); b.fillRect(x - 1, y - 1, w + 2, h + 2);
@@ -222,8 +256,8 @@ export class Views {
     if (e.vulnTimer > 0) { b.fillStyle(0xff5d5d); b.fillTriangle(x - 6, y - 1, x - 2, y + 2, x - 6, y + 5); }
   }
 
-  private drawTowerBar(t: Tower): void {
-    const w = 40, h = 5, x = t.x - w / 2, y = t.y + 22;
+  private drawTowerBar(t: Tower, cx = t.x, top = t.y + 22): void {
+    const w = 40, h = 5, x = cx - w / 2, y = top;
     const pct = Math.max(0, t.hp / t.maxHp);
     const b = this.bars;
     b.fillStyle(0x000000, 0.65); b.fillRect(x - 1, y - 1, w + 2, h + 2);

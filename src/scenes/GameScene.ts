@@ -15,6 +15,8 @@ import { settings } from '../core/storage';
 import { Effects } from '../render/Effects';
 import { drawMap } from '../render/MapRenderer';
 import { Views } from '../render/Views';
+import { FLAT, WorldGfx, type Projector } from '../render/proj';
+import type { Ghost, World3D } from '../render3d/World3D';
 import type { SimEvent } from '../sim/types';
 import { TARGET_MODES } from '../sim/types';
 import { text } from '../ui/theme';
@@ -38,6 +40,14 @@ export class GameScene extends Phaser.Scene {
   private overlay!: Phaser.GameObjects.Graphics;
   /** Boss skill warnings: a ring that fills up over the wind-up, with the skill name above the boss. */
   private teleGfx!: Phaser.GameObjects.Graphics;
+  /** 3D view (null in Classic 2D, or until Three.js has loaded). */
+  private w3d: World3D | null = null;
+  private proj: Projector = FLAT;
+  private mapLayer: Phaser.GameObjects.Image[] = [];
+  private mapGround: Phaser.GameObjects.RenderTexture | null = null;
+  private wOverlay!: WorldGfx;
+  private wTele!: WorldGfx;
+  private wGrid!: WorldGfx;
   private telegraphs: { enemy: Enemy; radius: number; color: number; t: number; dur: number; label: Phaser.GameObjects.Text }[] = [];
   private gridLayer!: Phaser.GameObjects.Graphics;
   private ghost!: Phaser.GameObjects.Image;
@@ -80,18 +90,27 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const s = this.session;
     this.cameras.main.setBackgroundColor('#101420');
-    const { base, gate } = drawMap(this, s.map, s.world);
+    const { base, gate, ground, props } = drawMap(this, s.map, s.world);
     this.baseImg = base;
+    this.mapGround = ground;
+    this.mapLayer = [base, gate, ...props];
+    this.w3d = null;
+    this.proj = FLAT;
     this.tweens.add({ targets: gate, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
 
     this.gridLayer = this.add.graphics().setDepth(1.5);
     this.overlay = this.add.graphics().setDepth(4);
     this.teleGfx = this.add.graphics().setDepth(30);
     this.telegraphs = [];
+    const pj = () => this.proj;
+    this.wOverlay = new WorldGfx(this.overlay, pj);
+    this.wTele = new WorldGfx(this.teleGfx, pj);
+    this.wGrid = new WorldGfx(this.gridLayer, pj);
     this.ghostBase = this.add.image(0, 0, 'base-0-0').setDepth(6.9).setAlpha(0.6).setVisible(false);
     this.ghost = this.add.image(0, 0, 'head-rifle-0').setDepth(7).setAlpha(0.75).setVisible(false);
     this.views = new Views(this);
     this.fx = new Effects(this);
+    if (settings.view3d) this.start3D();
     this.banner = text(this, MAP_WIDTH / 2, 290, '', 46, '#ffffff', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 6 })
       .setOrigin(0.5).setDepth(50).setAlpha(0);
     this.bannerSub = text(this, MAP_WIDTH / 2, 340, '', 22, '#ffe9a8', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 })
@@ -106,8 +125,74 @@ export class GameScene extends Phaser.Scene {
     if (s.net) this.setupNet();
 
     this.scene.launch('UI', { session: s });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.scene.stop('UI'); s.removeAllListeners(); s.net?.close(); if (this.advertised) getLobby().then((l) => l?.presence({ il: null })); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.stop3D(); this.scene.stop('UI'); s.removeAllListeners(); s.net?.close(); if (this.advertised) getLobby().then((l) => l?.presence({ il: null })); });
     this.showBanner(s.map.name, s.online ? (s.isGuest ? 'Co-op: you are player 2. Build with your own cash.' : 'Co-op: you are player 1. Build with your own cash.') : 'Build your defences, then start the wave');
+  }
+
+  // ------------------------------------------------------------------ 3D view
+
+  /** Loads Three.js and switches the battlefield to 3D. Falls back to 2D if WebGL is unavailable. */
+  private start3D(): void {
+    const s = this.session;
+    import('../render3d/World3D').then(({ World3D }) => {
+      if (this.w3d || !this.sys.isActive() && !this.sys.isPaused()) return;
+      const canvas = this.game.canvas, host = canvas.parentElement;
+      if (!host) return;
+      let w3d: World3D;
+      try { w3d = new World3D(host, canvas, s.map, s.world, { low: settings.lowGfx }); } catch { return; }
+      this.w3d = w3d;
+      const ground = this.mapGround;
+      if (ground) {
+        ground.snapshot((img) => { if (this.w3d === w3d && img instanceof HTMLImageElement) w3d.setGroundImage(img); });
+        ground.setVisible(false);
+      }
+      for (const o of this.mapLayer) o.setVisible(false);
+      this.ghost.setVisible(false); this.ghostBase.setVisible(false);
+      this.views.clearAll();
+      this.proj = { pt: (x, y, h = 0) => w3d.project(x, y, h), squash: (x, y) => w3d.squash(x, y) };
+      this.fx.proj = this.proj;
+      this.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
+      canvas.style.background = 'transparent';
+      this.scale.on(Phaser.Scale.Events.RESIZE, this.resize3D, this);
+      window.addEventListener('resize', this.resize3D);
+      this.time.delayedCall(50, this.resize3D);
+      this.drawGrid();
+    }).catch(() => { /* stays 2D */ });
+  }
+
+  private readonly resize3D = (): void => { this.w3d?.resize(); };
+
+  /** Switches between the 3D and Classic 2D battlefield during a battle (from Settings). */
+  set3D(on: boolean): void {
+    if (on) { if (!this.w3d) this.start3D(); return; }
+    if (!this.w3d) return;
+    this.stop3D();
+    this.mapGround?.setVisible(true);
+    for (const o of this.mapLayer) o.setVisible(true);
+    this.fx.proj = FLAT;
+    this.cameras.main.setBackgroundColor('#101420');
+    this.drawGrid();
+  }
+
+  private stop3D(): void {
+    this.scale.off(Phaser.Scale.Events.RESIZE, this.resize3D, this);
+    window.removeEventListener('resize', this.resize3D);
+    if (this.w3d) { this.w3d.destroy(); this.w3d = null; }
+    this.game.canvas.style.background = '';
+    this.proj = FLAT;
+  }
+
+  /** Where a pointer lands on the battlefield, in world pixels (null over the side panel or off the ground). */
+  private toWorld(p: { x: number; y: number }): { x: number; y: number } | null {
+    if (p.x >= MAP_WIDTH) return null;
+    if (!this.w3d) return { x: p.x, y: p.y };
+    return this.w3d.ground(p.x, p.y);
+  }
+
+  private ghost3D(): Ghost | null {
+    const s = this.session, h = this.hover;
+    if (!s.buildType || !h || h.c < 0 || h.r < 0 || h.c >= COLS || h.r >= ROWS) return null;
+    return { type: s.buildType, x: (h.c + 0.5) * TILE, y: (h.r + 0.5) * TILE, ok: s.world.canPlace(s.buildType, h.c, h.r) === 'ok' };
   }
 
   // ------------------------------------------------------------------ online co-op
@@ -206,14 +291,17 @@ export class GameScene extends Phaser.Scene {
   private setupInput(): void {
     const s = this.session;
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (p.x >= MAP_WIDTH) { this.hover = null; return; }
-      if (!p.wasTouch) this.hover = { c: Math.floor(p.x / TILE), r: Math.floor(p.y / TILE) };
+      const wp = this.toWorld(p);
+      if (!wp) { this.hover = null; return; }
+      if (!p.wasTouch) this.hover = { c: Math.floor(wp.x / TILE), r: Math.floor(wp.y / TILE) };
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       sfx.unlock();
       if (p.x >= MAP_WIDTH || this.ended) return;
       if (p.rightButtonDown()) { s.setBuild(null); s.select(null); return; }
-      const c = Math.floor(p.x / TILE), r = Math.floor(p.y / TILE);
+      const wp = this.toWorld(p);
+      if (!wp) return;
+      const c = Math.floor(wp.x / TILE), r = Math.floor(wp.y / TILE);
       if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return;
       const existing = s.world.getTowerAt(c, r);
       if (s.buildType && !existing) {
@@ -227,10 +315,10 @@ export class GameScene extends Phaser.Scene {
       }
       this.pendingTouch = null;
       // Tapping a helicopter selects its pad; with your pad selected, tapping open ground sends the chopper there.
-      const heli = !s.buildType ? this.heliAt(p.x, p.y) : null;
+      const heli = !s.buildType ? this.heliAt(p.x, p.y, wp) : null;
       if (heli) { s.select(heli); return; }
       const sel = s.selected;
-      if (!s.buildType && !existing && sel?.heli && sel.alive && sel.owner === s.world.activePlayer) { this.moveHeli(sel, p.x, p.y); return; }
+      if (!s.buildType && !existing && sel?.heli && sel.alive && sel.owner === s.world.activePlayer) { this.moveHeli(sel, wp.x, wp.y); return; }
       s.select(existing ?? null);
     });
     this.input.mouse?.disableContextMenu();
@@ -317,11 +405,13 @@ export class GameScene extends Phaser.Scene {
 
 
   /** Uses the selected tower's ability (unlocked at tier 3). */
-  private heliAt(x: number, y: number): Tower | null {
+  /** The helicopter under a tap: by screen position in 3D (it flies above the ground), by map position in 2D. */
+  private heliAt(sx: number, sy: number, wp: { x: number; y: number }): Tower | null {
     let best: Tower | null = null, bestD = 30 * 30;
     for (const t of this.session.world.towers) {
       if (!t.heli) continue;
-      const d = (t.heli.x - x) ** 2 + (t.heli.y - y) ** 2;
+      const hs = this.w3d?.heliScreen(t);
+      const d = hs ? (hs.x - sx) ** 2 + (hs.y - sy) ** 2 : (t.heli.x - wp.x) ** 2 + (t.heli.y - wp.y) ** 2;
       if (d < bestD) { bestD = d; best = t; }
     }
     return best;
@@ -413,7 +503,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawTelegraphs(dt: number): void {
-    const g = this.teleGfx;
+    const g = this.wTele;
     g.clear();
     if (this.telegraphs.length === 0) return;
     this.telegraphs = this.telegraphs.filter((t) => {
@@ -426,7 +516,9 @@ export class GameScene extends Phaser.Scene {
       g.strokeCircle(x, y, t.radius);
       g.fillStyle(t.color, 0.15 + 0.2 * k);
       g.fillCircle(x, y, t.radius * k);
-      t.label.setPosition(x, y - t.enemy.def.radius - 42).setScale(1 + 0.08 * blink);
+      if (this.w3d) { const p = this.proj.pt(x, y, this.w3d.barHeight(t.enemy) + 0.45); t.label.setPosition(p.x, p.y); }
+      else t.label.setPosition(x, y - t.enemy.def.radius - 42);
+      t.label.setScale(1 + 0.08 * blink);
       return true;
     });
   }
@@ -447,7 +539,10 @@ export class GameScene extends Phaser.Scene {
     if (s.net) this.updateNetNote();
     this.tallyTimer += real;
     if (this.tallyTimer > 1) { this.tallyTimer = 0; this.noteDamage(); }
-    this.views.sync(s.world, dt, s.selected);
+    if (this.w3d) {
+      this.w3d.sync(s.world, dt, s.selected, this.ghost3D());
+      this.views.syncOverlay3D(s.world, dt, s.selected, this.proj, (e) => this.w3d!.barHeight(e));
+    } else this.views.sync(s.world, dt, s.selected);
     this.drawTelegraphs(dt);
     this.fx.update(dt);
     this.drawOverlay();
@@ -618,7 +713,7 @@ export class GameScene extends Phaser.Scene {
       case 'heliFire': {
         const h = e.tower.heli;
         if (!h) break;
-        fx.tracer(h.x, h.y, e.x, e.y, e.splash > 0 ? 0xff9a4d : 0xbfe8ff, e.splash > 0 ? 3 : 1.5);
+        fx.tracer(h.x, h.y, e.x, e.y, e.splash > 0 ? 0xff9a4d : 0xbfe8ff, e.splash > 0 ? 3 : 1.5, 1.6);
         if (e.splash > 0) { fx.ring(e.x, e.y, e.splash, 0xff8a3d, 220); fx.smoke(e.x, e.y, 1); }
         else fx.sparks(e.x, e.y, 0xbfe8ff, 2);
         break;
@@ -684,7 +779,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Faint highlight of buildable tiles while in build mode. Redrawn only on change. */
   private drawGrid(): void {
-    const g = this.gridLayer, w = this.session.world;
+    const g = this.wGrid, w = this.session.world;
     g.clear();
     if (!this.session.buildType || !settings.showGrid) return;
     g.fillStyle(0xffffff, 0.08);
@@ -697,7 +792,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawOverlay(): void {
-    const g = this.overlay, s = this.session, w = s.world;
+    const g = this.wOverlay, s = this.session, w = s.world;
     g.clear();
     this.ghost.setVisible(false);
     this.ghostBase.setVisible(false);
@@ -737,8 +832,10 @@ export class GameScene extends Phaser.Scene {
       const pr = previewRange(def);
       g.fillStyle(def.kind === 'support' ? 0x5ec8ff : color, 0.08); g.fillCircle(x, y, pr);
       g.lineStyle(2, def.kind === 'support' ? 0x5ec8ff : color, 0.6); g.strokeCircle(x, y, pr);
-      this.ghost.setTexture(`head-${def.id}-0`).setPosition(x, y).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
-      this.ghostBase.setPosition(x, y + 4).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
+      if (!this.w3d) {
+        this.ghost.setTexture(`head-${def.id}-0`).setPosition(x, y).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
+        this.ghostBase.setPosition(x, y + 4).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
+      }
       if (this.pendingTouch) {
         g.lineStyle(3, 0xffffff, 0.9); g.strokeRect(h.c * TILE + 2, h.r * TILE + 2, TILE - 4, TILE - 4);
       }

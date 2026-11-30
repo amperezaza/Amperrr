@@ -8,12 +8,16 @@ export interface Settings {
   difficulty: string;
   /** Wave timer: next wave starts by itself after a countdown. */
   autoWaves: boolean;
+  /** 3D battlefield (off = Classic 2D). */
+  view3d: boolean;
+  /** Fewer pixels, no shadows or antialiasing: for older devices. */
+  lowGfx: boolean;
 }
 export interface MapProgress { won: boolean; bestWave: number; stars: number }
 
 const SETTINGS_KEY = 'ironline:settings';
 const PROGRESS_KEY = 'ironline:progress';
-const DEFAULTS: Settings = { sfx: 0.7, music: 0.4, shake: true, showGrid: true, difficulty: 'regular', autoWaves: true };
+const DEFAULTS: Settings = { sfx: 0.7, music: 0.4, shake: true, showGrid: true, difficulty: 'regular', autoWaves: true, view3d: true, lowGfx: false };
 
 function load<T>(key: string, fallback: T): T {
   try {
