@@ -6,6 +6,7 @@ import type { Tower } from '../sim/types';
 import { World } from '../sim/World';
 import type { NetLink } from '../net/link';
 import { Mirror } from '../net/snapshot';
+import { isUnlocked, perkMods } from './meta';
 
 /** Solo play, or one side of an online co-op game. */
 export interface NetSetup { link: NetLink; seed: number }
@@ -28,7 +29,7 @@ export class Session extends Phaser.Events.EventEmitter {
   constructor(readonly map: MapDef, readonly difficulty: DifficultyId = 'regular', online?: NetSetup) {
     super();
     this.net = online?.link ?? null;
-    this.world = new World(map, { seed: online?.seed ?? (Math.random() * 1e9) | 0, difficulty, players: online ? 2 : 1 });
+    this.world = new World(map, { seed: online?.seed ?? (Math.random() * 1e9) | 0, difficulty, players: online ? 2 : 1, perks: online ? undefined : perkMods() });
     this.me = this.net?.role === 'guest' ? 1 : 0;
     this.world.activePlayer = this.me;
     if (this.me === 1) this.mirror = new Mirror(this.world);
@@ -41,6 +42,7 @@ export class Session extends Phaser.Events.EventEmitter {
   get speed(): number { return GAME_SPEEDS[this.speedIndex]; }
 
   setBuild(type: TowerId | null): void {
+    if (type && !isUnlocked(type)) { this.emit('locked', type); return; }
     if (this.buildType === type) type = null;
     this.buildType = type;
     if (type) this.select(null);

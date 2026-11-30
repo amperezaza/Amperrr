@@ -23,7 +23,7 @@ export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
   }));
 }
 
-export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2 }
+export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** Armory perks (solo only): starting cash and tower HP multipliers. */ perks?: { cash: number; hp: number }; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2 }
 
 /**
  * The whole game simulation, independent of Phaser. The scene feeds it dt and
@@ -36,6 +36,8 @@ export class World {
   readonly players: number;
   /** The player whose commands are being applied (co-op). Cash checks and ownership use it. */
   activePlayer = 0;
+  /** Tower HP multiplier (config value times the Armory perk). */
+  readonly towerHpMul: number;
   /** Set on a co-op guest's mirror world: values the host reports instead of local wave state. */
   remote: { canStart: boolean; early: number } | null = null;
   readonly waves: WaveScheduler;
@@ -66,7 +68,8 @@ export class World {
     this.difficulty = DIFFICULTIES[opts.difficulty ?? 'regular'];
     this.players = opts.players ?? 1;
     const share = this.players > 1 ? COOP.cashShare : 1;
-    this.wallets = Array.from({ length: this.players }, () => new Economy(Math.round(ECONOMY.startGold * this.difficulty.startCash * share), this.difficulty.lives));
+    this.wallets = Array.from({ length: this.players }, () => new Economy(Math.round(ECONOMY.startGold * this.difficulty.startCash * share * (opts.perks?.cash ?? 1)), this.difficulty.lives));
+    this.towerHpMul = TOWER_COMBAT.towerHpMul * (opts.perks?.hp ?? 1);
     this.waves = new WaveScheduler(wavesFor(opts.waves ?? campaign(this.difficulty.waves), this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
     for (const [c, r] of map.blocked) this.blocked.add(`${c},${r}`);
@@ -132,7 +135,7 @@ export class World {
     const tiers: Tiers = [0, 0];
     const stats = computeStats(def, tiers);
     this.economy.spend(def.cost);
-    const hp = stats.hp * TOWER_COMBAT.towerHpMul;
+    const hp = stats.hp * this.towerHpMul;
     const t: Tower = {
       id: this.nextId++, def, type, tiers, stats, col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
       owner: this.activePlayer, hp, maxHp: hp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested: def.cost, fresh: true,
@@ -152,7 +155,7 @@ export class World {
     t.tiers[p]++;
     t.invested += cost;
     t.stats = computeStats(t.def, t.tiers);
-    const hp = t.stats.hp * TOWER_COMBAT.towerHpMul;
+    const hp = t.stats.hp * this.towerHpMul;
     t.hp += hp - t.maxHp;
     t.maxHp = hp;
     return true;

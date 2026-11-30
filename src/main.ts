@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from './audio/Sfx';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/game';
+import { ArmoryScene } from './scenes/ArmoryScene';
 import { BootScene } from './scenes/BootScene';
 import { CoopScene } from './scenes/CoopScene';
 import { GameOverScene } from './scenes/GameOverScene';
@@ -23,7 +24,7 @@ const game = new Phaser.Game({
   fps: { target: 60, smoothStep: true },
   disableContextMenu: true,
   banner: false,
-  scene: [BootScene, MenuScene, CoopScene, GameScene, UIScene, PauseScene, SettingsScene, GameOverScene],
+  scene: [BootScene, MenuScene, ArmoryScene, CoopScene, GameScene, UIScene, PauseScene, SettingsScene, GameOverScene],
 });
 
 // Unlock audio on the first gesture anywhere on the page.

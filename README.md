@@ -24,6 +24,13 @@ Two players on two devices defend one base together. It works two ways:
 - The host's device runs the battle, so the host should keep the page open and in front. If the partner drops out, their towers keep fighting and they can rejoin the same squad from Online Co-op.
 - To try it on one computer, run the dev server and open two tabs with `?mockroom` at the end of the address, or run a local PeerServer and add `?peerhost=127.0.0.1:9000`.
 
+## Coins and the Armory
+
+- Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
+- You start with Rifle, Mortar, Marksman, Cryo and Flak. Unlock Gatling and Breacher (150 coins), Tesla (250), Command Relay (300) and Railgun (600) in the **Armory** on the main menu.
+- Two perks, three levels each: War Chest (+5% starting cash per level) and Reinforced Plating (+5% tower HP per level). Perks apply in solo games only.
+- Everything is saved on the device. There is no real money and nothing random to buy.
+
 ## New threats
 
 - **Aegis Trooper:** carries a blue shield bar that must break before its health. Shields ignore armor, and energy (Tesla) breaks them twice as fast.

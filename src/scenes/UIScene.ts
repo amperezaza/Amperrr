@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { ENEMIES, type EnemyId } from '../config/enemies';
-import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X, TOWER_COMBAT } from '../config/game';
+import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X } from '../config/game';
 import { TOWERS, TOWER_ORDER, type TowerId, type TowerStats } from '../config/towers';
 import type { Session } from '../core/session';
 import { PATH_COLORS } from '../render/textures';
@@ -9,6 +9,7 @@ import type { Tower } from '../sim/types';
 import { TARGET_LABELS } from '../sim/types';
 import { computeStats, describeStats, LOCK_TIER, MAX_TIER, nextUpgrade, statDiff, upgradeStatus } from '../sim/upgrades';
 import { Button } from '../ui/Button';
+import { isUnlocked, TOWER_PRICES } from '../core/meta';
 import { COLORS, text } from '../ui/theme';
 import type { GameScene } from './GameScene';
 
@@ -124,12 +125,18 @@ export class UIScene extends Phaser.Scene {
     text(this, x + 4, y + 2, `${(index + 1) % 10}`, 10, '#5d6788');
     const cost = text(this, x + CELL_W - 4, y + 2, `$${def.cost}`, 11, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0);
     text(this, cx, y + CELL_H - 3, def.name.split(' ')[0], 10, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5, 1);
+    if (!isUnlocked(id)) {
+      this.add.rectangle(x, y, CELL_W, CELL_H, 0x0b0e18, 0.72).setOrigin(0);
+      text(this, cx, y + 26, 'LOCKED', 10, COLORS.gold, { fontStyle: 'bold' }).setOrigin(0.5);
+      cost.setVisible(false);
+    }
     const zone = this.add.zone(x, y, CELL_W, CELL_H).setOrigin(0).setInteractive({ useHandCursor: true });
     const item: ShopItem = { id, bg, cost, x, y, hovered: false };
     zone.on('pointerover', () => { item.hovered = true; this.hoverType = id; this.drawShopItem(item); this.refreshInfo(); });
     zone.on('pointerout', () => { item.hovered = false; if (this.hoverType === id) this.hoverType = null; this.drawShopItem(item); this.refreshInfo(); });
     zone.on('pointerup', () => {
       sfx.unlock();
+      if (!isUnlocked(id)) { sfx.play('error'); this.hoverType = id; this.refreshInfo(); return; }
       if (!this.session.world.economy.canAfford(def.cost) && this.session.buildType !== id) { sfx.play('error'); this.hoverType = id; this.refreshInfo(); return; }
       sfx.play('click');
       this.session.setBuild(id);
@@ -228,7 +235,7 @@ export class UIScene extends Phaser.Scene {
       c.cost.setText(`LOCKED  $${up.cost}`).setColor(COLORS.bad);
       return;
     }
-    const hpScale = (st: TowerStats): TowerStats => ({ ...st, hp: st.hp * TOWER_COMBAT.towerHpMul });
+    const hpScale = (st: TowerStats): TowerStats => ({ ...st, hp: st.hp * w.towerHpMul });
     const before = hpScale(sel.stats);
     const after = hpScale(computeStats(def, c.p === 0 ? [tier + 1, sel.tiers[1]] : [sel.tiers[0], tier + 1]));
     const warn = tier + 1 === LOCK_TIER + 1 ? [`! Caps ${def.paths[1 - c.p].name} at tier ${LOCK_TIER}`] : [];
@@ -285,14 +292,16 @@ export class UIScene extends Phaser.Scene {
       const st = computeStats(def, [0, 0]);
       this.infoTitle.setText(def.name);
       this.infoTiers.setText(`$${def.cost}`).setColor(w.economy.canAfford(def.cost) ? COLORS.good : COLORS.bad);
+      if (!isUnlocked(def.id)) this.infoTiers.setText(`Locked: ${TOWER_PRICES[def.id] ?? 0} coins`).setColor(COLORS.gold);
       const hint = s.buildType ? (this.sys.game.device.input.touch ? 'Tap a tile to preview, tap again to build.' : 'Click a tile to build. Right-click or Esc to cancel.') : '';
       const paths = def.paths.map((p, i) => `${i === 0 ? 'A' : 'B'} ${p.name}: ${p.blurb}\n   ${p.tiers.map((t) => t.name).join(' › ')}`);
       this.infoBody.setY(INFO_Y + 22).setText([
+        ...(isUnlocked(def.id) ? [] : ['Unlock it in the Armory from the main menu.', '']),
         def.role,
         `Strong vs: ${def.strong}`,
         `Weak vs: ${def.weak}`,
         '',
-        `HP ${Math.round(st.hp * TOWER_COMBAT.towerHpMul)}  •  ${describeStats(st, def.kind).join('  •  ')}`,
+        `HP ${Math.round(st.hp * w.towerHpMul)}  •  ${describeStats(st, def.kind).join('  •  ')}`,
         '',
         'Upgrade paths (only one can pass tier 2):',
         ...paths,
