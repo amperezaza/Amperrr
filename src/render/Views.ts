@@ -1,0 +1,175 @@
+import Phaser from 'phaser';
+import type { Enemy, EnemyShot, Projectile, Tower } from '../sim/types';
+import type { World } from '../sim/World';
+
+interface EnemyView { sprite: Phaser.GameObjects.Image; seen: number; bob: number }
+interface TowerView { base: Phaser.GameObjects.Image; head: Phaser.GameObjects.Image; stun: Phaser.GameObjects.Image | null; level: number; seen: number; recoil: number }
+interface SpriteView { sprite: Phaser.GameObjects.Image; seen: number }
+
+const FIXED_ENEMIES = new Set(['drone']);
+const SPINNING_TOWERS = new Set(['tesla', 'relay']);
+
+/**
+ * Keeps Phaser sprites in sync with simulation entities. Sprites are pooled and
+ * matched to entities by id each frame; anything not seen this frame is recycled.
+ */
+export class Views {
+  private readonly enemyViews = new Map<number, EnemyView>();
+  private readonly towerViews = new Map<number, TowerView>();
+  private readonly projViews = new Map<number, SpriteView>();
+  private readonly shotViews = new Map<number, SpriteView>();
+  private readonly spritePool: Phaser.GameObjects.Image[] = [];
+  private readonly bars: Phaser.GameObjects.Graphics;
+  private frame = 0;
+  private clock = 0;
+
+  constructor(private readonly scene: Phaser.Scene) {
+    this.bars = scene.add.graphics().setDepth(25);
+  }
+
+  private take(texture: string, depth: number): Phaser.GameObjects.Image {
+    const s = this.spritePool.pop() ?? this.scene.add.image(0, 0, texture);
+    return s.setTexture(texture).setActive(true).setVisible(true).setDepth(depth).setAlpha(1).setScale(1).setRotation(0).clearTint();
+  }
+  private give(s: Phaser.GameObjects.Image): void { this.scene.tweens.killTweensOf(s); s.setActive(false).setVisible(false); this.spritePool.push(s); }
+
+  recoil(t: Tower): void { const v = this.towerViews.get(t.id); if (v) v.recoil = 1; }
+
+  sync(world: World, dt: number, selected: Tower | null): void {
+    const f = ++this.frame;
+    this.clock += dt;
+    const bars = this.bars;
+    bars.clear();
+
+    for (const t of world.towers) {
+      let v = this.towerViews.get(t.id);
+      if (!v) {
+        v = { base: this.take('base-0', 5 + t.row * 0.01), head: this.take(`head-${t.type}-0`, 6 + t.row * 0.01), stun: null, level: -1, seen: f, recoil: 0 };
+        v.base.setPosition(t.x, t.y + 2);
+        v.head.setPosition(t.x, t.y);
+        v.base.setScale(0.2); v.head.setScale(0.2);
+        this.scene.tweens.add({ targets: [v.base, v.head], scale: 1, duration: 260, ease: 'Back.Out' });
+        this.towerViews.set(t.id, v);
+      }
+      v.seen = f;
+      if (v.level !== t.level) {
+        v.level = t.level;
+        v.base.setTexture(`base-${t.level}`);
+        v.head.setTexture(`head-${t.type}-${t.level}`);
+      }
+      const spinning = SPINNING_TOWERS.has(t.type);
+      if (t.stun > 0) {
+        if (!v.stun) v.stun = this.take('stun', 26);
+        v.stun.setPosition(t.x + 14, t.y - 18).setAlpha(0.6 + 0.4 * Math.sin(this.clock * 20));
+      } else if (v.stun) { this.give(v.stun); v.stun = null; }
+      if (spinning) v.head.rotation += dt * (t.stun > 0 ? 0 : t.type === 'relay' ? 1 : t.target ? 2.5 : 0.6);
+      else if (t.stun <= 0) v.head.rotation = Phaser.Math.Angle.RotateTo(v.head.rotation, t.angle, dt * 12);
+      v.recoil = Math.max(0, v.recoil - dt * 6);
+      const k = spinning ? 0 : v.recoil * 4;
+      v.head.x = t.x - Math.cos(v.head.rotation) * k + (t.type === 'gatling' && t.spin > 0.5 ? (Math.random() - 0.5) * 1.2 : 0);
+      v.head.y = t.y - Math.sin(v.head.rotation) * k;
+      const hurt = t.lastHit < 0.1;
+      const tint = hurt ? 0xff6b6b : t.stun > 0 ? 0x8fd8ff : t === selected ? 0xfff2b0 : 0xffffff;
+      v.base.setTint(tint);
+      v.head.setTint(hurt ? 0xff9b9b : t.stun > 0 ? 0x8fd8ff : 0xffffff);
+      if (t.hp < t.maxHp || t === selected) this.drawTowerBar(t);
+    }
+    for (const [id, v] of this.towerViews) if (v.seen !== f) { this.give(v.base); this.give(v.head); if (v.stun) this.give(v.stun); this.towerViews.delete(id); }
+
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      let v = this.enemyViews.get(e.id);
+      if (!v) {
+        v = { sprite: this.take(`enemy-${e.def.id}`, 10), seen: f, bob: Math.random() * 6 };
+        this.enemyViews.set(e.id, v);
+      }
+      v.seen = f;
+      this.drawEnemy(e, v);
+      this.drawEnemyBar(e);
+    }
+    for (const [id, v] of this.enemyViews) if (v.seen !== f) { this.give(v.sprite); this.enemyViews.delete(id); }
+
+    for (const p of world.projectiles) {
+      if (!p.alive) continue;
+      let v = this.projViews.get(p.id);
+      if (!v) { v = { sprite: this.take(`proj-${p.tower.type}`, 20), seen: f }; this.projViews.set(p.id, v); }
+      v.seen = f;
+      this.drawProjectile(p, v);
+    }
+    for (const [id, v] of this.projViews) if (v.seen !== f) { this.give(v.sprite); this.projViews.delete(id); }
+
+    for (const s of world.enemyShots) {
+      if (!s.alive) continue;
+      let v = this.shotViews.get(s.id);
+      if (!v) { v = { sprite: this.take(`eshot-${s.style}`, 21), seen: f }; this.shotViews.set(s.id, v); }
+      v.seen = f;
+      this.drawShot(s, v);
+    }
+    for (const [id, v] of this.shotViews) if (v.seen !== f) { this.give(v.sprite); this.shotViews.delete(id); }
+  }
+
+  private drawEnemy(e: Enemy, v: EnemyView): void {
+    const s = v.sprite;
+    const walk = Math.sin(this.clock * 10 + v.bob) * (e.def.shape === 'drone' || e.def.shape === 'kamikaze' ? 2.5 : 1);
+    // Short lunge toward the tower being attacked.
+    let lx = 0, ly = 0;
+    if (e.attackAnim < 0.18 && e.targetTower && e.def.attack?.style === 'melee') {
+      const a = Math.atan2(e.targetTower.y - e.y, e.targetTower.x - e.x), k = Math.sin((e.attackAnim / 0.18) * Math.PI) * 10;
+      lx = Math.cos(a) * k; ly = Math.sin(a) * k;
+    }
+    s.setPosition(e.x + lx, e.y + ly + walk);
+    s.setDepth(10 + e.y * 0.001);
+    if (!FIXED_ENEMIES.has(e.def.shape)) {
+      // Attackers turn to face their target while firing.
+      const face = e.targetTower && e.attackAnim < 0.6 ? Math.atan2(e.targetTower.y - e.y, e.targetTower.x - e.x) : e.heading;
+      s.rotation = Phaser.Math.Angle.RotateTo(s.rotation, face, 0.25);
+    } else s.rotation += 0.3;
+    if (e.def.stealth) s.setAlpha(0.45 + 0.15 * Math.sin(this.clock * 4 + v.bob));
+    if (e.hitFlash < 0.06) s.setTintFill(0xffffff);
+    else if (e.speedMul < 1) s.setTint(0x9fe6ff);
+    else s.clearTint();
+  }
+
+  private drawEnemyBar(e: Enemy): void {
+    const big = e.def.boss || e.def.miniBoss;
+    if (e.hp >= e.maxHp && !big) return;
+    const w = big ? 60 : Math.max(22, e.def.radius * 2.2), h = big ? 6 : 4;
+    const x = e.x - w / 2, y = e.y - e.def.radius - 12;
+    const pct = Math.max(0, e.hp / e.maxHp);
+    const b = this.bars;
+    b.fillStyle(0x000000, 0.6); b.fillRect(x - 1, y - 1, w + 2, h + 2);
+    b.fillStyle(e.def.boss ? 0xd94a3b : pct > 0.5 ? 0x7ee08a : pct > 0.25 ? 0xffd34d : 0xff5d73); b.fillRect(x, y, w * pct, h);
+    if (e.armor > 0) { b.fillStyle(0xbfc6d8); b.fillRect(x, y + h + 1, Math.min(w, e.armor * 3), 2); }
+  }
+
+  private drawTowerBar(t: Tower): void {
+    const w = 40, h = 5, x = t.x - w / 2, y = t.y + 22;
+    const pct = Math.max(0, t.hp / t.maxHp);
+    const b = this.bars;
+    b.fillStyle(0x000000, 0.65); b.fillRect(x - 1, y - 1, w + 2, h + 2);
+    b.fillStyle(pct > 0.6 ? 0x5ec8ff : pct > 0.3 ? 0xffb347 : 0xff4d4d); b.fillRect(x, y, w * pct, h);
+  }
+
+  private drawProjectile(p: Projectile, v: SpriteView): void {
+    const s = v.sprite;
+    s.setPosition(p.x, p.y);
+    if (p.tower.type === 'mortar') {
+      const d = Math.hypot(p.tx - p.x, p.ty - p.y);
+      s.setScale(1 + Math.min(0.7, d / 280));
+    } else s.setRotation(Math.atan2(p.ty - p.y, p.tx - p.x));
+  }
+
+  private drawShot(sh: EnemyShot, v: SpriteView): void {
+    const s = v.sprite;
+    if (sh.style === 'grenade' || sh.style === 'shell') {
+      // Lobbed: lift along a parabola and scale at the apex.
+      const total = Math.hypot(sh.tx - sh.sx, sh.ty - sh.sy) || 1;
+      const t = 1 - Math.hypot(sh.tx - sh.x, sh.ty - sh.y) / total;
+      const lift = Math.sin(t * Math.PI) * Math.min(60, total * 0.3);
+      s.setPosition(sh.x, sh.y - lift).setScale(1 + Math.sin(t * Math.PI) * 0.6);
+      s.rotation += 0.2;
+    } else {
+      s.setPosition(sh.x, sh.y).setRotation(Math.atan2(sh.ty - sh.y, sh.tx - sh.x));
+    }
+  }
+}

@@ -1,0 +1,151 @@
+import Phaser from 'phaser';
+import { settings } from '../core/storage';
+import { FONT } from '../ui/theme';
+
+interface Bolt { pts: { x: number; y: number }[]; life: number; max: number; color: number; width: number }
+interface Cone { x: number; y: number; angle: number; range: number; spread: number; life: number; max: number; color: number }
+
+/** Pooled transient visuals: particle bursts, rings, lightning, tracers and floating text. */
+export class Effects {
+  private readonly burstEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly sparkEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly rings: Phaser.GameObjects.Image[] = [];
+  private readonly texts: Phaser.GameObjects.Text[] = [];
+  private readonly lines: Phaser.GameObjects.Graphics;
+  private bolts: Bolt[] = [];
+  private cones: Cone[] = [];
+  private readonly smokeEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly debrisEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly scorches: Phaser.GameObjects.Image[] = [];
+
+  constructor(private readonly scene: Phaser.Scene) {
+    this.burstEmitter = scene.add.particles(0, 0, 'particle', {
+      emitting: false, speed: { min: 40, max: 160 }, lifespan: { min: 250, max: 550 }, scale: { start: 0.9, end: 0 },
+      alpha: { start: 1, end: 0 }, blendMode: Phaser.BlendModes.ADD,
+    }).setDepth(30);
+    this.sparkEmitter = scene.add.particles(0, 0, 'dot', {
+      emitting: false, speed: { min: 60, max: 220 }, lifespan: 300, scale: { start: 0.6, end: 0 }, blendMode: Phaser.BlendModes.ADD,
+    }).setDepth(31);
+    this.lines = scene.add.graphics().setDepth(32).setBlendMode(Phaser.BlendModes.ADD);
+    this.smokeEmitter = scene.add.particles(0, 0, 'smoke', {
+      emitting: false, speed: { min: 10, max: 50 }, lifespan: { min: 600, max: 1200 }, scale: { start: 0.8, end: 2.2 },
+      alpha: { start: 0.5, end: 0 }, tint: 0x555555, rotate: { min: 0, max: 360 },
+    }).setDepth(28);
+    this.debrisEmitter = scene.add.particles(0, 0, 'debris', {
+      emitting: false, speed: { min: 80, max: 260 }, lifespan: { min: 400, max: 800 }, gravityY: 300, rotate: { min: 0, max: 360 },
+      scale: { start: 1, end: 0.6 }, tint: [0x5a5a52, 0x8a6a3f, 0x3a3a36],
+    }).setDepth(31);
+  }
+
+  /** Big explosion with smoke and flying debris (towers destroyed, bosses killed). */
+  explosion(x: number, y: number, radius: number, color = 0xff8a3d): void {
+    this.ring(x, y, radius, color, 450);
+    this.burst(x, y, color, 24);
+    this.burst(x, y, 0xffe9a8, 10);
+    this.smokeEmitter.explode(10, x, y);
+    this.debrisEmitter.explode(14, x, y);
+  }
+
+  smoke(x: number, y: number, count = 3): void { this.smokeEmitter.explode(count, x, y); }
+
+  /** Scorch mark left on the ground; fades over a few seconds. */
+  scorch(x: number, y: number, scale = 1): void {
+    let s = this.scorches.pop();
+    if (!s) s = this.scene.add.image(0, 0, 'scorch').setDepth(1.6);
+    s.setActive(true).setVisible(true).setPosition(x, y).setScale(scale).setAlpha(0.9).setRotation(Math.random() * 6);
+    this.scene.tweens.add({ targets: s, alpha: 0, delay: 4000, duration: 3000, onComplete: () => { s!.setVisible(false).setActive(false); this.scorches.push(s!); } });
+  }
+
+  /** Shotgun muzzle cone. */
+  cone(x: number, y: number, angle: number, range: number, spread: number, color: number): void {
+    this.cones.push({ x, y, angle, range, spread, life: 0.12, max: 0.12, color });
+  }
+
+  burst(x: number, y: number, color: number, count = 10): void {
+    this.burstEmitter.setParticleTint(color);
+    this.burstEmitter.explode(count, x, y);
+  }
+
+  sparks(x: number, y: number, color: number, count = 5): void {
+    this.sparkEmitter.setParticleTint(color);
+    this.sparkEmitter.explode(count, x, y);
+  }
+
+  ring(x: number, y: number, radius: number, color: number, duration = 300, startScale = 0.2): void {
+    let r = this.rings.pop();
+    if (!r) r = this.scene.add.image(0, 0, 'ring').setDepth(29).setBlendMode(Phaser.BlendModes.ADD);
+    const target = radius / 60;
+    r.setActive(true).setVisible(true).setPosition(x, y).setTint(color).setAlpha(0.9).setScale(target * startScale);
+    this.scene.tweens.add({
+      targets: r, scale: target, alpha: 0, duration, ease: 'Cubic.Out',
+      onComplete: () => { r!.setVisible(false).setActive(false); this.rings.push(r!); },
+    });
+  }
+
+  floatText(x: number, y: number, str: string, color: string, size = 16): void {
+    let t = this.texts.pop();
+    if (!t) {
+      t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: 'bold', stroke: '#000', strokeThickness: 3 })
+        .setOrigin(0.5).setDepth(40);
+      t.setResolution(2);
+    }
+    t.setText(str).setColor(color).setFontSize(size).setPosition(x, y).setAlpha(1).setVisible(true).setActive(true);
+    this.scene.tweens.add({
+      targets: t, y: y - 32, alpha: 0, duration: 800, ease: 'Quad.Out',
+      onComplete: () => { t!.setVisible(false).setActive(false); this.texts.push(t!); },
+    });
+  }
+
+  lightning(points: { x: number; y: number }[], color: number): void {
+    // Jagged segments between each pair of points.
+    const pts: { x: number; y: number }[] = [points[0]];
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const n = 4;
+      for (let k = 1; k <= n; k++) {
+        const t = k / n;
+        const j = k === n ? 0 : 9;
+        pts.push({ x: a.x + (b.x - a.x) * t + (Math.random() - 0.5) * j, y: a.y + (b.y - a.y) * t + (Math.random() - 0.5) * j });
+      }
+    }
+    this.bolts.push({ pts, life: 0.16, max: 0.16, color, width: 3 });
+  }
+
+  tracer(x1: number, y1: number, x2: number, y2: number, color: number, width = 2): void {
+    this.bolts.push({ pts: [{ x: x1, y: y1 }, { x: x2, y: y2 }], life: 0.12, max: 0.12, color, width });
+  }
+
+  shake(intensity = 0.004, duration = 120): void {
+    if (settings.shake) this.scene.cameras.main.shake(duration, intensity);
+  }
+
+  update(dt: number): void {
+    const g = this.lines;
+    g.clear();
+    if (this.cones.length) {
+      const keepC: Cone[] = [];
+      for (const c of this.cones) {
+        c.life -= dt;
+        if (c.life <= 0) continue;
+        keepC.push(c);
+        g.fillStyle(c.color, 0.35 * (c.life / c.max));
+        g.slice(c.x, c.y, c.range, c.angle - c.spread / 2, c.angle + c.spread / 2, false);
+        g.fillPath();
+      }
+      this.cones = keepC;
+    }
+    if (this.bolts.length === 0) return;
+    const keep: Bolt[] = [];
+    for (const b of this.bolts) {
+      b.life -= dt;
+      if (b.life <= 0) continue;
+      keep.push(b);
+      const a = b.life / b.max;
+      g.lineStyle(b.width * 2.5, b.color, 0.25 * a);
+      g.strokePoints(b.pts, false);
+      g.lineStyle(b.width, 0xffffff, a);
+      g.strokePoints(b.pts, false);
+    }
+    this.bolts = keep;
+  }
+}

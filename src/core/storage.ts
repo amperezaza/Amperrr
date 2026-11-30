@@ -1,0 +1,45 @@
+/** Persistent settings and progress (localStorage, fails silently in private mode). */
+export interface Settings {
+  sfx: number; // 0..1
+  music: number; // 0..1
+  shake: boolean;
+  showGrid: boolean;
+  /** Last chosen difficulty. */
+  difficulty: string;
+}
+export interface MapProgress { won: boolean; bestWave: number; stars: number }
+
+const SETTINGS_KEY = 'ironline:settings';
+const PROGRESS_KEY = 'ironline:progress';
+const DEFAULTS: Settings = { sfx: 0.7, music: 0.4, shake: true, showGrid: true, difficulty: 'regular' };
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : { ...fallback };
+  } catch {
+    return { ...fallback };
+  }
+}
+function save(key: string, value: unknown): void {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ }
+}
+
+export const settings: Settings = load(SETTINGS_KEY, DEFAULTS);
+export function saveSettings(): void { save(SETTINGS_KEY, settings); }
+
+const progress: Record<string, MapProgress> = load(PROGRESS_KEY, {} as Record<string, MapProgress>);
+export function getProgress(mapId: string, diff = 'regular'): MapProgress { return progress[`${mapId}:${diff}`] ?? { won: false, bestWave: 0, stars: 0 }; }
+export function recordResult(mapId: string, diff: string, won: boolean, wave: number, stars: number): void {
+  const p = getProgress(mapId, diff);
+  progress[`${mapId}:${diff}`] = { won: p.won || won, bestWave: Math.max(p.bestWave, wave), stars: Math.max(p.stars, stars) };
+  save(PROGRESS_KEY, progress);
+}
+
+/** 3 stars: lose at most 2 lives; 2 stars: keep at least half. */
+export function starsFor(won: boolean, lives: number, startLives: number): number {
+  if (!won) return 0;
+  if (lives >= startLives - 2) return 3;
+  if (lives >= startLives / 2) return 2;
+  return 1;
+}

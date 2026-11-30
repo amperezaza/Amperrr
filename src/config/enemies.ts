@@ -1,0 +1,101 @@
+export type EnemyId =
+  | 'trooper' | 'raider' | 'bulwark' | 'brute' | 'drone' | 'ghost' | 'medic' | 'carrier'
+  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'walker' | 'warlord' | 'juggernaut';
+export type EnemyShape =
+  | 'soldier' | 'bike' | 'apc' | 'brute' | 'drone' | 'ghost' | 'medic' | 'carrier'
+  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'walker' | 'warlord' | 'juggernaut';
+
+/** How an enemy hurts towers. Enemies without `attack` just follow the road. */
+export interface EnemyAttack {
+  /** melee: hits the tower directly; ranged: fires a shot; area: lobbed shell hurting all towers in a radius;
+   *  suicide: dives at a tower and explodes, destroying itself. */
+  style: 'melee' | 'ranged' | 'area' | 'suicide';
+  damage: number;
+  range: number;
+  /** Attacks per second. */
+  rate: number;
+  radius?: number;
+  projectileSpeed?: number;
+  /** Which tower to pick: nearest, highest-value (invested cash), or a support tower first. */
+  target: 'nearest' | 'valuable' | 'support';
+}
+
+export type EnemySpecial =
+  | { type: 'barrage'; interval: number; count: number; damage: number; radius: number; range: number }
+  | { type: 'emp'; interval: number; radius: number; stun: number; damage: number };
+
+export interface EnemyDef {
+  id: EnemyId;
+  name: string;
+  hp: number;
+  speed: number;
+  armor: number;
+  reward: number;
+  leakDamage: number;
+  radius: number;
+  color: number;
+  shape: EnemyShape;
+  boss?: boolean;
+  miniBoss?: boolean;
+  /** Only towers with detection (or near a level 2+ Command Relay) can target it. */
+  stealth?: boolean;
+  slowResist?: number;
+  heal?: { interval: number; radius: number; fraction: number };
+  split?: { into: EnemyId; count: number };
+  summon?: { interval: number; into: EnemyId; count: number };
+  attack?: EnemyAttack;
+  special?: EnemySpecial;
+  /** Short tag for the wave preview. */
+  tag?: string;
+}
+
+export const ENEMIES: Record<EnemyId, EnemyDef> = {
+  trooper: { id: 'trooper', name: 'Trooper', hp: 55, speed: 58, armor: 0, reward: 5, leakDamage: 1, radius: 12, color: 0x6b8f4e, shape: 'soldier' },
+  raider: { id: 'raider', name: 'Raider', hp: 36, speed: 120, armor: 0, reward: 5, leakDamage: 1, radius: 12, color: 0xc9a14a, shape: 'bike', tag: 'fast' },
+  bulwark: { id: 'bulwark', name: 'Bulwark APC', hp: 170, speed: 40, armor: 4, reward: 12, leakDamage: 2, radius: 17, color: 0x7a8065, shape: 'apc', tag: 'armored' },
+  brute: { id: 'brute', name: 'Brute', hp: 420, speed: 36, armor: 1, reward: 16, leakDamage: 3, radius: 16, color: 0x8a5a44, shape: 'brute', tag: 'high HP' },
+  drone: { id: 'drone', name: 'Scout Drone', hp: 16, speed: 90, armor: 0, reward: 2, leakDamage: 1, radius: 9, color: 0x9aa4b0, shape: 'drone', tag: 'swarm' },
+  ghost: { id: 'ghost', name: 'Ghost', hp: 30, speed: 70, armor: 0, reward: 9, leakDamage: 1, radius: 11, color: 0x5ad1c8, shape: 'ghost', stealth: true, tag: 'STEALTH' },
+  medic: {
+    id: 'medic', name: 'Field Medic', hp: 85, speed: 52, armor: 1, reward: 10, leakDamage: 1, radius: 12, color: 0xe8e8e8, shape: 'medic', tag: 'heals',
+    heal: { interval: 3, radius: 100, fraction: 0.07 },
+  },
+  carrier: {
+    id: 'carrier', name: 'Drone Carrier', hp: 150, speed: 45, armor: 3, reward: 9, leakDamage: 2, radius: 16, color: 0x5c6b7a, shape: 'carrier', tag: 'releases drones',
+    split: { into: 'drone', count: 4 },
+  },
+  sapper: {
+    id: 'sapper', name: 'Sapper', hp: 90, speed: 55, armor: 2, reward: 10, leakDamage: 1, radius: 12, color: 0xb5652b, shape: 'sapper', tag: 'melee vs towers',
+    attack: { style: 'melee', damage: 10, range: 64, rate: 1.0, target: 'nearest' },
+  },
+  rocketeer: {
+    id: 'rocketeer', name: 'Rocketeer', hp: 75, speed: 50, armor: 0, reward: 11, leakDamage: 1, radius: 12, color: 0x9c3b3b, shape: 'rocketeer', tag: 'rockets vs towers',
+    attack: { style: 'ranged', damage: 18, range: 150, rate: 0.2, projectileSpeed: 280, target: 'valuable' },
+  },
+  grenadier: {
+    id: 'grenadier', name: 'Grenadier', hp: 95, speed: 48, armor: 1, reward: 12, leakDamage: 1, radius: 12, color: 0x4f6b8a, shape: 'grenadier', tag: 'grenades vs towers',
+    attack: { style: 'area', damage: 9, range: 140, rate: 0.3, radius: 50, projectileSpeed: 230, target: 'nearest' },
+  },
+  kamikaze: {
+    id: 'kamikaze', name: 'Kamikaze Drone', hp: 30, speed: 105, armor: 0, reward: 4, leakDamage: 1, radius: 9, color: 0xd94a3b, shape: 'kamikaze', tag: 'explodes on towers',
+    attack: { style: 'suicide', damage: 25, range: 80, rate: 1, radius: 45, target: 'nearest' },
+  },
+  walker: {
+    id: 'walker', name: 'Siege Walker', hp: 1800, speed: 30, armor: 5, reward: 120, leakDamage: 6, radius: 24, color: 0x6a6f5a, shape: 'walker',
+    miniBoss: true, slowResist: 0.4, tag: 'MINI-BOSS, artillery',
+    attack: { style: 'area', damage: 12, range: 200, rate: 0.2, radius: 65, projectileSpeed: 220, target: 'valuable' },
+    special: { type: 'barrage', interval: 14, count: 3, damage: 12, radius: 50, range: 260 },
+  },
+  warlord: {
+    id: 'warlord', name: 'Warlord', hp: 2500, speed: 32, armor: 5, reward: 200, leakDamage: 10, radius: 27, color: 0x5a3b3b, shape: 'warlord',
+    boss: true, slowResist: 0.5, tag: 'BOSS',
+    attack: { style: 'ranged', damage: 8, range: 170, rate: 1.0, projectileSpeed: 700, target: 'nearest' },
+    summon: { interval: 10, into: 'raider', count: 2 },
+  },
+  juggernaut: {
+    id: 'juggernaut', name: 'Juggernaut', hp: 10000, speed: 26, armor: 8, reward: 500, leakDamage: 20, radius: 31, color: 0x3a3f36, shape: 'juggernaut',
+    boss: true, slowResist: 0.6, tag: 'BOSS, EMP',
+    attack: { style: 'ranged', damage: 40, range: 200, rate: 0.35, projectileSpeed: 420, target: 'valuable' },
+    special: { type: 'emp', interval: 11, radius: 200, stun: 3, damage: 20 },
+  },
+};

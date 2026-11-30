@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { TILE, TOWER_COMBAT } from '../src/config/game';
+import { MAPS } from '../src/config/maps';
+import { TOWERS } from '../src/config/towers';
+import type { EnemyId } from '../src/config/enemies';
+import type { WaveDef } from '../src/config/waves';
+import type { SimEvent } from '../src/sim/types';
+import { World } from '../src/sim/World';
+
+const map = MAPS[0]; // path: (-1,2)->(3,2)->(3,9)...
+const one = (enemy: EnemyId, count = 1, interval = 1): WaveDef[] => [{ groups: [{ enemy, count, interval, delay: 0 }] }];
+const run = (w: World, seconds: number, onEvent?: (e: SimEvent) => void) => {
+  for (let t = 0; t < seconds; t += 1 / 60) { w.update(1 / 60); for (const e of w.drainEvents()) onEvent?.(e); }
+};
+
+describe('enemies attacking towers', () => {
+  it('towers start with full HP from config and gain HP on upgrade', () => {
+    const w = new World(map);
+    w.economy.gold = 9999;
+    const t = w.placeTower('rifle', 4, 4)!;
+    expect(t.hp).toBe(TOWERS.rifle.levels[0].hp * TOWER_COMBAT.towerHpMul);
+    t.hp -= 30;
+    w.upgradeTower(t);
+    expect(t.maxHp).toBe(TOWERS.rifle.levels[1].hp * TOWER_COMBAT.towerHpMul);
+    expect(t.hp).toBe(TOWERS.rifle.levels[1].hp * TOWER_COMBAT.towerHpMul - 30);
+  });
+
+  it('a melee sapper damages an adjacent tower, then moves on', () => {
+    const w = new World(map, { waves: one('sapper') });
+    const t = w.placeTower('cryo', 2, 1)!; // right next to the road, cannot kill the sapper fast
+    w.startNextWave();
+    let hits = 0;
+    run(w, 25, (e) => { if (e.type === 'towerHit' && e.tower === t) hits++; });
+    expect(hits).toBeGreaterThan(0);
+    expect(t.hp).toBeLessThan(t.maxHp);
+  });
+
+  it('non-attacking enemies never damage towers', () => {
+    const w = new World(map, { waves: one('trooper', 5, 0.5) });
+    const t = w.placeTower('cryo', 2, 1)!;
+    w.startNextWave();
+    run(w, 60);
+    expect(t.hp).toBe(t.maxHp);
+  });
+
+  it('destroyed towers are removed, free their tile and stop being targeted', () => {
+    const w = new World(map, { waves: one('sapper', 6, 0.3) });
+    const t = w.placeTower('cryo', 2, 1)!;
+    t.hp = 5;
+    w.startNextWave();
+    let destroyed = 0;
+    run(w, 20, (e) => { if (e.type === 'towerDestroyed') destroyed++; });
+    expect(destroyed).toBe(1);
+    expect(t.alive).toBe(false);
+    expect(w.towers).not.toContain(t);
+    expect(w.getTowerAt(2, 1)).toBeUndefined();
+    expect(w.enemies.every((e) => e.targetTower !== t)).toBe(true);
+    expect(w.upgradeTower(t)).toBe(false);
+    expect(w.placeTower('rifle', 2, 1)).not.toBeNull();
+  });
+
+  it('enemies switch to another tower when their target is destroyed', () => {
+    const w = new World(map, { waves: one('sapper') });
+    w.economy.gold = 9999;
+    const a = w.placeTower('cryo', 2, 1)!;
+    const b = w.placeTower('cryo', 2, 3)!;
+    a.hp = 1;
+    b.hp = 1000; b.maxHp = 1000;
+    w.startNextWave();
+    run(w, 30);
+    expect(a.alive).toBe(false);
+    expect(b.hp).toBeLessThan(1000);
+  });
+
+  it('grenadier area attacks hit several clustered towers', () => {
+    const w = new World(map, { waves: one('grenadier') });
+    w.economy.gold = 9999;
+    const ts = [w.placeTower('cryo', 4, 4)!, w.placeTower('cryo', 5, 4)!, w.placeTower('cryo', 4, 3)!];
+    for (const t of ts) { t.hp = t.maxHp = 5000; }
+    w.startNextWave();
+    run(w, 40);
+    expect(ts.filter((t) => t.hp < t.maxHp).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('rocketeer fires ranged shots that travel and hit', () => {
+    const w = new World(map, { waves: one('rocketeer') });
+    const t = w.placeTower('cryo', 5, 4)!; // two tiles from the road
+    t.hp = t.maxHp = 5000;
+    w.startNextWave();
+    let sawShot = false;
+    for (let i = 0; i < 60 * 30; i++) { w.update(1 / 60); if (w.enemyShots.length) sawShot = true; w.drainEvents(); }
+    expect(sawShot).toBe(true);
+    expect(t.hp).toBeLessThan(t.maxHp);
+  });
+
+  it('kamikaze drones explode on towers and give no bounty', () => {
+    const w = new World(map, { waves: one('kamikaze') });
+    const t = w.placeTower('cryo', 2, 1)!;
+    const gold = w.economy.gold;
+    w.startNextWave();
+    let blew = false;
+    run(w, 10, (e) => { if (e.type === 'shotImpact' && e.style === 'suicide') blew = true; });
+    expect(blew).toBe(true);
+    expect(t.hp).toBeLessThan(t.maxHp);
+    expect(w.economy.gold).toBe(gold + 20 + 4); // wave bonus only
+  });
+
+  it('Juggernaut EMP stuns towers so they stop firing', () => {
+    const w = new World(map, { waves: one('juggernaut') });
+    w.economy.gold = 9999;
+    const t = w.placeTower('rifle', 2, 3)!;
+    t.hp = t.maxHp = 1e6;
+    w.startNextWave();
+    let stunned = false;
+    run(w, 30, (e) => { if (e.type === 'emp') stunned = true; });
+    expect(stunned).toBe(true);
+  });
+
+  it('repair restores HP for cash', () => {
+    const w = new World(map);
+    const t = w.placeTower('rifle', 4, 4)!;
+    t.hp = t.maxHp / 2;
+    const cost = w.repairCost(t);
+    expect(cost).toBeGreaterThan(0);
+    const g = w.economy.gold;
+    expect(w.repairTower(t)).toBe(true);
+    expect(t.hp).toBe(t.maxHp);
+    expect(w.economy.gold).toBe(g - cost);
+    expect(w.repairTower(t)).toBe(false);
+  });
+});
+
+describe('stealth and support', () => {
+  it('only detecting towers can target ghosts', () => {
+    const blind = new World(map, { waves: one('ghost') });
+    blind.economy.gold = 9999;
+    blind.placeTower('rifle', 4, 3); blind.placeTower('rifle', 2, 4);
+    blind.startNextWave();
+    run(blind, 40);
+    expect(blind.kills).toBe(0);
+
+    const seeing = new World(map, { waves: one('ghost') });
+    seeing.economy.gold = 9999;
+    seeing.placeTower('marksman', 4, 3);
+    seeing.startNextWave();
+    run(seeing, 40);
+    expect(seeing.kills).toBe(1);
+  });
+
+  it('a level 2 Command Relay lets nearby towers see stealth, buffs damage and repairs', () => {
+    const w = new World(map, { waves: one('ghost') });
+    w.economy.gold = 9999;
+    const rifle = w.placeTower('rifle', 4, 3)!;
+    const relay = w.placeTower('relay', 5, 3)!;
+    w.upgradeTower(relay);
+    rifle.hp = 50;
+    w.startNextWave();
+    run(w, 1);
+    expect(rifle.detects).toBe(true);
+    expect(rifle.buffDamage).toBeCloseTo(TOWERS.relay.levels[1].buff!.damage);
+    expect(rifle.hp).toBeGreaterThan(50);
+    run(w, 40);
+    expect(w.kills).toBe(1);
+  });
+
+  it('gatling spins up over time', () => {
+    const w = new World(map, { waves: one('brute', 1) });
+    w.economy.gold = 9999;
+    const g = w.placeTower('gatling', 4, 3)!;
+    w.startNextWave();
+    let shots = 0;
+    const times: number[] = [];
+    run(w, 30, (e) => { if (e.type === 'fire' && e.tower === g) { shots++; times.push(w.time); } });
+    expect(shots).toBeGreaterThan(10);
+    const early = times[2] - times[1], late = times[times.length - 1] - times[times.length - 2];
+    expect(late).toBeLessThan(early);
+  });
+
+  it('breacher blast hits several enemies; railgun pierces a line', () => {
+    const w = new World(map, { waves: one('trooper', 8, 0.2) });
+    w.economy.gold = 9999;
+    w.placeTower('breacher', 2, 1);
+    w.startNextWave();
+    let multi = false;
+    const before = new Map<number, number>();
+    run(w, 6, (e) => { if (e.type === 'blast') { const hurt = w.enemies.filter((x) => x.hp < x.maxHp).length; if (hurt >= 2) multi = true; before.set(0, hurt); } });
+    expect(multi).toBe(true);
+
+    const r = new World(map, { waves: one('trooper', 8, 0.25) });
+    r.economy.gold = 9999;
+    r.placeTower('railgun', 3, 11 - 1 + 0); // below the vertical road segment at column 3
+    r.startNextWave();
+    let maxHits = 0;
+    run(r, 30, (e) => { if (e.type === 'rail') maxHits = Math.max(maxHits, e.hits); });
+    expect(maxHits).toBeGreaterThanOrEqual(2);
+  });
+
+  it('difficulty changes start cash, lives and enemy health', () => {
+    const easy = new World(map, { difficulty: 'recruit', waves: one('trooper') });
+    const hard = new World(map, { difficulty: 'veteran', waves: one('trooper') });
+    expect(easy.economy.gold).toBeGreaterThan(hard.economy.gold);
+    expect(easy.economy.lives).toBeGreaterThan(hard.economy.lives);
+    easy.startNextWave(); hard.startNextWave();
+    run(easy, 0.2); run(hard, 0.2);
+    expect(hard.enemies[0].maxHp).toBeGreaterThan(easy.enemies[0].maxHp);
+    expect(TILE).toBe(60);
+  });
+});

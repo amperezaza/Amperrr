@@ -1,0 +1,405 @@
+import Phaser from 'phaser';
+import { sfx, type SfxName } from '../audio/Sfx';
+import { COLS, MAP_WIDTH, ROWS, TILE, type DifficultyId } from '../config/game';
+import { MAPS } from '../config/maps';
+import { TOWERS, TOWER_ORDER } from '../config/towers';
+import { BOSS_WAVES } from '../config/waves';
+import { Session } from '../core/session';
+import { settings } from '../core/storage';
+import { Effects } from '../render/Effects';
+import { drawMap } from '../render/MapRenderer';
+import { Views } from '../render/Views';
+import type { SimEvent } from '../sim/types';
+import { TARGET_MODES } from '../sim/types';
+import { text } from '../ui/theme';
+
+const FIRE_SOUND: Record<string, SfxName> = {
+  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun',
+};
+
+/** Battlefield: owns the simulation, renders it, and handles map input. */
+export class GameScene extends Phaser.Scene {
+  session!: Session;
+  private views!: Views;
+  private fx!: Effects;
+  private overlay!: Phaser.GameObjects.Graphics;
+  private gridLayer!: Phaser.GameObjects.Graphics;
+  private ghost!: Phaser.GameObjects.Image;
+  private hover: { c: number; r: number } | null = null;
+  /** On touch, the first tap previews a placement and the second confirms it. */
+  private pendingTouch: { c: number; r: number } | null = null;
+  private baseImg!: Phaser.GameObjects.Image;
+  private banner!: Phaser.GameObjects.Text;
+  private bannerSub!: Phaser.GameObjects.Text;
+  private ghostBase!: Phaser.GameObjects.Image;
+  private ended = false;
+
+  constructor() { super('Game'); }
+
+  init(data: { mapId?: string; difficulty?: DifficultyId }): void {
+    const map = MAPS.find((m) => m.id === data.mapId) ?? MAPS[0];
+    this.session = new Session(map, data.difficulty ?? 'regular');
+    this.hover = null;
+    this.pendingTouch = null;
+    this.ended = false;
+  }
+
+  create(): void {
+    const s = this.session;
+    this.cameras.main.setBackgroundColor('#101420');
+    const { base, gate } = drawMap(this, s.map, s.world);
+    this.baseImg = base;
+    this.tweens.add({ targets: gate, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
+
+    this.gridLayer = this.add.graphics().setDepth(1.5);
+    this.overlay = this.add.graphics().setDepth(4);
+    this.ghostBase = this.add.image(0, 0, 'base-0').setDepth(6.9).setAlpha(0.6).setVisible(false);
+    this.ghost = this.add.image(0, 0, 'head-spark-0').setDepth(7).setAlpha(0.75).setVisible(false);
+    this.views = new Views(this);
+    this.fx = new Effects(this);
+    this.banner = text(this, MAP_WIDTH / 2, 290, '', 46, '#ffffff', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 6 })
+      .setOrigin(0.5).setDepth(50).setAlpha(0);
+    this.bannerSub = text(this, MAP_WIDTH / 2, 340, '', 22, '#ffe9a8', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 })
+      .setOrigin(0.5).setDepth(50).setAlpha(0);
+
+    this.setupInput();
+    s.on('build', () => { this.pendingTouch = null; this.drawGrid(); });
+    this.drawGrid();
+
+    this.scene.launch('UI', { session: s });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.scene.stop('UI'); s.removeAllListeners(); });
+    this.showBanner(s.map.name, 'Build your defences, then start the wave');
+  }
+
+  // ------------------------------------------------------------------ input
+
+  private setupInput(): void {
+    const s = this.session;
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (p.x >= MAP_WIDTH) { this.hover = null; return; }
+      if (!p.wasTouch) this.hover = { c: Math.floor(p.x / TILE), r: Math.floor(p.y / TILE) };
+    });
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      sfx.unlock();
+      if (p.x >= MAP_WIDTH || this.ended) return;
+      if (p.rightButtonDown()) { s.setBuild(null); s.select(null); return; }
+      const c = Math.floor(p.x / TILE), r = Math.floor(p.y / TILE);
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return;
+      const existing = s.world.getTowerAt(c, r);
+      if (s.buildType && !existing) {
+        if (p.wasTouch && (!this.pendingTouch || this.pendingTouch.c !== c || this.pendingTouch.r !== r)) {
+          this.pendingTouch = { c, r };
+          this.hover = { c, r };
+          return;
+        }
+        this.tryPlace(c, r);
+        return;
+      }
+      this.pendingTouch = null;
+      s.select(existing ?? null);
+    });
+    this.input.mouse?.disableContextMenu();
+
+    const kb = this.input.keyboard!;
+    TOWER_ORDER.forEach((id, i) => kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'][i]}`, () => s.setBuild(id)));
+    kb.on('keydown-ESC', () => {
+      if (s.buildType || s.selected) { s.setBuild(null); s.select(null); } else this.pauseGame();
+    });
+    kb.on('keydown-P', () => this.pauseGame());
+    kb.on('keydown-SPACE', () => this.startWave());
+    kb.on('keydown-F', () => s.cycleSpeed());
+    kb.on('keydown-U', () => { if (s.selected) this.upgradeSelected(); });
+    kb.on('keydown-DELETE', () => { if (s.selected) this.sellSelected(); });
+    kb.on('keydown-BACKSPACE', () => { if (s.selected) this.sellSelected(); });
+    kb.on('keydown-T', () => { if (s.selected) this.cycleTargeting(); });
+    kb.on('keydown-R', () => { if (s.selected) this.repairSelected(); });
+    kb.on('keydown-SIX', () => s.setBuild(TOWER_ORDER[5]));
+    kb.on('keydown-SEVEN', () => s.setBuild(TOWER_ORDER[6]));
+    kb.on('keydown-EIGHT', () => s.setBuild(TOWER_ORDER[7]));
+    kb.on('keydown-NINE', () => s.setBuild(TOWER_ORDER[8]));
+    this.game.events.on(Phaser.Core.Events.BLUR, this.autoPause, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, this.autoPause, this));
+  }
+
+  private autoPause(): void { if (this.scene.isActive() && !this.ended) this.pauseGame(); }
+
+  // ------------------------------------------------------------------ commands (also called from UI)
+
+  tryPlace(c: number, r: number): void {
+    const s = this.session, type = s.buildType;
+    if (!type) return;
+    const res = s.world.canPlace(type, c, r);
+    if (res !== 'ok') {
+      sfx.play('error');
+      this.fx.floatText((c + 0.5) * TILE, (r + 0.5) * TILE, res === 'gold' ? 'Not enough cash' : 'Can’t build here', '#ff6b7f', 14);
+      return;
+    }
+    const t = s.world.placeTower(type, c, r)!;
+    sfx.play('place');
+    this.fx.burst(t.x, t.y + 10, 0xd8c59a, 8);
+    this.pendingTouch = null;
+    // Keep build mode on desktop for quick multi-placement (if still affordable); exit on touch.
+    if (this.input.activePointer.wasTouch || !s.world.economy.canAfford(TOWERS[type].levels[0].cost)) s.setBuild(null);
+    this.drawGrid();
+  }
+
+  upgradeSelected(): void {
+    const s = this.session, t = s.selected;
+    if (!t) return;
+    if (s.world.upgradeTower(t)) {
+      sfx.play('upgrade');
+      this.fx.ring(t.x, t.y, 40, 0xffd34d, 400);
+      this.fx.burst(t.x, t.y, 0xffd34d, 14);
+      s.emit('select', t);
+    } else sfx.play('error');
+  }
+
+  sellSelected(): void {
+    const s = this.session, t = s.selected;
+    if (!t) return;
+    const v = s.world.sellTower(t);
+    sfx.play('sell');
+    this.fx.floatText(t.x, t.y, '+$' + v, '#7ee08a');
+    this.fx.burst(t.x, t.y, 0xaaaaaa, 10);
+    s.select(null);
+    this.drawGrid();
+  }
+
+  repairSelected(): void {
+    const s = this.session, t = s.selected;
+    if (!t) return;
+    if (s.world.repairTower(t)) {
+      sfx.play('upgrade');
+      this.fx.ring(t.x, t.y, 36, 0x5ec8ff, 350);
+      this.fx.sparks(t.x, t.y, 0x5ec8ff, 10);
+      s.emit('select', t);
+    } else sfx.play('error');
+  }
+
+  cycleTargeting(): void {
+    const s = this.session, t = s.selected;
+    if (!t) return;
+    s.world.setTargeting(t, TARGET_MODES[(TARGET_MODES.indexOf(t.mode) + 1) % TARGET_MODES.length]);
+    s.emit('select', t);
+  }
+
+  startWave(): void {
+    if (this.ended) return;
+    if (!this.session.world.startNextWave()) sfx.play('error');
+  }
+
+  pauseGame(): void {
+    if (this.ended || !this.scene.isActive()) return;
+    this.scene.pause();
+    this.scene.pause('UI');
+    this.scene.launch('Pause', { mapId: this.session.map.id, difficulty: this.session.difficulty });
+  }
+
+  // ------------------------------------------------------------------ frame
+
+  update(_time: number, delta: number): void {
+    const s = this.session;
+    const real = Math.min(delta / 1000, 0.1);
+    const dt = real * s.speed;
+    this.tweens.timeScale = s.speed;
+    s.world.update(dt);
+    for (const e of s.world.drainEvents()) this.handleEvent(e);
+    this.views.sync(s.world, dt, s.selected);
+    this.fx.update(dt);
+    this.drawOverlay();
+  }
+
+  private handleEvent(e: SimEvent): void {
+    const fx = this.fx;
+    switch (e.type) {
+      case 'fire':
+        this.views.recoil(e.tower);
+        sfx.play(FIRE_SOUND[e.tower.type]);
+        break;
+      case 'impact':
+        if (e.tower.type === 'mortar') {
+          fx.ring(e.x, e.y, e.splash, 0xff8a3d, 280);
+          fx.burst(e.x, e.y, 0xff8a3d, 10);
+          fx.smoke(e.x, e.y, 2);
+          sfx.play('boom');
+        } else if (e.tower.type === 'cryo') {
+          fx.sparks(e.x, e.y, 0xbff0ff, 6);
+          if (e.splash > 0) fx.ring(e.x, e.y, e.splash, 0x9fe6ff, 260);
+        } else {
+          fx.sparks(e.x, e.y, 0xffe27a, 2);
+        }
+        break;
+      case 'chain':
+        fx.lightning(e.points, 0x8c7bff);
+        for (let i = 1; i < e.points.length; i++) fx.sparks(e.points[i].x, e.points[i].y, 0xeadcff, 3);
+        break;
+      case 'snipe':
+        fx.tracer(e.tower.x, e.tower.y, e.x, e.y, e.crit ? 0xffd34d : 0xfff1a8, e.crit ? 3 : 2);
+        fx.sparks(e.x, e.y, 0xffffff, 5);
+        if (e.crit) fx.floatText(e.x, e.y - 20, 'CRIT!', '#ffd34d', 14);
+        break;
+      case 'blast':
+        fx.cone(e.tower.x, e.tower.y, e.angle, e.range, e.spread, 0xffc98a);
+        fx.sparks(e.tower.x + Math.cos(e.angle) * 22, e.tower.y + Math.sin(e.angle) * 22, 0xffc98a, 6);
+        break;
+      case 'rail':
+        fx.tracer(e.tower.x, e.tower.y, e.x, e.y, 0x7fe7ff, 6);
+        fx.burst(e.tower.x + Math.cos(e.tower.angle) * 26, e.tower.y + Math.sin(e.tower.angle) * 26, 0x7fe7ff, 8);
+        fx.shake(0.003, 90);
+        break;
+      case 'enemyAttack': {
+        const t = e.tower;
+        if (e.style === 'melee') { fx.sparks(t.x, t.y, 0xffd27a, 4); sfx.play('clank'); }
+        else if (e.style === 'ranged') {
+          fx.sparks(e.enemy.x + Math.cos(e.enemy.heading) * 10, e.enemy.y, 0xffb36b, 3);
+          sfx.play(e.enemy.def.attack && e.enemy.def.attack.damage >= 18 ? 'rocket' : 'enemyShot');
+        } else if (e.style === 'area') sfx.play('enemyShot');
+        break;
+      }
+      case 'shotImpact':
+        if (e.radius > 0) {
+          fx.explosion(e.x, e.y, e.radius, e.style === 'suicide' ? 0xff5d3d : 0xff9a4d);
+          fx.scorch(e.x, e.y, e.radius / 45);
+          sfx.play('boom');
+        } else { fx.sparks(e.x, e.y, 0xff8a6a, 5); fx.smoke(e.x, e.y, 1); }
+        break;
+      case 'towerHit':
+        if (e.damage >= 8) fx.floatText(e.tower.x + (Math.random() - 0.5) * 16, e.tower.y - 24, '-' + Math.round(e.damage), '#ff8a8a', 13);
+        if (this.session.selected === e.tower) this.session.emit('select', e.tower);
+        break;
+      case 'towerDestroyed':
+        fx.explosion(e.x, e.y, 70, 0xff6a3d);
+        fx.scorch(e.x, e.y, 1.3);
+        fx.floatText(e.x, e.y - 10, 'TOWER LOST', '#ff6b7f', 16);
+        fx.shake(0.01, 260);
+        sfx.play('towerDown');
+        if (this.session.selected === e.tower) this.session.select(null);
+        this.drawGrid();
+        break;
+      case 'emp':
+        fx.ring(e.x, e.y, e.radius, 0x7fe7ff, 600, 0.05);
+        fx.ring(e.x, e.y, e.radius * 0.6, 0xffffff, 400, 0.05);
+        this.cameras.main.flash(150, 60, 120, 160, false);
+        sfx.play('emp');
+        break;
+      case 'barrage':
+        fx.floatText(e.enemy.x, e.enemy.y - 34, 'ARTILLERY!', '#ffb347', 15);
+        sfx.play('warning');
+        break;
+      case 'death':
+        fx.burst(e.x, e.y, e.def.color, e.def.boss ? 40 : 10);
+        if (e.def.boss || e.def.miniBoss || e.def.shape === 'apc' || e.def.shape === 'carrier') { fx.explosion(e.x, e.y, e.def.radius * 2); fx.scorch(e.x, e.y, e.def.radius / 25); }
+        fx.floatText(e.x, e.y - 10, '+$' + e.reward, '#7ee08a', e.def.boss ? 22 : 13);
+        if (e.def.boss || e.def.miniBoss) {
+          fx.ring(e.x, e.y, 120, 0xffffff, 600);
+          fx.shake(0.012, 400);
+          sfx.play('bossDeath');
+        } else sfx.play('death');
+        break;
+      case 'leak':
+        fx.ring(e.x, e.y, 70, 0xff5d73, 400);
+        fx.shake(0.006, 160);
+        this.cameras.main.flash(120, 120, 0, 20, false);
+        sfx.play('leak');
+        this.tweens.add({ targets: this.baseImg, scale: 0.88, duration: 80, yoyo: true });
+        break;
+      case 'heal':
+        fx.ring(e.enemy.x, e.enemy.y, e.radius, 0x8dff9e, 450);
+        sfx.play('heal');
+        break;
+      case 'summon':
+        fx.ring(e.enemy.x, e.enemy.y, 60, 0xff4d6d, 400);
+        break;
+      case 'waveStart': {
+        const boss = BOSS_WAVES.includes(e.wave);
+        sfx.play(boss ? 'boss' : 'wave');
+        const title = e.title ? `Wave ${e.wave}: ${e.title}` : `Wave ${e.wave}`;
+        this.showBanner(title, e.early > 0 ? 'Early call bonus +$' + e.early : boss ? 'Heavy contact incoming!' : '');
+        if (boss) fx.shake(0.004, 500);
+        this.session.emit('select', this.session.selected); // refresh sell values
+        break;
+      }
+      case 'waveCleared':
+        sfx.play('coin');
+        fx.floatText(MAP_WIDTH / 2, 360, `Wave ${e.wave} cleared  +$${e.bonus}`, '#7ee08a', 24);
+        break;
+      case 'victory':
+      case 'defeat':
+        this.finish(e.type === 'victory');
+        break;
+    }
+  }
+
+  private finish(won: boolean): void {
+    if (this.ended) return;
+    this.ended = true;
+    const s = this.session;
+    s.setBuild(null);
+    s.select(null);
+    sfx.play(won ? 'victory' : 'defeat');
+    const w = s.world;
+    this.time.delayedCall(900, () => {
+      this.scene.pause('UI');
+      this.scene.launch('GameOver', {
+        won, mapId: s.map.id, difficulty: s.difficulty, wave: won ? w.totalWaves : Math.max(0, w.wave - 1), total: w.totalWaves,
+        lives: w.economy.lives, startLives: w.startLives, earned: w.economy.totalEarned, kills: w.kills, towersLost: w.towersLost,
+      });
+    });
+  }
+
+  private showBanner(title: string, sub: string): void {
+    this.banner.setText(title);
+    this.bannerSub.setText(sub);
+    const targets = [this.banner, this.bannerSub];
+    this.tweens.killTweensOf(targets);
+    for (const t of targets) t.setAlpha(0).setScale(0.8);
+    this.tweens.add({ targets, alpha: 1, scale: 1, duration: 250, ease: 'Back.Out', hold: 1100, yoyo: true });
+  }
+
+  // ------------------------------------------------------------------ overlays
+
+  /** Faint highlight of buildable tiles while in build mode. Redrawn only on change. */
+  private drawGrid(): void {
+    const g = this.gridLayer, w = this.session.world;
+    g.clear();
+    if (!this.session.buildType || !settings.showGrid) return;
+    g.fillStyle(0xffffff, 0.08);
+    g.lineStyle(1, 0xffffff, 0.14);
+    for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+      if (!w.isBuildable(c, r) || w.getTowerAt(c, r)) continue;
+      g.fillRect(c * TILE + 2, r * TILE + 2, TILE - 4, TILE - 4);
+      g.strokeRect(c * TILE + 2, r * TILE + 2, TILE - 4, TILE - 4);
+    }
+  }
+
+  private drawOverlay(): void {
+    const g = this.overlay, s = this.session, w = s.world;
+    g.clear();
+    this.ghost.setVisible(false);
+    this.ghostBase.setVisible(false);
+    const sel = s.selected;
+    if (sel) {
+      const range = w.range(sel);
+      const col = sel.def.kind === 'support' ? 0x5ec8ff : 0xffffff;
+      g.fillStyle(col, 0.08); g.fillCircle(sel.x, sel.y, range);
+      g.lineStyle(2, col, 0.5); g.strokeCircle(sel.x, sel.y, range);
+      if (sel.def.kind === 'support') for (const t of w.towers) if (t !== sel && (t.x - sel.x) ** 2 + (t.y - sel.y) ** 2 <= range * range) { g.lineStyle(2, 0x5ec8ff, 0.7); g.strokeCircle(t.x, t.y, 26); }
+    }
+    const h = this.hover;
+    if (s.buildType && h && h.c >= 0 && h.r >= 0 && h.c < COLS && h.r < ROWS) {
+      const res = w.canPlace(s.buildType, h.c, h.r);
+      const ok = res === 'ok';
+      const x = (h.c + 0.5) * TILE, y = (h.r + 0.5) * TILE;
+      const def = TOWERS[s.buildType];
+      const color = ok ? 0x7ee08a : 0xff5d73;
+      g.fillStyle(color, 0.25); g.fillRect(h.c * TILE, h.r * TILE, TILE, TILE);
+      g.fillStyle(def.kind === 'support' ? 0x5ec8ff : color, 0.08); g.fillCircle(x, y, def.levels[0].range);
+      g.lineStyle(2, def.kind === 'support' ? 0x5ec8ff : color, 0.6); g.strokeCircle(x, y, def.levels[0].range);
+      this.ghost.setTexture(`head-${def.id}-0`).setPosition(x, y).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
+      this.ghostBase.setPosition(x, y + 4).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
+      if (this.pendingTouch) {
+        g.lineStyle(3, 0xffffff, 0.9); g.strokeRect(h.c * TILE + 2, h.r * TILE + 2, TILE - 4, TILE - 4);
+      }
+    }
+  }
+}

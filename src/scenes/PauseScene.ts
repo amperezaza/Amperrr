@@ -1,0 +1,41 @@
+import Phaser from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
+import { Button } from '../ui/Button';
+import { COLORS, panel, text } from '../ui/theme';
+
+export class PauseScene extends Phaser.Scene {
+  private mapId = '';
+  private difficulty = 'regular';
+  constructor() { super('Pause'); }
+  init(data: { mapId: string; difficulty: string }): void { this.mapId = data.mapId; this.difficulty = data.difficulty; }
+
+  create(): void {
+    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
+    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.65).setOrigin(0).setInteractive();
+    panel(this, cx - 170, cy - 190, 340, 380);
+    text(this, cx, cy - 150, 'Paused', 38, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
+    new Button(this, cx, cy - 70, 'Resume', () => this.resume(), { width: 260, color: 0xc7902a });
+    new Button(this, cx, cy - 6, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Pause' }); }, { width: 260 });
+    new Button(this, cx, cy + 58, 'Restart', () => this.restart(), { width: 260 });
+    new Button(this, cx, cy + 122, 'Main Menu', () => this.toMenu(), { width: 260, color: 0x7a3c46 });
+    const kb = this.input.keyboard!;
+    kb.on('keydown-ESC', () => this.resume());
+    kb.on('keydown-P', () => this.resume());
+  }
+
+  private resume(): void {
+    this.scene.stop();
+    this.scene.resume('UI');
+    this.scene.resume('Game');
+  }
+  private restart(): void {
+    this.scene.stop('UI');
+    this.scene.stop();
+    this.scene.start('Game', { mapId: this.mapId, difficulty: this.difficulty });
+  }
+  private toMenu(): void {
+    this.scene.stop('UI');
+    this.scene.stop('Game');
+    this.scene.start('Menu');
+  }
+}

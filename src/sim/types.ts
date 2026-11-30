@@ -1,0 +1,123 @@
+import type { EnemyDef } from '../config/enemies';
+import type { TowerDef, TowerId } from '../config/towers';
+
+export type TargetMode = 'first' | 'last' | 'strong' | 'close';
+export const TARGET_MODES: TargetMode[] = ['first', 'last', 'strong', 'close'];
+export const TARGET_LABELS: Record<TargetMode, string> = { first: 'First', last: 'Last', strong: 'Strongest', close: 'Closest' };
+
+export interface Enemy {
+  id: number;
+  def: EnemyDef;
+  alive: boolean;
+  hp: number;
+  maxHp: number;
+  armor: number;
+  dist: number;
+  x: number;
+  y: number;
+  heading: number;
+  speedMul: number;
+  slowTimer: number;
+  abilityTimer: number;
+  attackTimer: number;
+  specialTimer: number;
+  /** Multiplier on this enemy's damage to towers (wave scaling x difficulty). */
+  damageMul: number;
+  targetTower: Tower | null;
+  wave: number;
+  /** Seconds since last hit, for render flash. */
+  hitFlash: number;
+  /** Seconds since this enemy last attacked a tower, for render lunge. */
+  attackAnim: number;
+}
+
+export interface Tower {
+  id: number;
+  def: TowerDef;
+  type: TowerId;
+  level: number; // 0-based index into def.levels
+  col: number;
+  row: number;
+  x: number;
+  y: number;
+  alive: boolean;
+  hp: number;
+  maxHp: number;
+  cooldown: number;
+  retarget: number;
+  target: Enemy | null;
+  mode: TargetMode;
+  invested: number;
+  /** Placed since the last wave started: sells for a full refund. */
+  fresh: boolean;
+  angle: number;
+  kills: number;
+  damageDealt: number;
+  /** Seconds left disabled by an EMP. */
+  stun: number;
+  /** Minigun spin 0..1. */
+  spin: number;
+  /** Seconds since last hit by an enemy (render flash and HP bar). */
+  lastHit: number;
+  /** Buffs from Command Relays, recomputed every frame. */
+  buffDamage: number;
+  buffRate: number;
+  detects: boolean;
+}
+
+export interface Projectile {
+  id: number;
+  alive: boolean;
+  tower: Tower;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  target: Enemy | null;
+  speed: number;
+  damage: number;
+  splash: number;
+  slow: number;
+  slowDuration: number;
+}
+
+/** A shot fired by an enemy at a tower. */
+export interface EnemyShot {
+  id: number;
+  alive: boolean;
+  style: 'bullet' | 'rocket' | 'grenade' | 'shell';
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  target: Tower | null;
+  speed: number;
+  damage: number;
+  radius: number;
+  /** Enemy type that fired it. */
+  src: string;
+}
+
+export type SimEvent =
+  | { type: 'fire'; tower: Tower }
+  | { type: 'impact'; x: number; y: number; tower: Tower; splash: number }
+  | { type: 'chain'; tower: Tower; points: { x: number; y: number }[] }
+  | { type: 'snipe'; tower: Tower; x: number; y: number; crit: boolean }
+  | { type: 'blast'; tower: Tower; angle: number; range: number; spread: number }
+  | { type: 'rail'; tower: Tower; x: number; y: number; hits: number }
+  | { type: 'death'; enemy: Enemy; def: EnemyDef; x: number; y: number; reward: number }
+  | { type: 'leak'; enemy: Enemy; def: EnemyDef; x: number; y: number; damage: number }
+  | { type: 'heal'; enemy: Enemy; radius: number }
+  | { type: 'summon'; enemy: Enemy }
+  | { type: 'enemyAttack'; enemy: Enemy; tower: Tower; style: 'melee' | 'ranged' | 'area' | 'suicide' }
+  | { type: 'shotImpact'; x: number; y: number; radius: number; style: EnemyShot['style'] | 'suicide' }
+  | { type: 'towerHit'; tower: Tower; damage: number }
+  | { type: 'towerDestroyed'; tower: Tower; x: number; y: number }
+  | { type: 'emp'; x: number; y: number; radius: number }
+  | { type: 'barrage'; enemy: Enemy }
+  | { type: 'waveStart'; wave: number; early: number; title?: string }
+  | { type: 'waveCleared'; wave: number; bonus: number }
+  | { type: 'victory' }
+  | { type: 'defeat' };
