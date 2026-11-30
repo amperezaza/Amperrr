@@ -62,10 +62,24 @@ Selecting a tower swaps the shop for the tower view (✕ or Esc goes back): HP a
 - **Supply Depot** (200, unlock at rank 5 or 200 coins): no attack. Pays its owner cash every time a wave is cleared (45 at base, up to 390 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 6 at most.
 - **Motor Pool** (300, unlock at rank 9 or 350 coins): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
 
+## Boss skills
+
+Every boss and mini-boss has its own skills on a cooldown. Before a skill fires, a flashing ring and the skill name appear over the boss for 1 to 2 seconds. **Stun the boss during that warning to cancel the skill** (Cryo, Tesla, Flash Freeze and Overload all work). Below half health a boss enters **phase 2**: it unlocks a second skill and uses its first one more often.
+
+| Boss | Phase 1 skill | Phase 2 skill (half health) |
+|---|---|---|
+| Siege Walker | Smoke Screen: it and nearby enemies can only be targeted by detection towers for 3s | Deploy Sappers: drops 2 sappers |
+| Warlord | War Cry: nearby enemies run 30% faster for 4s, escorts heal 5% | Charge: dashes at double speed for 1s and breaks free of stuns |
+| Juggernaut | Lockdown (plus its EMP): towers within range fire at half speed for 5s, abilities lock for 12s | Barrier: energy shield worth 12% of its max health |
+
+Skills come 40% less often on Recruit and 20% less often on Regular. The next-wave panel lists each boss's skills. In co-op the host runs the skills and the guest sees the same warnings.
+
+Bot check: the bot ignores warnings, so bosses are harder for it now. On Regular the counter-aware bot went from 2/9 wins to 1/9, and on average it lost about one wave earlier. Recruit is still 9/9 and Veteran is still 0/9. Players who interrupt skills should do better than the bot.
+
 ## New threats
 
 - **Aegis Trooper:** carries a blue shield bar that must break before its health. Shields ignore armor, and energy (Tesla) breaks them twice as fast.
-- **Warlord enrage:** below half health the Warlord moves 40% faster, hits harder and summons twice as often.
+- **Warlord enrage:** below half health the Warlord moves 25% faster, hits harder and summons twice as often.
 
 ## Tower health
 

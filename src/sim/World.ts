@@ -1,6 +1,6 @@
 import { COLS, COOP, DIFFICULTIES, ECONOMY, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
 import { ABILITIES, ABILITY_TIER } from '../config/abilities';
-import { ENEMIES, type EnemyAttack, type EnemyId } from '../config/enemies';
+import { ENEMIES, type BossSkill, type EnemyAttack, type EnemyId } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
 import { campaign, type WaveDef } from '../config/waves';
@@ -201,7 +201,7 @@ export class World {
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
       empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0, earned: 0,
       home: def.kind === 'summon' ? this.roadPoint((col + 0.5) * TILE, (row + 0.5) * TILE, stats.range) : -1, deployCd: 1,
-      abilityCd: 0, boost: 0, boostMul: 1,
+      abilityCd: 0, boost: 0, boostMul: 1, jam: 0,
     };
     this.towers.push(t);
     this.towerAt.set(`${col},${row}`, t);
@@ -435,6 +435,13 @@ export class World {
     e.shield = def.shield ? Math.round(def.shield * hp / def.hp) : 0;
     e.maxShield = e.shield;
     e.enraged = false;
+    // First skill comes at 60% of its interval; phase 2 skills fire 2s after the phase change.
+    e.skillCd = def.skills ? def.skills.map((k) => (k.phase === 2 ? 2 : k.interval * 0.6)) : [];
+    e.windupSkill = -1;
+    e.windup = 0;
+    e.cloak = 0;
+    e.haste = 0;
+    e.hasteMul = 1;
     e.heading = this.path.sample(dist, this.tmp);
     e.x = this.tmp.x;
     e.y = this.tmp.y;
@@ -457,6 +464,14 @@ export class World {
       if (e.vulnTimer > 0) { e.vulnTimer -= dt; if (e.vulnTimer <= 0) e.vuln = 0; }
       if (e.disarmTimer > 0) e.disarmTimer -= dt;
       if (e.stunGuard > 0) e.stunGuard -= dt;
+      if (e.cloak > 0) e.cloak -= dt;
+      if (e.haste > 0) { e.haste -= dt; if (e.haste <= 0) e.hasteMul = 1; }
+      if (e.windupSkill >= 0 && e.stunTimer > 0) {
+        // Stunning a boss mid wind-up cancels the skill.
+        const k = e.def.skills![e.windupSkill];
+        e.windupSkill = -1;
+        this.events.push({ type: 'bossSkill', enemy: e, skill: k.id, name: k.name, stage: 'cancel', radius: k.radius, windup: 0 });
+      }
       if (e.burnTimer > 0) {
         e.burnTimer -= dt;
         const src = e.burnSrc && e.burnSrc.alive ? e.burnSrc : null;
@@ -466,7 +481,7 @@ export class World {
       const stunned = e.stunTimer > 0;
       if (stunned) e.stunTimer -= dt;
       else if (this.units.length > 0 && this.blockedByUnit(e)) { /* held up by a Motor Pool unit */ }
-      else e.dist += e.def.speed * e.speedMul * (e.enraged ? e.def.enrage!.speed : 1) * dt;
+      else e.dist += e.def.speed * e.speedMul * (e.enraged ? e.def.enrage!.speed : 1) * (e.haste > 0 ? e.hasteMul : 1) * dt;
       if (e.dist >= end) {
         this.loseLives(e.def.leakDamage);
         this.events.push({ type: 'leak', enemy: e, def: e.def, x: e.x, y: e.y, damage: e.def.leakDamage });
@@ -497,7 +512,77 @@ export class World {
       }
       if (def.attack && this.towers.length > 0 && e.disarmTimer <= 0) this.enemyAttack(e, def.attack, dt);
       if (def.special) this.enemySpecial(e, dt);
+      if (def.skills) this.bossSkills(e, def.skills, dt);
     }
+  }
+
+  // ---------------------------------------------------------------- boss skills
+
+  private bossSkills(e: Enemy, skills: BossSkill[], dt: number): void {
+    if (e.windupSkill >= 0) {
+      e.windup -= dt;
+      if (e.windup > 0) return;
+      const k = skills[e.windupSkill];
+      e.windupSkill = -1;
+      this.fireBossSkill(e, k);
+      return;
+    }
+    for (let i = 0; i < skills.length; i++) {
+      const k = skills[i];
+      if (k.phase === 2 && !e.enraged) continue;
+      e.skillCd[i] -= dt;
+      if (e.skillCd[i] > 0) continue;
+      if (k.id === 'lockdown' && !this.towers.some((t) => t.alive && (t.x - e.x) ** 2 + (t.y - e.y) ** 2 <= k.radius * k.radius)) { e.skillCd[i] = 1; continue; }
+      // Phase 1 skills come faster once the boss is in phase 2.
+      e.skillCd[i] = k.interval * this.difficulty.bossSkillCd * (e.enraged && k.phase !== 2 ? 0.75 : 1);
+      e.windupSkill = i;
+      e.windup = k.windup;
+      this.events.push({ type: 'bossSkill', enemy: e, skill: k.id, name: k.name, stage: 'windup', radius: k.radius, windup: k.windup });
+      return;
+    }
+  }
+
+  private fireBossSkill(e: Enemy, k: BossSkill): void {
+    const r2 = k.radius * k.radius;
+    const near = (o: { x: number; y: number }) => (o.x - e.x) ** 2 + (o.y - e.y) ** 2 <= r2;
+    switch (k.id) {
+      case 'smoke':
+        for (const o of this.enemies) if (o.alive && near(o)) o.cloak = Math.max(o.cloak, k.duration);
+        break;
+      case 'sappers': {
+        const w = this.waves.find(e.wave);
+        if (w) for (let j = 0; j < k.power; j++) this.spawnEnemy('sapper', w, Math.max(0, e.dist - 20 - j * 14));
+        break;
+      }
+      case 'warcry':
+        for (const o of this.enemies) {
+          if (!o.alive || !near(o)) continue;
+          o.haste = k.duration;
+          o.hasteMul = Math.max(o.hasteMul, k.power);
+          if (k.heal && o !== e) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * k.heal);
+        }
+        break;
+      case 'charge':
+        e.haste = k.duration;
+        e.hasteMul = k.power;
+        e.stunTimer = 0;
+        e.stunGuard = Math.max(e.stunGuard, k.duration + 0.5);
+        break;
+      case 'lockdown':
+        for (const t of this.towers) {
+          if (!t.alive || !near(t)) continue;
+          t.jam = Math.max(t.jam, k.duration);
+          t.boost = 0;
+          t.boostMul = 1;
+          if (this.hasAbility(t)) t.abilityCd = Math.max(t.abilityCd, k.power);
+        }
+        break;
+      case 'barrier':
+        e.maxShield = Math.round(e.maxHp * k.power);
+        e.shield = e.maxShield;
+        break;
+    }
+    this.events.push({ type: 'bossSkill', enemy: e, skill: k.id, name: k.name, stage: 'fire', radius: k.radius, windup: 0 });
   }
 
   // ---------------------------------------------------------------- enemies vs towers
@@ -704,6 +789,7 @@ export class World {
       if (t.stunGuard > 0) t.stunGuard -= dt;
       if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt);
       if (t.boost > 0) { t.boost -= dt; if (t.boost <= 0) { t.boost = 0; t.boostMul = 1; } }
+      if (t.jam > 0) t.jam -= dt;
       if (t.stun > 0) { t.stun -= dt; t.spin = 0; continue; }
       const range = this.range(t);
       if (s.intercept > 0) this.intercept(t, range, dt);
@@ -724,7 +810,7 @@ export class World {
       // Re-pick at the moment of firing so "first" always shoots the leader.
       t.target = pickTarget(this.enemies, t.x, t.y, range, t.mode, f) ?? t.target;
       t.angle = Math.atan2(t.target.y - t.y, t.target.x - t.x);
-      let rate = s.fireRate * (1 + t.buffRate) * (t.boost > 0 ? t.boostMul : 1);
+      let rate = s.fireRate * (1 + t.buffRate) * (t.boost > 0 ? t.boostMul : 1) * (t.jam > 0 ? 0.5 : 1);
       if (s.spinUp) rate *= s.spinMin + (1 - s.spinMin) * t.spin;
       t.cooldown += 1 / rate;
       if (t.cooldown < 0) t.cooldown = 0;
@@ -1103,7 +1189,7 @@ export class World {
       if (target) u.angle = Math.atan2(target.y - u.y, target.x - u.x);
       else u.angle = u.heading;
       if (!target || u.cooldown > 0) continue;
-      u.cooldown = 1 / (s.fireRate * (1 + t.buffRate) * (t.boost > 0 ? t.boostMul : 1));
+      u.cooldown = 1 / (s.fireRate * (1 + t.buffRate) * (t.boost > 0 ? t.boostMul : 1) * (t.jam > 0 ? 0.5 : 1));
       const dmg = s.damage * (1 + t.buffDamage);
       this.events.push({ type: 'unitFire', unit: u, x: target.x, y: target.y, splash: s.splash });
       if (s.splash > 0) {

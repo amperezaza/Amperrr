@@ -1,4 +1,4 @@
-import type { EnemyDef } from '../config/enemies';
+import type { BossSkillId, EnemyDef } from '../config/enemies';
 import type { TowerDef, TowerId, TowerStats } from '../config/towers';
 import type { Tiers } from './upgrades';
 import type { AbilityKind } from '../config/abilities';
@@ -48,6 +48,15 @@ export interface Enemy {
   shield: number;
   maxShield: number;
   enraged: boolean;
+  /** Boss skills: cooldown per skill, the skill winding up (-1 none) and time left on the wind-up. */
+  skillCd: number[];
+  windupSkill: number;
+  windup: number;
+  /** Hidden by a smoke screen: only detection towers can target it. */
+  cloak: number;
+  /** Speed boost from a war cry or charge. */
+  haste: number;
+  hasteMul: number;
 }
 
 export interface Tower {
@@ -103,6 +112,8 @@ export interface Tower {
   /** Seconds left on a fire-rate boost (ability or Rally) and its multiplier. */
   boost: number;
   boostMul: number;
+  /** Jammed by a boss Lockdown: fires at half speed. */
+  jam: number;
 }
 
 /** A vehicle sent by a Motor Pool. It drives from near its garage back up the road toward the enemy spawn. */
@@ -179,6 +190,7 @@ export type SimEvent =
   | { type: 'emp'; x: number; y: number; radius: number }
   | { type: 'towerStun'; tower: Tower; seconds: number }
   | { type: 'enrage'; enemy: Enemy }
+  | { type: 'bossSkill'; enemy: Enemy; skill: BossSkillId; name: string; stage: 'windup' | 'fire' | 'cancel'; radius: number; windup: number }
   | { type: 'intercept'; tower: Tower; x: number; y: number }
   | { type: 'stun'; enemy: Enemy }
   | { type: 'barrage'; enemy: Enemy }

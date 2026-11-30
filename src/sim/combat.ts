@@ -17,7 +17,7 @@ export interface TargetFilter { detects: boolean; air: boolean; ground: boolean;
 const ANY: TargetFilter = { detects: true, air: true, ground: true };
 
 export function canTarget(e: Enemy, f: TargetFilter): boolean {
-  if (!e.alive || (e.def.stealth && !f.detects)) return false;
+  if (!e.alive || ((e.def.stealth || e.cloak > 0) && !f.detects)) return false;
   if (e.def.flying ? !f.air : !f.ground) return false;
   return !f.exclude?.has(e);
 }

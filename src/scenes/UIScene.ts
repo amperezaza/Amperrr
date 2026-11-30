@@ -361,6 +361,10 @@ export class UIScene extends Phaser.Scene {
         const warn: string[] = [];
         if (ids.some((id) => ENEMIES[id].stealth)) warn.push('! Stealth: needs detection (Marksman, Rifle Recon 2, Relay Sensor Mast).');
         if (ids.some((id) => ENEMIES[id].flying || ENEMIES[id].split)) warn.push('! Air: Mortar, Breacher and Cryo can’t hit flyers without upgrades.');
+        for (const id of ids) {
+          const sk = ENEMIES[id].skills;
+          if (sk) warn.push(`! ${ENEMIES[id].name} skills: ${sk.map((k) => k.name + (k.phase === 2 ? ' (half HP)' : '')).join(', ')}. Stun it during the warning to cancel.`);
+        }
         if (ids.some((id) => ENEMIES[id].attack)) warn.push('! Some enemies hit or stun towers. Relays heal; spread out or intercept.');
         this.infoBody.setText([...(wave.hint ? [wave.hint, ''] : []), ...lines, '', ...warn, ...(w.wave === 0 ? ['', 'Pick a tower and place it near the road,', 'then press Start Wave (Space).'] : [])].join('\n'));
       }

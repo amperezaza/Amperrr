@@ -31,6 +31,28 @@ export type EnemySpecial =
   | { type: 'barrage'; interval: number; count: number; damage: number; radius: number; range: number }
   | { type: 'emp'; interval: number; radius: number; stun: number; damage: number };
 
+export type BossSkillId = 'smoke' | 'sappers' | 'warcry' | 'charge' | 'lockdown' | 'barrier';
+
+/** A boss skill: it winds up for `windup` seconds (shown as a warning ring), then fires.
+ *  Stunning the boss during the wind-up cancels the skill. Phase 2 skills unlock at the enrage threshold. */
+export interface BossSkill {
+  id: BossSkillId;
+  name: string;
+  /** Seconds between uses. */
+  interval: number;
+  windup: number;
+  radius: number;
+  /** Effect length in seconds (cloak, haste, jam). */
+  duration: number;
+  /** Skill strength: speed multiplier, seconds of ability lockout, shield share of max HP, units summoned. */
+  power: number;
+  phase?: 2;
+  /** Share of max HP healed (War Cry). */
+  heal?: number;
+  /** One line for the wave preview / help. */
+  desc: string;
+}
+
 export interface EnemyDef {
   id: EnemyId;
   name: string;
@@ -60,6 +82,7 @@ export interface EnemyDef {
   summon?: { interval: number; into: EnemyId; count: number };
   attack?: EnemyAttack;
   special?: EnemySpecial;
+  skills?: BossSkill[];
   /** Short tag for the wave preview. */
   tag?: string;
 }
@@ -110,20 +133,32 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   },
   walker: {
     id: 'walker', name: 'Siege Walker', hp: 1200, speed: 30, armor: 5, reward: 120, leakDamage: 6, radius: 24, color: 0x6a6f5a, shape: 'walker',
-    miniBoss: true, slowResist: 0.4, tag: 'MINI-BOSS, artillery',
+    miniBoss: true, slowResist: 0.4, tag: 'MINI-BOSS, artillery, smoke', enrage: { at: 0.5, speed: 1, damage: 1.2 },
     attack: { style: 'area', damage: 4, pct: 0.1, range: 200, rate: 0.2, radius: 65, projectileSpeed: 220, target: 'valuable' },
     special: { type: 'barrage', interval: 14, count: 3, damage: 12, radius: 50, range: 260 },
+    skills: [
+      { id: 'smoke', name: 'Smoke Screen', interval: 16, windup: 1.5, radius: 120, duration: 3, power: 0, desc: 'Hides itself and nearby enemies from towers without detection.' },
+      { id: 'sappers', name: 'Deploy Sappers', interval: 14, windup: 1.2, radius: 60, duration: 0, power: 2, phase: 2, desc: 'Drops sappers that rush your towers.' },
+    ],
   },
   warlord: {
     id: 'warlord', name: 'Warlord', hp: 1800, speed: 32, armor: 5, reward: 200, leakDamage: 10, radius: 27, color: 0x5a3b3b, shape: 'warlord',
-    boss: true, slowResist: 0.5, tag: 'BOSS, enrages at half health', enrage: { at: 0.5, speed: 1.4, damage: 1.5 },
+    boss: true, slowResist: 0.5, tag: 'BOSS, war cry, charges', enrage: { at: 0.5, speed: 1.25, damage: 1.5 },
     attack: { style: 'ranged', damage: 2, pct: 0.04, range: 170, rate: 1.0, projectileSpeed: 700, target: 'nearest' },
     summon: { interval: 10, into: 'raider', count: 2 },
+    skills: [
+      { id: 'warcry', name: 'War Cry', interval: 15, windup: 1.5, radius: 130, duration: 4, power: 1.3, heal: 0.05, desc: 'Nearby enemies run 30% faster and its escorts heal a little.' },
+      { id: 'charge', name: 'Charge', interval: 12, windup: 1.2, radius: 50, duration: 1, power: 2.2, phase: 2, desc: 'Dashes forward at double speed and shrugs off stuns.' },
+    ],
   },
   juggernaut: {
     id: 'juggernaut', name: 'Juggernaut', hp: 6000, speed: 26, armor: 8, reward: 500, leakDamage: 15, radius: 31, color: 0x3a3f36, shape: 'juggernaut',
-    boss: true, slowResist: 0.6, tag: 'BOSS, EMP', resist: { fire: 0.5, explosive: 0.25 },
+    boss: true, slowResist: 0.6, tag: 'BOSS, EMP, lockdown, barrier', enrage: { at: 0.5, speed: 1.1, damage: 1.2 }, resist: { fire: 0.5, explosive: 0.25 },
     attack: { style: 'ranged', damage: 10, pct: 0.15, range: 200, rate: 0.35, projectileSpeed: 420, target: 'valuable' },
     special: { type: 'emp', interval: 11, radius: 200, stun: 3, damage: 20 },
+    skills: [
+      { id: 'lockdown', name: 'Lockdown', interval: 18, windup: 1.5, radius: 220, duration: 5, power: 12, desc: 'Towers nearby fire at half speed and their abilities lock for 12s.' },
+      { id: 'barrier', name: 'Barrier', interval: 22, windup: 2, radius: 70, duration: 0, power: 0.12, phase: 2, desc: 'Raises an energy shield worth 12% of its max health.' },
+    ],
   },
 };

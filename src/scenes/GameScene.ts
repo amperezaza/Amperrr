@@ -9,7 +9,8 @@ import { Session, type NetSetup } from '../core/session';
 import { getLobby } from '../net/room';
 import { encodeEvents, encodeSnapshot, type Snapshot } from '../net/snapshot';
 import type { TowerId } from '../config/towers';
-import type { TargetMode } from '../sim/types';
+import type { Enemy, TargetMode } from '../sim/types';
+import type { BossSkillId } from '../config/enemies';
 import { settings } from '../core/storage';
 import { Effects } from '../render/Effects';
 import { drawMap } from '../render/MapRenderer';
@@ -26,11 +27,18 @@ const FIRE_SOUND: Record<string, SfxName> = {
 function previewRange(def: TowerDef): number { const s = computeStats(def, [0, 0]); return def.kind === 'support' ? s.auraRadius : s.range; }
 
 /** Battlefield: owns the simulation, renders it, and handles map input. */
+const SKILL_COLORS: Record<BossSkillId, number> = {
+  smoke: 0x9a8cff, sappers: 0xff8a3d, warcry: 0xff5a4d, charge: 0xff3030, lockdown: 0x7fe7ff, barrier: 0x9fc8ff,
+};
+
 export class GameScene extends Phaser.Scene {
   session!: Session;
   private views!: Views;
   private fx!: Effects;
   private overlay!: Phaser.GameObjects.Graphics;
+  /** Boss skill warnings: a ring that fills up over the wind-up, with the skill name above the boss. */
+  private teleGfx!: Phaser.GameObjects.Graphics;
+  private telegraphs: { enemy: Enemy; radius: number; color: number; t: number; dur: number; label: Phaser.GameObjects.Text }[] = [];
   private gridLayer!: Phaser.GameObjects.Graphics;
   private ghost!: Phaser.GameObjects.Image;
   private hover: { c: number; r: number } | null = null;
@@ -78,6 +86,8 @@ export class GameScene extends Phaser.Scene {
 
     this.gridLayer = this.add.graphics().setDepth(1.5);
     this.overlay = this.add.graphics().setDepth(4);
+    this.teleGfx = this.add.graphics().setDepth(30);
+    this.telegraphs = [];
     this.ghostBase = this.add.image(0, 0, 'base-0-0').setDepth(6.9).setAlpha(0.6).setVisible(false);
     this.ghost = this.add.image(0, 0, 'head-rifle-0').setDepth(7).setAlpha(0.75).setVisible(false);
     this.views = new Views(this);
@@ -346,6 +356,57 @@ export class GameScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ frame
 
+  private bossSkillFx(e: Extract<SimEvent, { type: 'bossSkill' }>): void {
+    const fx = this.fx, x = e.enemy.x, y = e.enemy.y;
+    const color = SKILL_COLORS[e.skill];
+    if (e.stage === 'windup') {
+      const label = text(this, x, y - 50, '⚠ ' + e.name.toUpperCase(), 18, '#' + color.toString(16).padStart(6, '0'), { fontStyle: 'bold' }).setOrigin(0.5).setDepth(41);
+      label.setStroke('#000', 5);
+      this.telegraphs.push({ enemy: e.enemy, radius: e.radius, color, t: 0, dur: Math.max(0.3, e.windup), label });
+      sfx.play('warning');
+      return;
+    }
+    this.clearTelegraph(e.enemy);
+    if (e.stage === 'cancel') { fx.floatText(x, y - 44, 'INTERRUPTED!', '#9fd8ff', 16); fx.ring(x, y, e.enemy.def.radius + 20, 0x9fd8ff, 300); return; }
+    fx.ring(x, y, e.radius, color, 500, 0.1);
+    fx.floatText(x, y - 44, e.name.toUpperCase(), '#' + color.toString(16).padStart(6, '0'), 18);
+    switch (e.skill) {
+      case 'smoke': for (let k = 0; k < 4; k++) fx.smoke(x + (k - 1.5) * 30, y + ((k * 37) % 40) - 20, 4); sfx.play('boom'); break;
+      case 'sappers': fx.burst(x, y, color, 14); sfx.play('warning'); break;
+      case 'warcry': fx.ring(x, y, e.radius * 0.6, 0xffffff, 350, 0.1); fx.shake(0.006, 250); sfx.play('warning'); break;
+      case 'charge': fx.burst(x, y, color, 16); fx.shake(0.008, 300); sfx.play('boom'); break;
+      case 'lockdown': this.cameras.main.flash(150, 40, 120, 160, false); sfx.play('emp'); break;
+      case 'barrier': fx.ring(x, y, e.enemy.def.radius + 16, 0xffffff, 600); sfx.play('heal'); break;
+    }
+  }
+
+  private clearTelegraph(enemy: Enemy): void {
+    this.telegraphs = this.telegraphs.filter((t) => {
+      if (t.enemy !== enemy && t.enemy.id !== enemy.id) return true;
+      t.label.destroy();
+      return false;
+    });
+  }
+
+  private drawTelegraphs(dt: number): void {
+    const g = this.teleGfx;
+    g.clear();
+    if (this.telegraphs.length === 0) return;
+    this.telegraphs = this.telegraphs.filter((t) => {
+      t.t += dt;
+      // A little grace past the wind-up, in case the fire event is a frame late (co-op).
+      if (!t.enemy.alive || t.t > t.dur + 0.5) { t.label.destroy(); return false; }
+      const k = Math.min(1, t.t / t.dur), x = t.enemy.x, y = t.enemy.y;
+      const blink = 0.55 + 0.45 * Math.sin(t.t * 18);
+      g.lineStyle(4, t.color, 0.9 * blink);
+      g.strokeCircle(x, y, t.radius);
+      g.fillStyle(t.color, 0.15 + 0.2 * k);
+      g.fillCircle(x, y, t.radius * k);
+      t.label.setPosition(x, y - t.enemy.def.radius - 42).setScale(1 + 0.08 * blink);
+      return true;
+    });
+  }
+
   update(_time: number, delta: number): void {
     const s = this.session;
     const real = Math.min(delta / 1000, 0.1);
@@ -363,6 +424,7 @@ export class GameScene extends Phaser.Scene {
     this.tallyTimer += real;
     if (this.tallyTimer > 1) { this.tallyTimer = 0; this.noteDamage(); }
     this.views.sync(s.world, dt, s.selected);
+    this.drawTelegraphs(dt);
     this.fx.update(dt);
     this.drawOverlay();
   }
@@ -398,9 +460,12 @@ export class GameScene extends Phaser.Scene {
       case 'stun':
         fx.ring(e.enemy.x, e.enemy.y, e.enemy.def.radius + 10, 0x9fd8ff, 260);
         break;
+      case 'bossSkill':
+        this.bossSkillFx(e);
+        break;
       case 'enrage':
         fx.ring(e.enemy.x, e.enemy.y, 90, 0xff4d4d, 500);
-        fx.floatText(e.enemy.x, e.enemy.y - 40, 'ENRAGED!', '#ff6b5a', 20);
+        fx.floatText(e.enemy.x, e.enemy.y - 40, e.enemy.def.skills ? 'PHASE 2!' : 'ENRAGED!', '#ff6b5a', 20);
         fx.shake(0.006, 300);
         sfx.play('warning');
         break;

@@ -170,10 +170,12 @@ export class Views {
       const face = e.targetTower && e.attackAnim < 0.6 ? Math.atan2(e.targetTower.y - e.y, e.targetTower.x - e.x) : e.heading;
       s.rotation = Phaser.Math.Angle.RotateTo(s.rotation, face, 0.25);
     } else s.rotation += 0.3;
-    if (e.def.stealth) s.setAlpha(0.45 + 0.15 * Math.sin(this.clock * 4 + v.bob));
+    if (e.def.stealth || e.cloak > 0) s.setAlpha(0.45 + 0.15 * Math.sin(this.clock * 4 + v.bob));
+    else if (s.alpha < 1) s.setAlpha(1);
     if (e.hitFlash < 0.06) s.setTintFill(0xffffff);
     else if (e.stunTimer > 0) s.setTint(0x7fc8ff);
     else if (e.burnTimer > 0) s.setTint(0xffa060);
+    else if (e.haste > 0) s.setTint(0xffc06a);
     else if (e.enraged) s.setTint(0xff7a6a);
     else if (e.vulnTimer > 0) s.setTint(0xff9a9a);
     else if (e.speedMul < 1) s.setTint(0x9fe6ff);

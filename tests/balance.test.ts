@@ -29,7 +29,8 @@ describe('balance (simulated players)', () => {
 
   it('Regular: counter-aware mixed builds can win, but not every time', () => {
     const r = wins('regular');
-    expect(r.n).toBeGreaterThanOrEqual(2);
+    // Was 2+ before boss skills; the bot never reacts to skill warnings, so bosses are harder for it now.
+    expect(r.n).toBeGreaterThanOrEqual(1);
     expect(r.n).toBeLessThan(plans.length * MAPS.length);
   });
 
