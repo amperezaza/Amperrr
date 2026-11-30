@@ -93,6 +93,9 @@ export function newSquadCode(): string {
   return s;
 }
 
+/** Wraps an already-open channel (the direct device-to-device connection). */
+export function linkOver(role: Role, code: string, channel: Channel): NetLink { return new NetLink(role, code, channel); }
+
 export async function openLink(role: Role, code: string): Promise<NetLink | null> {
   const lobby = await getLobby();
   if (!lobby) return null;

@@ -13,14 +13,16 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 
 ## Online co-op
 
-Two players on two devices defend one base together. This works on the Ironline page on claude.ai, which provides the real-time connection; the GitHub Pages site and the home-screen app stay single player.
+Two players on two devices defend one base together. It works two ways:
 
-- Both players open the claude.ai page. The partner needs Contributor access (or higher) to it, because viewers can't send moves.
-- One player taps **Online Co-op**, picks a map and difficulty, and taps **Create Squad**. The other opens Online Co-op and taps **Join** on that squad.
+- **GitHub Pages site or home-screen app:** one player taps **Online Co-op** and **Create Squad** and gets a 6-digit code; the other enters the code on the keypad and taps **Join**. The devices find each other through PeerJS's free public matchmaking server and then connect directly (WebRTC). Both need internet, and some school or office Wi-Fi blocks direct connections.
+- **Ironline page on claude.ai:** squads are listed automatically, no code needed.
+
+- On claude.ai, the partner needs Contributor access (or higher) to the page, because viewers can't send moves.
 - Lives are shared. Each player has their own cash (60% of the solo amount to start, and 60% of every reward) and their own towers. Only a tower's owner can upgrade, sell or retarget it. Relays heal every tower near them, whoever owns it. Enemies have 15% more health.
 - Either player can start waves and change speed. The menu doesn't pause an online game.
 - The host's device runs the battle, so the host should keep the page open and in front. If the partner drops out, their towers keep fighting and they can rejoin the same squad from Online Co-op.
-- To try it on one computer, run the dev server and open two tabs with `?mockroom` at the end of the address.
+- To try it on one computer, run the dev server and open two tabs with `?mockroom` at the end of the address, or run a local PeerServer and add `?peerhost=127.0.0.1:9000`.
 
 ## Tower health
 
