@@ -12,7 +12,12 @@ export interface EnemyAttack {
   /** melee: hits the tower directly; ranged: fires a shot; area: lobbed shell hurting all towers in a radius;
    *  suicide: dives at a tower and explodes, destroying itself. */
   style: 'melee' | 'ranged' | 'area' | 'suicide';
+  /** Flat damage per hit (0 for pure stunners). */
   damage: number;
+  /** Extra damage as a share of the tower's max HP (boss hits), so big towers can't just shrug them off. */
+  pct?: number;
+  /** Seconds the hit tower is stunned (can't fire). */
+  stun?: number;
   range: number;
   /** Attacks per second. */
   rate: number;
@@ -71,16 +76,16 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     split: { into: 'drone', count: 4 },
   },
   sapper: {
-    id: 'sapper', name: 'Sapper', hp: 90, speed: 55, armor: 2, reward: 10, leakDamage: 1, radius: 12, color: 0xb5652b, shape: 'sapper', tag: 'melee vs towers',
-    attack: { style: 'melee', damage: 10, range: 64, rate: 1.0, target: 'nearest' },
+    id: 'sapper', name: 'Sapper', hp: 90, speed: 55, armor: 2, reward: 10, leakDamage: 1, radius: 12, color: 0xb5652b, shape: 'sapper', tag: 'jams towers (stun)',
+    attack: { style: 'melee', damage: 0, stun: 2, range: 64, rate: 0.3, target: 'nearest' },
   },
   rocketeer: {
     id: 'rocketeer', name: 'Rocketeer', hp: 75, speed: 50, armor: 0, reward: 11, leakDamage: 1, radius: 12, color: 0x9c3b3b, shape: 'rocketeer', tag: 'rockets vs towers',
     attack: { style: 'ranged', damage: 18, range: 150, rate: 0.2, projectileSpeed: 280, target: 'valuable' },
   },
   grenadier: {
-    id: 'grenadier', name: 'Grenadier', hp: 95, speed: 48, armor: 1, reward: 12, leakDamage: 1, radius: 12, color: 0x4f6b8a, shape: 'grenadier', tag: 'grenades vs towers',
-    attack: { style: 'area', damage: 9, range: 140, rate: 0.3, radius: 50, projectileSpeed: 230, target: 'nearest' },
+    id: 'grenadier', name: 'Grenadier', hp: 95, speed: 48, armor: 1, reward: 12, leakDamage: 1, radius: 12, color: 0x4f6b8a, shape: 'grenadier', tag: 'flashbangs stun towers',
+    attack: { style: 'area', damage: 0, stun: 1.5, range: 140, rate: 0.25, radius: 55, projectileSpeed: 230, target: 'nearest' },
   },
   kamikaze: {
     id: 'kamikaze', name: 'Kamikaze Drone', hp: 30, speed: 105, armor: 0, reward: 4, leakDamage: 1, radius: 9, color: 0xd94a3b, shape: 'kamikaze', tag: 'FLYING, explodes on towers', flying: true,
@@ -98,19 +103,19 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   walker: {
     id: 'walker', name: 'Siege Walker', hp: 1200, speed: 30, armor: 5, reward: 120, leakDamage: 6, radius: 24, color: 0x6a6f5a, shape: 'walker',
     miniBoss: true, slowResist: 0.4, tag: 'MINI-BOSS, artillery',
-    attack: { style: 'area', damage: 12, range: 200, rate: 0.2, radius: 65, projectileSpeed: 220, target: 'valuable' },
+    attack: { style: 'area', damage: 4, pct: 0.1, range: 200, rate: 0.2, radius: 65, projectileSpeed: 220, target: 'valuable' },
     special: { type: 'barrage', interval: 14, count: 3, damage: 12, radius: 50, range: 260 },
   },
   warlord: {
     id: 'warlord', name: 'Warlord', hp: 1800, speed: 32, armor: 5, reward: 200, leakDamage: 10, radius: 27, color: 0x5a3b3b, shape: 'warlord',
     boss: true, slowResist: 0.5, tag: 'BOSS',
-    attack: { style: 'ranged', damage: 8, range: 170, rate: 1.0, projectileSpeed: 700, target: 'nearest' },
+    attack: { style: 'ranged', damage: 2, pct: 0.04, range: 170, rate: 1.0, projectileSpeed: 700, target: 'nearest' },
     summon: { interval: 10, into: 'raider', count: 2 },
   },
   juggernaut: {
     id: 'juggernaut', name: 'Juggernaut', hp: 6000, speed: 26, armor: 8, reward: 500, leakDamage: 15, radius: 31, color: 0x3a3f36, shape: 'juggernaut',
     boss: true, slowResist: 0.6, tag: 'BOSS, EMP', resist: { fire: 0.5, explosive: 0.25 },
-    attack: { style: 'ranged', damage: 40, range: 200, rate: 0.35, projectileSpeed: 420, target: 'valuable' },
+    attack: { style: 'ranged', damage: 10, pct: 0.15, range: 200, rate: 0.35, projectileSpeed: 420, target: 'valuable' },
     special: { type: 'emp', interval: 11, radius: 200, stun: 3, damage: 20 },
   },
 };

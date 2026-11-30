@@ -26,14 +26,68 @@ describe('enemies attacking towers', () => {
     expect(t.hp).toBeCloseTo(up - 30);
   });
 
-  it('a melee sapper damages an adjacent tower, then moves on', () => {
+  it('a melee sapper stuns an adjacent tower without damaging it, then moves on', () => {
     const w = new World(map, { waves: one('sapper') });
     const t = w.placeTower('cryo', 2, 1)!; // right next to the road, cannot kill the sapper fast
     w.startNextWave();
-    let hits = 0;
-    run(w, 25, (e) => { if (e.type === 'towerHit' && e.tower === t) hits++; });
-    expect(hits).toBeGreaterThan(0);
-    expect(t.hp).toBeLessThan(t.maxHp);
+    let stuns = 0;
+    run(w, 25, (e) => { if (e.type === 'towerStun' && e.tower === t) stuns++; });
+    expect(stuns).toBeGreaterThan(0);
+    expect(t.hp).toBe(t.maxHp);
+  });
+
+  it('a stunned tower gets a short guard so stuns cannot chain forever', () => {
+    const w = new World(map, { waves: one('sapper', 6, 1.5) });
+    const t = w.placeTower('cryo', 2, 1)!;
+    t.stats = { ...t.stats, damage: 0 };
+    w.startNextWave();
+    const times: number[] = [];
+    for (let i = 0; i < 60 * 30; i++) { w.update(1 / 60); for (const e of w.drainEvents()) if (e.type === 'towerStun' && e.tower === t) times.push(i / 60); }
+    expect(times.length).toBeGreaterThan(0);
+    for (let k = 1; k < times.length; k++) expect(times[k] - times[k - 1]).toBeGreaterThanOrEqual(4.9);
+  });
+
+  it('a Command Relay heals damaged towers near it at base level', () => {
+    const w = new World(map);
+    w.economy.gold = 9999;
+    const t = w.placeTower('rifle', 4, 4)!;
+    w.placeTower('relay', 5, 4);
+    t.hp = t.maxHp / 2;
+    for (let i = 0; i < 60 * 5; i++) w.update(1 / 60);
+    expect(t.hp).toBeGreaterThan(t.maxHp / 2 + 10);
+  });
+
+  it('on Recruit towers take no damage, but can still be stunned', () => {
+    const w = new World(map, { waves: one('rocketeer', 3, 1), difficulty: 'recruit' });
+    const t = w.placeTower('cryo', 2, 1)!;
+    w.startNextWave();
+    let shots = 0;
+    run(w, 40, (e) => { if (e.type === 'enemyAttack') shots++; });
+    expect(shots).toBeGreaterThan(0);
+    expect(t.hp).toBe(t.maxHp);
+    const w2 = new World(map, { waves: one('sapper'), difficulty: 'recruit' });
+    const t2 = w2.placeTower('cryo', 2, 1)!;
+    w2.startNextWave();
+    let stunned = false;
+    run(w2, 25, (e) => { if (e.type === 'towerStun' && e.tower === t2) stunned = true; });
+    expect(stunned).toBe(true);
+  });
+
+  it('boss hits take a share of max HP, so bigger towers lose more', () => {
+    const hitOn = (maxHp: number) => {
+      const w = new World(map, { waves: one('juggernaut') });
+      w.economy.gold = 9999;
+      const t = w.placeTower('rifle', 2, 3)!;
+      t.hp = t.maxHp = maxHp;
+      t.stats = { ...t.stats, damage: 0 };
+      w.startNextWave();
+      let first = 0;
+      run(w, 40, (e) => { if (e.type === 'towerHit' && e.tower === t && !first) first = e.damage; });
+      return first;
+    };
+    const small = hitOn(1000), big = hitOn(4000);
+    expect(small).toBeGreaterThan(0);
+    expect(big).toBeGreaterThan(small * 2);
   });
 
   it('non-attacking enemies never damage towers', () => {
@@ -45,7 +99,7 @@ describe('enemies attacking towers', () => {
   });
 
   it('destroyed towers are removed, free their tile and stop being targeted', () => {
-    const w = new World(map, { waves: one('sapper', 6, 0.3) });
+    const w = new World(map, { waves: one('rocketeer', 3, 0.5) });
     const t = w.placeTower('cryo', 2, 1)!;
     t.hp = 5;
     w.startNextWave();
@@ -61,26 +115,28 @@ describe('enemies attacking towers', () => {
   });
 
   it('enemies switch to another tower when their target is destroyed', () => {
-    const w = new World(map, { waves: one('sapper') });
+    const w = new World(map, { waves: one('rocketeer') });
     w.economy.gold = 9999;
     const a = w.placeTower('cryo', 2, 1)!;
     const b = w.placeTower('cryo', 2, 3)!;
     a.hp = 1;
     b.hp = 1000; b.maxHp = 1000;
     w.startNextWave();
-    run(w, 30);
+    run(w, 40);
     expect(a.alive).toBe(false);
     expect(b.hp).toBeLessThan(1000);
   });
 
-  it('grenadier area attacks hit several clustered towers', () => {
+  it('grenadier flashbangs stun several clustered towers', () => {
     const w = new World(map, { waves: one('grenadier') });
     w.economy.gold = 9999;
     const ts = [w.placeTower('cryo', 4, 4)!, w.placeTower('cryo', 5, 4)!, w.placeTower('cryo', 4, 3)!];
     for (const t of ts) { t.hp = t.maxHp = 5000; }
     w.startNextWave();
-    run(w, 40);
-    expect(ts.filter((t) => t.hp < t.maxHp).length).toBeGreaterThanOrEqual(2);
+    const stunned = new Set<unknown>();
+    run(w, 40, (e) => { if (e.type === 'towerStun') stunned.add(e.tower); });
+    expect(stunned.size).toBeGreaterThanOrEqual(2);
+    expect(ts.every((t) => t.hp === t.maxHp)).toBe(true);
   });
 
   it('rocketeer fires ranged shots that travel and hit', () => {
@@ -117,18 +173,6 @@ describe('enemies attacking towers', () => {
     expect(stunned).toBe(true);
   });
 
-  it('repair restores HP for cash', () => {
-    const w = new World(map);
-    const t = w.placeTower('rifle', 4, 4)!;
-    t.hp = t.maxHp / 2;
-    const cost = w.repairCost(t);
-    expect(cost).toBeGreaterThan(0);
-    const g = w.economy.gold;
-    expect(w.repairTower(t)).toBe(true);
-    expect(t.hp).toBe(t.maxHp);
-    expect(w.economy.gold).toBe(g - cost);
-    expect(w.repairTower(t)).toBe(false);
-  });
 });
 
 describe('stealth and support', () => {

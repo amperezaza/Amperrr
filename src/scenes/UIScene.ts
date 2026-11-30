@@ -47,7 +47,6 @@ export class UIScene extends Phaser.Scene {
   private infoFoot!: Phaser.GameObjects.Text;
   private hpBar!: Phaser.GameObjects.Graphics;
   private targetBtn!: Button;
-  private repairBtn!: Button;
   private sellBtn!: Button;
   private waveBtn!: Button;
   private speedBtn!: Button;
@@ -100,7 +99,6 @@ export class UIScene extends Phaser.Scene {
 
     const by = 540;
     this.targetBtn = new Button(this, X0 + 48, by, 'Target', () => this.game_.cycleTargeting(), { width: 96, height: 36, fontSize: 13, color: 0x34405f });
-    this.repairBtn = new Button(this, X0 + INNER / 2, by, 'Repair', () => this.game_.repairSelected(), { width: 96, height: 36, fontSize: 13, color: 0x2f5f7f, icon: 'icon-wrench', iconScale: 0.5 });
     this.sellBtn = new Button(this, X0 + INNER - 48, by, 'Sell', () => this.game_.sellSelected(), { width: 96, height: 36, fontSize: 13, color: 0x7a3c46 });
 
     const cy = 674;
@@ -252,7 +250,6 @@ export class UIScene extends Phaser.Scene {
     const showType = s.buildType ?? this.hoverType;
     const mine = !!sel && sel.owner === s.me;
     this.targetBtn.setVisible(mine && sel!.def.kind !== 'support');
-    this.repairBtn.setVisible(!!sel);
     this.sellBtn.setVisible(mine);
     for (const c of this.cards) for (const o of [c.bg, c.pips, c.title, c.next, c.desc, c.diff, c.cost]) o.setVisible(!!sel);
     for (const c of this.cards) { c.zone.setVisible(!!sel); if (c.zone.input) c.zone.input.enabled = !!sel; if (!sel) c.hovered = false; }
@@ -272,19 +269,17 @@ export class UIScene extends Phaser.Scene {
       if (sel.buffRange > 0) buffs.push(`+${Math.round(sel.buffRange * 100)}% range`);
       if (sel.buffArmor > 0) buffs.push(`-${Math.round(sel.buffArmor * 100)}% dmg taken`);
       if (sel.detects && !sel.stats.detect) buffs.push('sees stealth');
-      if (sel.empImmune) buffs.push('EMP-proof');
-      if (sel.stun > 0) buffs.push('EMP: disabled');
+      if (sel.empImmune) buffs.push('stun-proof');
+      if (sel.stun > 0) buffs.push('STUNNED');
       this.infoBody.setY(y + 16).setText([
         `HP ${Math.ceil(sel.hp)}/${Math.round(sel.maxHp)}  •  ${describeStats(sel.stats, sel.def.kind).join('  •  ')}`,
         buffs.length ? `Relay: ${buffs.join(', ')}` : '',
       ].filter(Boolean).join('\n'));
       for (const c of this.cards) this.drawCard(c, sel);
       this.targetBtn.setLabel(`${TARGET_LABELS[sel.mode]} (T)`);
-      const rc = w.repairCost(sel);
-      this.repairBtn.setLabel(rc > 0 ? `$${rc}` : 'Full HP').setEnabled(rc > 0 && w.economy.canAfford(rc));
       this.sellBtn.setLabel(`Sell $${w.sellValue(sel)}`);
       this.infoFoot.setText(mine ? `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Q / E buy path A / B`
-        : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Only your partner can upgrade or sell it. You can pay to repair it.`);
+        : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Only your partner can upgrade or sell it.`);
     } else if (showType) {
       const def = TOWERS[showType];
       const st = computeStats(def, [0, 0]);
@@ -320,7 +315,7 @@ export class UIScene extends Phaser.Scene {
         const warn: string[] = [];
         if (ids.some((id) => ENEMIES[id].stealth)) warn.push('! Stealth: needs detection (Marksman, Rifle Recon 2, Relay Sensor Mast).');
         if (ids.some((id) => ENEMIES[id].flying || ENEMIES[id].split)) warn.push('! Air: Mortar, Breacher and Cryo can’t hit flyers without upgrades.');
-        if (ids.some((id) => ENEMIES[id].attack)) warn.push('! Some enemies attack towers. Repair, intercept or spread out.');
+        if (ids.some((id) => ENEMIES[id].attack)) warn.push('! Some enemies hit or stun towers. Relays heal; spread out or intercept.');
         this.infoBody.setText([...(wave.hint ? [wave.hint, ''] : []), ...lines, '', ...warn, ...(w.wave === 0 ? ['', 'Pick a tower and place it near the road,', 'then press Start Wave (Space).'] : [])].join('\n'));
       }
     }
@@ -328,7 +323,7 @@ export class UIScene extends Phaser.Scene {
 
   update(_t: number, delta: number): void {
     const w = this.session.world, l = this.last;
-    // Selected tower HP changes from repairs and buffs without other events.
+    // Selected tower HP changes from healing and buffs without other events.
     this.tick += delta;
     if (this.tick > 400) { this.tick = 0; if (this.session.selected || w.wave >= w.totalWaves) this.refreshInfo(); }
     const gold = w.economy.gold, lives = w.economy.lives, wave = w.wave, canStart = w.canStartWave(), enemies = w.enemies.length;

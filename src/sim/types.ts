@@ -87,6 +87,8 @@ export interface Tower {
   empImmune: boolean;
   detects: boolean;
   interceptCd: number;
+  /** Seconds left before an enemy can stun this tower again (EMP ignores it). */
+  stunGuard: number;
 }
 
 export interface Projectile {
@@ -118,6 +120,10 @@ export interface EnemyShot {
   speed: number;
   damage: number;
   radius: number;
+  /** Share of the hit tower's max HP added to the damage. */
+  pct: number;
+  /** Seconds of stun on the towers it hits. */
+  stun: number;
   /** Enemy type that fired it. */
   src: string;
 }
@@ -138,6 +144,7 @@ export type SimEvent =
   | { type: 'towerHit'; tower: Tower; damage: number }
   | { type: 'towerDestroyed'; tower: Tower; x: number; y: number }
   | { type: 'emp'; x: number; y: number; radius: number }
+  | { type: 'towerStun'; tower: Tower; seconds: number }
   | { type: 'intercept'; tower: Tower; x: number; y: number }
   | { type: 'stun'; enemy: Enemy }
   | { type: 'barrage'; enemy: Enemy }

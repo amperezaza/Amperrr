@@ -119,10 +119,6 @@ export class World {
     return this.economy.canAfford(t.def.paths[p].tiers[t.tiers[p]].cost) ? 'ok' : 'gold';
   }
   sellValue(t: Tower): number { return Economy.refund(t.invested, t.fresh); }
-  repairCost(t: Tower): number {
-    const missing = t.maxHp - t.hp;
-    return missing <= 0.5 ? 0 : Math.max(1, Math.ceil((missing * t.invested * TOWER_COMBAT.repairCostFactor) / t.maxHp));
-  }
 
   canStartWave(): boolean { return this.status === 'playing' && (this.remote ? this.remote.canStart : this.waves.canStart()); }
   /** Gold bonus for calling the next wave now. */
@@ -141,7 +137,7 @@ export class World {
       id: this.nextId++, def, type, tiers, stats, col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
       owner: this.activePlayer, hp, maxHp: hp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested: def.cost, fresh: true,
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
-      empImmune: false, detects: stats.detect, interceptCd: 0,
+      empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0,
     };
     this.towers.push(t);
     this.towerAt.set(`${col},${row}`, t);
@@ -162,12 +158,6 @@ export class World {
     return true;
   }
 
-  repairTower(t: Tower): boolean {
-    const cost = this.repairCost(t);
-    if (this.status !== 'playing' || !t.alive || cost <= 0 || !this.economy.spend(cost)) return false;
-    t.hp = t.maxHp;
-    return true;
-  }
 
   sellTower(t: Tower): number {
     if (!t.alive || this.status !== 'playing' || t.owner !== this.activePlayer) return 0;
@@ -352,23 +342,24 @@ export class World {
     if (!t) { e.attackTimer = 0.15; return; }
     e.attackTimer = 1 / a.rate;
     e.attackAnim = 0;
-    const dmg = a.damage * e.damageMul;
+    const dmg = a.damage * e.damageMul, pct = (a.pct ?? 0) * e.damageMul, stun = a.stun ?? 0;
     this.events.push({ type: 'enemyAttack', enemy: e, tower: t, style: a.style });
     switch (a.style) {
       case 'melee':
-        this.damageTower(t, dmg, e.def.id);
+        this.stunTower(t, stun);
+        this.damageTower(t, dmg, e.def.id, pct);
         if (t.stats.thorns > 0) this.applyDamage(e, t.stats.thorns, t.alive ? t : null);
         break;
       case 'ranged':
-        this.fireShot(e.x, e.y, t, a.damage >= 18 ? 'rocket' : 'bullet', a.projectileSpeed ?? 400, dmg, 0, e.def.id);
+        this.fireShot(e.x, e.y, t, a.damage >= 18 || pct >= 0.1 ? 'rocket' : 'bullet', a.projectileSpeed ?? 400, dmg, 0, e.def.id, pct, stun);
         break;
       case 'area':
-        this.fireShot(e.x, e.y, t, 'grenade', a.projectileSpeed ?? 250, dmg, a.radius ?? 60, e.def.id);
+        this.fireShot(e.x, e.y, t, 'grenade', a.projectileSpeed ?? 250, dmg, a.radius ?? 60, e.def.id, pct, stun);
         break;
       case 'suicide':
         // Dives onto the tower and detonates; no bounty for the player.
         this.events.push({ type: 'shotImpact', x: t.x, y: t.y, radius: a.radius ?? 60, style: 'suicide' });
-        this.damageTowersAround(t.x, t.y, a.radius ?? 60, dmg, e.def.id);
+        this.damageTowersAround(t.x, t.y, a.radius ?? 60, dmg, e.def.id, pct, stun);
         this.removeEnemy(e);
         break;
     }
@@ -392,7 +383,7 @@ export class World {
       for (const t of this.towers) {
         if (!t.alive || (t.x - e.x) ** 2 + (t.y - e.y) ** 2 > sp.radius * sp.radius) continue;
         any = true;
-        if (!t.empImmune) t.stun = Math.max(t.stun, sp.stun);
+        this.stunTower(t, sp.stun, true);
         this.damageTower(t, sp.damage * e.damageMul, e.def.id);
       }
       if (any) this.events.push({ type: 'emp', x: e.x, y: e.y, radius: sp.radius });
@@ -400,7 +391,7 @@ export class World {
     }
   }
 
-  private fireShot(x: number, y: number, t: Tower, style: EnemyShot['style'], speed: number, damage: number, radius: number, src: string): void {
+  private fireShot(x: number, y: number, t: Tower, style: EnemyShot['style'], speed: number, damage: number, radius: number, src: string, pct = 0, stun = 0): void {
     const s = this.shotPool.pop() ?? ({} as EnemyShot);
     s.id = this.nextId++;
     s.alive = true;
@@ -413,6 +404,8 @@ export class World {
     s.speed = speed;
     s.damage = damage;
     s.radius = radius;
+    s.pct = pct;
+    s.stun = stun;
     s.src = src;
     this.enemyShots.push(s);
   }
@@ -426,20 +419,33 @@ export class World {
       s.alive = false;
       s.x = s.tx; s.y = s.ty;
       this.events.push({ type: 'shotImpact', x: s.tx, y: s.ty, radius: s.radius, style: s.style });
-      if (s.radius > 0) this.damageTowersAround(s.tx, s.ty, s.radius, s.damage, s.src);
-      else if (s.target && s.target.alive) this.damageTower(s.target, s.damage, s.src);
+      if (s.radius > 0) this.damageTowersAround(s.tx, s.ty, s.radius, s.damage, s.src, s.pct, s.stun);
+      else if (s.target && s.target.alive) { this.stunTower(s.target, s.stun); this.damageTower(s.target, s.damage, s.src, s.pct); }
     }
   }
 
-  private damageTowersAround(x: number, y: number, radius: number, dmg: number, src: string): void {
+  private damageTowersAround(x: number, y: number, radius: number, dmg: number, src: string, pct = 0, stun = 0): void {
     // Copy: destroying a tower mutates the list.
     for (const t of this.towers.slice()) {
-      if (t.alive && (t.x - x) ** 2 + (t.y - y) ** 2 <= (radius + TILE * 0.2) ** 2) this.damageTower(t, dmg, src);
+      if (t.alive && (t.x - x) ** 2 + (t.y - y) ** 2 <= (radius + TILE * 0.2) ** 2) { this.stunTower(t, stun); this.damageTower(t, dmg, src, pct); }
     }
   }
 
-  private damageTower(t: Tower, dmg: number, src = '?'): void {
-    if (!t.alive || dmg <= 0) return;
+  /**
+   * Stuns a tower (it can't fire). Towers under a Hardened Grid relay are immune, and after a stun
+   * a tower can't be stunned again by enemy attacks for a short while, so stuns can't chain forever.
+   * Boss EMPs (`force`) ignore that guard.
+   */
+  private stunTower(t: Tower, seconds: number, force = false): void {
+    if (!t.alive || seconds <= 0 || t.empImmune || (!force && t.stunGuard > 0)) return;
+    if (t.stun < seconds) { t.stun = seconds; this.events.push({ type: 'towerStun', tower: t, seconds }); }
+    t.stunGuard = Math.max(t.stunGuard, seconds + TOWER_COMBAT.stunGuard);
+  }
+
+  private damageTower(t: Tower, dmg: number, src = '?', pct = 0): void {
+    if (!t.alive || !this.difficulty.towerDamage) return;
+    dmg += pct * t.maxHp;
+    if (dmg <= 0) return;
     dmg *= 1 - Math.min(0.6, t.stats.armor + t.buffArmor);
     this.towerDamageBy[src] = (this.towerDamageBy[src] ?? 0) + Math.min(dmg, t.hp);
     t.hp -= dmg;
@@ -506,6 +512,7 @@ export class World {
     for (const t of this.towers) {
       const s = t.stats;
       t.lastHit += dt;
+      if (t.stunGuard > 0) t.stunGuard -= dt;
       if (t.stun > 0) { t.stun -= dt; t.spin = 0; continue; }
       const range = this.range(t);
       if (s.intercept > 0) this.intercept(t, range, dt);

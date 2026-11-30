@@ -274,9 +274,9 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     ],
   },
   relay: {
-    id: 'relay', name: 'Command Relay', role: 'Support', strong: 'Boosts and repairs nearby towers', weak: 'No attack of its own',
+    id: 'relay', name: 'Command Relay', role: 'Support', strong: 'Boosts and heals nearby towers', weak: 'No attack of its own',
     kind: 'support', color: 0x4a7fb5, accent: 0xbfe0ff, cost: 150, defaultTargeting: 'first',
-    base: { hp: 150, range: 130, auraRadius: 130, auraDamage: 0.15, auraRepair: 1 },
+    base: { hp: 150, range: 130, auraRadius: 130, auraDamage: 0.15, auraRepair: 3 },
     paths: [
       { name: 'Logistics', blurb: 'Make every gun better', tiers: [
         up('Ammo Supply', 85, 'Nearby towers fire 10% faster.', { add: { auraRate: 0.1 } }),
@@ -285,10 +285,10 @@ export const TOWERS: Record<TowerId, TowerDef> = {
         up('Command Post', 800, 'Nearby towers +15% damage and +10% rate more.', { add: { auraDamage: 0.15, auraRate: 0.1 } }),
       ] },
       { name: 'Engineering', blurb: 'Keep the line standing', tiers: [
-        up('Repair Crew', 70, 'Repairs 3 more HP/s.', { add: { auraRepair: 3 } }),
+        up('Repair Crew', 70, 'Heals 4 more HP/s.', { add: { auraRepair: 4 } }),
         up('Sensor Mast', 110, 'Nearby towers can see stealth.', { set: { auraDetect: true } }),
         up('Field Armor', 300, 'Nearby towers take 25% less damage.', { add: { auraArmor: 0.25 } }),
-        up('Hardened Grid', 600, 'Nearby towers are immune to EMP; +6 HP/s repair.', { set: { auraEmpImmune: true }, add: { auraRepair: 6 } }),
+        up('Hardened Grid', 600, 'Nearby towers can’t be stunned; heals 6 more HP/s.', { set: { auraEmpImmune: true }, add: { auraRepair: 6 } }),
       ] },
     ],
   },

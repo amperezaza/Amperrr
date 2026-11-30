@@ -203,7 +203,7 @@ describe('crowd control', () => {
 
   it('disarm (Tesla Disruptor) stops enemies attacking towers', () => {
     const atk = (disarm: boolean) => {
-      const { w, e } = setup('sapper');
+      const { w, e } = setup('rocketeer');
       e.hp = e.maxHp = 1e6;
       const victim = tower(w, 'cryo', [0, 0], 2, 1);
       const tesla = tower(w, 'tesla', [0, 2], 14, 6);
@@ -211,7 +211,7 @@ describe('crowd control', () => {
       for (let i = 0; i < 600; i++) {
         if (disarm) internals(w).hit(e, 0.001, tesla);
         w.update(1 / 60);
-        for (const ev of w.drainEvents()) if (ev.type === 'towerHit' && ev.tower === victim) hits++;
+        for (const ev of w.drainEvents()) if (ev.type === 'enemyAttack' && ev.tower === victim) hits++;
       }
       return hits;
     };
@@ -242,11 +242,11 @@ describe('tower defence', () => {
   });
 
   it('Draw Fire (Breacher B3) makes attackers target it first', () => {
-    const { w, e } = setup('sapper');
+    const { w, e } = setup('rocketeer');
     e.hp = e.maxHp = 1e6;
     const bait = tower(w, 'breacher', [0, 3], 2, 3);
-    const other = tower(w, 'cryo', [0, 0], 2, 1); // closer to where the sapper arrives
-    run(w, 12);
+    const other = tower(w, 'cryo', [0, 0], 2, 1); // closer to where the rocketeer arrives
+    run(w, 20);
     expect(bait.hp).toBeLessThan(bait.maxHp);
     expect(other.hp).toBe(other.maxHp);
   });

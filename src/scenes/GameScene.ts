@@ -125,7 +125,6 @@ export class GameScene extends Phaser.Scene {
         }
         case 'up': if (tower && (c.p === 0 || c.p === 1) && w.canUpgrade(tower, c.p) === 'ok') { w.upgradeTower(tower, c.p); this.fx.ring(tower.x, tower.y, 40, 0x5ec8ff, 400); if (s.selected === tower) s.emit('select', tower); } break;
         case 'sell': if (tower) { w.sellTower(tower); if (s.selected === tower) s.select(null); this.drawGrid(); } break;
-        case 'repair': if (tower) w.repairTower(tower); break;
         case 'target': if (tower && TARGET_MODES.includes(c.m as TargetMode)) w.setTargeting(tower, c.m as TargetMode); break;
         case 'wave': this.startWave(); break;
         case 'speed': s.setSpeedIndex(Number(c.v)); break;
@@ -229,7 +228,6 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-DELETE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-BACKSPACE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-T', () => { if (s.selected) this.cycleTargeting(); });
-    kb.on('keydown-R', () => { if (s.selected) this.repairSelected(); });
     this.game.events.on(Phaser.Core.Events.BLUR, this.autoPause, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, this.autoPause, this));
   }
@@ -293,18 +291,6 @@ export class GameScene extends Phaser.Scene {
     this.drawGrid();
   }
 
-  repairSelected(): void {
-    const s = this.session, t = s.selected;
-    if (!t) return;
-    const ok = s.isGuest ? s.world.repairCost(t) > 0 && s.world.economy.canAfford(s.world.repairCost(t)) : s.world.repairTower(t);
-    if (ok && s.isGuest) this.sendCmd({ c: 'repair', id: t.id });
-    if (ok) {
-      sfx.play('upgrade');
-      this.fx.ring(t.x, t.y, 36, 0x5ec8ff, 350);
-      this.fx.sparks(t.x, t.y, 0x5ec8ff, 10);
-      s.emit('select', t);
-    } else sfx.play('error');
-  }
 
   cycleTargeting(): void {
     const s = this.session, t = s.selected;
@@ -385,6 +371,12 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'stun':
         fx.ring(e.enemy.x, e.enemy.y, e.enemy.def.radius + 10, 0x9fd8ff, 260);
+        break;
+      case 'towerStun':
+        fx.ring(e.tower.x, e.tower.y, 30, 0xfff1a8, 300);
+        fx.sparks(e.tower.x, e.tower.y - 10, 0xfff1a8, 5);
+        fx.floatText(e.tower.x, e.tower.y - 30, 'STUNNED', '#fff1a8', 12);
+        if (this.session.selected === e.tower) this.session.emit('select', e.tower);
         break;
       case 'chain':
         if (e.tower.type === 'marksman') { fx.lightning(e.points, 0xfff1a8); break; }

@@ -6,7 +6,7 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 
 - Pick a tower in the side panel (or press 1 to 0) and click open ground to build. On touch screens, tap once to preview and tap again to build.
 - Select a tower to see its stats and its two upgrade paths. Click a path card (or press Q for path A, E for path B) to buy the next tier. On touch screens, tap the card once to arm it and again to buy.
-- R repairs, T changes targeting, Delete sells. Towers sold before the next wave starts are refunded in full.
+- T changes targeting, Delete sells. Towers sold before the next wave starts are refunded in full.
 - Start each wave with Space. Calling the next wave while enemies are still on the field earns bonus cash.
 - F changes game speed (1x, 2x, 3x). Esc or P pauses.
 - Survive 20 waves on Recruit, Regular or Veteran difficulty.
@@ -17,10 +17,17 @@ Two players on two devices defend one base together. This works on the Ironline 
 
 - Both players open the claude.ai page. The partner needs Contributor access (or higher) to it, because viewers can't send moves.
 - One player taps **Online Co-op**, picks a map and difficulty, and taps **Create Squad**. The other opens Online Co-op and taps **Join** on that squad.
-- Lives are shared. Each player has their own cash (60% of the solo amount to start, and 60% of every reward) and their own towers. Only a tower's owner can upgrade, sell or retarget it; either player can pay to repair any tower. Enemies have 15% more health.
+- Lives are shared. Each player has their own cash (60% of the solo amount to start, and 60% of every reward) and their own towers. Only a tower's owner can upgrade, sell or retarget it. Relays heal every tower near them, whoever owns it. Enemies have 15% more health.
 - Either player can start waves and change speed. The menu doesn't pause an online game.
 - The host's device runs the battle, so the host should keep the page open and in front. If the partner drops out, their towers keep fighting and they can rejoin the same squad from Online Co-op.
 - To try it on one computer, run the dev server and open two tabs with `?mockroom` at the end of the address.
+
+## Tower health
+
+- On **Recruit**, towers can't be damaged or destroyed. On Regular and Veteran they can.
+- Most enemies ignore towers. Sappers jam towers in melee and Grenadiers throw flashbangs: both **stun** (the tower stops firing) but do no damage. After a stun, a tower can't be stunned again by those attacks for 3 seconds.
+- Rocketeers, Gunships and Kamikaze drones damage towers. Boss hits also take a share of the tower's max HP, so big towers feel them too. The Juggernaut's EMP stuns everything nearby regardless.
+- There is no repair button. Command Relays heal nearby towers (3 HP/s at base, more with Engineering), and the Breacher's Fortress heals itself.
 
 ## Upgrade paths
 
@@ -36,7 +43,7 @@ Every tower has exactly two paths with four tiers each. Both paths can reach tie
 | Cryo Emitter | Slows (ground) | Deep Freeze: stronger slows, freezes | Brittle: splash, armor shred, shatter mark, hits air |
 | Tesla Coil | Chain lightning, hits air | Overcharge: more arcs, stun | Capacitor: disarm, bonus vs slowed, single ion lance |
 | Flak Battery | Anti-air only | Flak Burst: splash, rate, 3 targets | Dual-Purpose: hits ground, shoots down shells, radar |
-| Command Relay | Support aura | Logistics: rate, damage and range buffs | Engineering: repair, stealth detection, armor, EMP-proof |
+| Command Relay | Support aura | Logistics: rate, damage and range buffs | Engineering: healing, stealth detection, armor, stun-proof |
 | Railgun | Expensive line piercer | Capacitor Bank: damage, boss damage | Targeting Suite: detection, hits air, slow, twin beams |
 
 All upgrades are data in `src/config/towers.ts` (add / multiply / set on stats). The simulation has no per-tower upgrade code.
@@ -50,7 +57,7 @@ All upgrades are data in `src/config/towers.ts` (add / multiply / set on stats).
 | Armor | Bulwark APC, Gunship, bosses | Armor pierce (Marksman, Railgun, Rifle AP, Tungsten), shred (Shrapnel, Brittle Frost), burn |
 | Resistances | Shock Trooper (energy), Brute (cold), Juggernaut (fire, explosive) | Mix damage types |
 | Speed | Raider | Slows, Gatling, Tesla, knockback |
-| Tower attackers | Sapper, Rocketeer, Grenadier, Kamikaze, Gunship, Siege Walker | Repair, Draw Fire decoy, Disruptor disarm, Interceptor, Field Armor |
+| Tower attackers | Sapper, Rocketeer, Grenadier, Kamikaze, Gunship, Siege Walker | Relay healing, Draw Fire decoy, Disruptor disarm, Interceptor, Field Armor, Hardened Grid (stun-proof) |
 | Bosses | Siege Walker, Warlord, Juggernaut (EMP) | Executioner, Annihilator, Hardened Grid relays |
 
 Veteran adds elite squads to every wave (new enemy types and tower attackers, not just more health).

@@ -45,7 +45,7 @@ export class MenuScene extends Phaser.Scene {
       new Button(this, cx, 496, 'How to Play', () => this.showHelp(), { width: 280, height: 54 }),
       new Button(this, cx, 560, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 280, height: 54 }),
     ]);
-    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-0 towers • Space wave • F speed • Q/E upgrade path A/B • T target • R repair • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
+    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-0 towers • Space wave • F speed • Q/E upgrade path A/B • T target • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
   }
 
   private showMaps(): void {
@@ -94,7 +94,7 @@ export class MenuScene extends Phaser.Scene {
       'Every tower has two upgrade paths of 4 tiers. Both can reach tier 2, but only one can go higher: choose a specialty.',
       'No tower beats everything. Flyers need anti-air, Ghosts need detection, armor needs piercing or shred,',
       'Shock Troopers shrug off Tesla, and some enemies attack your towers. Read the wave preview and build counters.',
-      'Combine roles: slows and marks boost other towers, Relays buff, repair and reveal stealth nearby.',
+      'Combine roles: slows and marks boost other towers. Relays buff, heal and reveal stealth nearby.',
       'Bosses: Siege Walker (waves 7, 13, 15), Warlord (10) and the Juggernaut (20), whose EMP disables towers.',
     ];
     this.page.add(text(this, x + 24, 306, lines.map((l) => `•  ${l}`).join('\n'), 17, COLORS.text, { lineSpacing: 8, wordWrap: { width: w - 48 } }));

@@ -56,6 +56,7 @@ export function encodeEvents(events: SimEvent[]): Record<string, unknown>[] {
       case 'barrage': out.push({ y: 'barrage', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
       case 'intercept': out.push({ y: 'intercept', t: e.tower.id, x: r1(e.x), z: r1(e.y) }); break;
       case 'stun': out.push({ y: 'stun', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
+      case 'towerStun': out.push({ y: 'towerStun', t: e.tower.id, s: r1(e.seconds) }); break;
       case 'waveStart': out.push({ y: 'waveStart', w: e.wave, e: e.early, ti: e.title ?? '' }); break;
       case 'waveCleared': out.push({ y: 'waveCleared', w: e.wave, b: e.bonus }); break;
       case 'victory': case 'defeat': out.push({ y: e.type }); break;
@@ -142,7 +143,7 @@ export class Mirror {
         t = {
           id, def, type, owner, tiers: [a, b], stats: computeStats(def, [a, b]), col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
           hp, maxHp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested, fresh: !!fresh, angle: angle / 100,
-          kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0,
+          kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0,
         };
         w.towers.push(t);
         towerAt.set(`${col},${row}`, t);
@@ -211,7 +212,7 @@ export class Mirror {
     const next: EnemyShot[] = [];
     for (const [id, st, x, y, sx, sy, tx, ty] of rows) {
       let s = byId.get(id);
-      if (!s) s = { id, alive: true, style: SHOT_STYLES[st], x, y, sx, sy, tx, ty, target: null, speed: 0, damage: 0, radius: 0, src: '' };
+      if (!s) s = { id, alive: true, style: SHOT_STYLES[st], x, y, sx, sy, tx, ty, target: null, speed: 0, damage: 0, radius: 0, pct: 0, stun: 0, src: '' };
       byId.delete(id);
       this.goals.set(s, { x, y });
       next.push(s);
@@ -246,6 +247,7 @@ export class Mirror {
         case 'towerDestroyed': out.push({ type: 'towerDestroyed', tower: t ?? ({ id: -1, x: num(v.x), y: num(v.z) } as Tower), x: num(v.x), y: num(v.z) }); break;
         case 'emp': out.push({ type: 'emp', x: num(v.x), y: num(v.z), radius: num(v.r) }); break;
         case 'intercept': if (t) out.push({ type: 'intercept', tower: t, x: num(v.x), y: num(v.z) }); break;
+        case 'towerStun': if (t) out.push({ type: 'towerStun', tower: t, seconds: num(v.s) }); break;
         case 'waveStart': out.push({ type: 'waveStart', wave: num(v.w), early: num(v.e), title: String(v.ti ?? '') || undefined }); break;
         case 'waveCleared': out.push({ type: 'waveCleared', wave: num(v.w), bonus: num(v.b) }); break;
         case 'victory': out.push({ type: 'victory' }); break;

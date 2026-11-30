@@ -49,6 +49,8 @@ export function waveHpScale(wave: number): number {
 export type DifficultyId = 'recruit' | 'regular' | 'veteran';
 export interface Difficulty {
   id: DifficultyId; name: string; blurb: string; enemyHp: number; enemyDamage: number; startCash: number; lives: number;
+  /** false: towers can't be damaged or destroyed (stuns still happen). */
+  towerDamage: boolean;
   /** Multiplier on enemy counts per group, and on bounties. */
   countMul: number;
   rewardMul: number;
@@ -58,9 +60,9 @@ export interface Difficulty {
 
 /** Difficulty modes. Each map remembers its best stars per difficulty. */
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
-  recruit: { id: 'recruit', name: 'Recruit', blurb: 'Smaller waves, more cash and lives.', enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false },
-  regular: { id: 'regular', name: 'Regular', blurb: 'The intended challenge. Plan your counters.', enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false },
-  veteran: { id: 'veteran', name: 'Veteran', blurb: 'Extra elite squads every wave, harder hits, less cash. 10 lives.', enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true },
+  recruit: { id: 'recruit', name: 'Recruit', blurb: 'Smaller waves, more cash and lives. Towers can’t be destroyed.', towerDamage: false, enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false },
+  regular: { id: 'regular', name: 'Regular', blurb: 'The intended challenge. Plan your counters.', towerDamage: true, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false },
+  veteran: { id: 'veteran', name: 'Veteran', blurb: 'Extra elite squads every wave, harder hits, less cash. 10 lives.', towerDamage: true, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true },
 };
 export const DIFFICULTY_ORDER: DifficultyId[] = ['recruit', 'regular', 'veteran'];
 
@@ -68,13 +70,13 @@ export const TOWER_COMBAT = {
   /** Global multiplier on every tower's HP from towers.ts. */
   towerHpMul: 1.4,
   /** Each upgrade tier adds this fraction of base HP. */
+  /** Seconds after a stun ends during which enemy attacks can't stun the tower again. */
+  stunGuard: 3,
   hpPerTier: 0.15,
   /** Global multiplier on all enemy damage to towers. */
   enemyDamageMul: 0.7,
   /** Enemy attack damage multiplier for a 1-based wave number (bosses excluded). */
   waveDamageScale: (wave: number) => 1 + 0.03 * (wave - 1),
-  /** Cash per HP point repaired, as a fraction of the tower's invested cash per max HP. */
-  repairCostFactor: 0.35,
   /** Seconds a tower flashes after being hit (render only). */
   hitFlash: 0.12,
 };

@@ -72,13 +72,14 @@ export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowe
   const counters = (): boolean => {
     const waves = w.waves.waves;
     const look = [waves[w.wave], waves[w.wave + 1]].filter(Boolean);
-    let stealth = 0, air = 0, armored = 0, boss = false, bigBoss = false;
+    let stealth = 0, air = 0, armored = 0, boss = false, bigBoss = false, attackers = 0;
     for (const wd of look) for (const g of wd.groups) {
       const e = ENEMIES[g.enemy];
       if (e.stealth) stealth += g.count;
       if (e.flying || e.split) air += g.count * (e.split ? e.split.count : 1);
       if (e.armor >= 3) armored += g.count;
       if (e.boss || e.miniBoss) boss = true;
+      if (e.attack) attackers += g.count;
       if (e.boss && e.hp >= 5000) bigBoss = true;
     }
     const fighters = w.towers.filter((t) => t.def.kind !== 'support');
@@ -93,6 +94,12 @@ export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowe
       if (r !== null) return r;
       return build('marksman', 0);
     }
+    // Enemies that hit or stun towers: keep a healing Relay near the guns.
+    if (attackers >= 3 && fighters.length >= 5) {
+      const relays = w.towers.filter((t) => t.type === 'relay');
+      const healed = fighters.filter((f) => relays.some((r) => (r.x - f.x) ** 2 + (r.y - f.y) ** 2 <= r.stats.auraRadius ** 2)).length / fighters.length;
+      if (healed < 0.4 && relays.length < 3) return build('relay', 1);
+    }
     if (boss) {
       const r = buyUp(fighters.find((t) => t.type === 'marksman' && t.tiers[0] < (bigBoss ? 4 : 2)), 0);
       if (r !== null) return r;
@@ -101,7 +108,6 @@ export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowe
     return true;
   };
   const spend = () => {
-    if (upgrade) for (const t of w.towers) if (t.hp < t.maxHp * (smart ? 0.65 : 0.5) && w.repairCost(t) <= w.economy.gold) w.repairTower(t);
     if (smart) for (let guard = 0; guard < 10; guard++) { const before = w.economy.gold; if (!counters()) return; if (w.economy.gold === before) break; }
     for (let guard = 0; guard < 50; guard++) {
       const [type, path] = parse(plan[next % plan.length]);
