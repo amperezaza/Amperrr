@@ -17,12 +17,16 @@ export interface Meta {
 
 // ------------------------------------------------------------------ towers, perks, coins
 
-/** Towers you start with: enough to answer air, stealth and armor. */
-export const STARTER_TOWERS: TowerId[] = ['rifle', 'mortar', 'marksman', 'cryo', 'flak'];
+/** New players start with the Rifle only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), so it can win Recruit alone. */
+export const STARTER_TOWERS: TowerId[] = ['rifle'];
 /** Coin price of each locked tower (or reach its rank to get it free). */
-export const TOWER_PRICES: Partial<Record<TowerId, number>> = { gatling: 150, breacher: 150, depot: 200, tesla: 250, relay: 300, garage: 350, railgun: 600 };
+export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
+  mortar: 80, flak: 100, marksman: 120, cryo: 100, depot: 200, gatling: 180, breacher: 180, tesla: 250, garage: 350, relay: 300, railgun: 600,
+};
 /** Rank at which each locked tower unlocks for free. */
-export const TOWER_RANKS: Partial<Record<TowerId, number>> = { depot: 2, gatling: 3, breacher: 4, tesla: 6, garage: 7, relay: 8, railgun: 12 };
+export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
+  mortar: 2, flak: 3, marksman: 3, cryo: 4, depot: 5, gatling: 6, breacher: 6, tesla: 8, garage: 9, relay: 10, railgun: 12,
+};
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;
 /** Loadout size, and the rank that adds a sixth slot. */
@@ -71,14 +75,14 @@ export function xpFor(diff: DifficultyId, waves: number, won: boolean, online: b
 // ------------------------------------------------------------------ daily quests
 
 export type QuestKind = 'win' | 'waves' | 'kills' | 'air' | 'boss' | 'damage' | 'build' | 'coop';
-const QUEST_POOL: { kind: QuestKind; make: (r: () => number) => Omit<Quest, 'progress' | 'done'> }[] = [
+const QUEST_POOL: { kind: QuestKind; make: (r: () => number, owned: TowerId[]) => Omit<Quest, 'progress' | 'done'> }[] = [
   { kind: 'win', make: (r) => { const d = r() < 0.5 ? 'regular' : 'any'; return { kind: 'win', target: 1, arg: d, reward: d === 'regular' ? 120 : 70, xp: 60 }; } },
   { kind: 'waves', make: (r) => { const n = [25, 40, 60][Math.floor(r() * 3)]; return { kind: 'waves', target: n, reward: 40 + n, xp: n }; } },
   { kind: 'kills', make: (r) => { const n = [150, 300, 500][Math.floor(r() * 3)]; return { kind: 'kills', target: n, reward: 30 + n / 5, xp: n / 5 }; } },
   { kind: 'air', make: (r) => { const n = [40, 80][Math.floor(r() * 2)]; return { kind: 'air', target: n, reward: 50 + n / 2, xp: 30 }; } },
   { kind: 'boss', make: () => ({ kind: 'boss', target: 2, reward: 90, xp: 50 }) },
-  { kind: 'damage', make: (r) => { const pool = TOWER_ORDER.filter((id) => TOWERS[id].kind !== 'support' && TOWERS[id].kind !== 'income'); const t = pool[Math.floor(r() * pool.length)]; return { kind: 'damage', target: 20000, arg: t, reward: 80, xp: 40 }; } },
-  { kind: 'build', make: (r) => { const t = TOWER_ORDER[Math.floor(r() * TOWER_ORDER.length)]; return { kind: 'build', target: 6, arg: t, reward: 50, xp: 30 }; } },
+  { kind: 'damage', make: (r, owned) => { const fighters = owned.filter((id) => TOWERS[id].kind !== 'support' && TOWERS[id].kind !== 'income'); const pool = fighters.length ? fighters : ['rifle' as TowerId]; const t = pool[Math.floor(r() * pool.length)]; return { kind: 'damage', target: 20000, arg: t, reward: 80, xp: 40 }; } },
+  { kind: 'build', make: (r, owned) => { const pool = owned.length ? owned : ['rifle' as TowerId]; const t = pool[Math.floor(r() * pool.length)]; return { kind: 'build', target: 6, arg: t, reward: 50, xp: 30 }; } },
   { kind: 'coop', make: () => ({ kind: 'coop', target: 1, reward: 100, xp: 60 }) },
 ];
 
@@ -101,7 +105,7 @@ export function today(now = new Date()): string {
 }
 
 /** Three different quests for a day, the same on every refresh of that day. */
-export function questsFor(day: string): Quest[] {
+export function questsFor(day: string, owned: TowerId[] = TOWER_ORDER): Quest[] {
   let seed = 0;
   for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
@@ -109,7 +113,7 @@ export function questsFor(day: string): Quest[] {
   const out: Quest[] = [];
   while (out.length < 3) {
     const pick = pool.splice(Math.floor(r() * pool.length), 1)[0];
-    out.push({ ...pick.make(r), progress: 0, done: false });
+    out.push({ ...pick.make(r, owned), progress: 0, done: false });
   }
   return out.map((q) => ({ ...q, reward: Math.round(q.reward), xp: Math.round(q.xp) }));
 }
@@ -117,7 +121,7 @@ export function questsFor(day: string): Quest[] {
 /** Makes sure today's quests are loaded; yesterday's unfinished ones are replaced. */
 export function refreshQuests(now = new Date()): Quest[] {
   const d = today(now);
-  if (meta.quests.day !== d) { meta.quests = { day: d, list: questsFor(d) }; saveMeta(); }
+  if (meta.quests.day !== d) { meta.quests = { day: d, list: questsFor(d, TOWER_ORDER.filter(isUnlocked)) }; saveMeta(); }
   return meta.quests.list;
 }
 
@@ -158,7 +162,7 @@ export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
   const rankAfter = rank();
   let rankCoins = 0;
   for (let k = rankBefore + 1; k <= rankAfter; k++) rankCoins += rankReward(k);
-  if (rankAfter >= EXTRA_SLOT_RANK && rankBefore < EXTRA_SLOT_RANK) fillLoadout();
+  if (rankAfter > rankBefore) fillLoadout();
   addCoins(coins + rankCoins);
   saveMeta();
   return { coins, xp, rankBefore, rankAfter, rankCoins, questsDone };
@@ -174,12 +178,14 @@ function load(): Meta {
     if (!raw) return fresh;
     const m = JSON.parse(raw) as Partial<Meta>;
     const valid = (ids: unknown) => (Array.isArray(ids) ? ids : []).filter((id): id is TowerId => typeof id === 'string' && id in TOWERS);
+    const unlocked = Array.from(new Set([...STARTER_TOWERS, ...valid(m.unlocked)]));
     const quests = m.quests && typeof m.quests.day === 'string' && Array.isArray(m.quests.list) ? m.quests : fresh.quests;
     return {
       coins: Math.max(0, Number(m.coins) || 0), earned: Math.max(0, Number(m.earned) || 0), xp: Math.max(0, Number(m.xp) || 0), matches: Math.max(0, Number(m.matches) || 0),
-      unlocked: Array.from(new Set([...STARTER_TOWERS, ...valid(m.unlocked)])),
+      unlocked,
       perks: { cash: Math.min(3, Number(m.perks?.cash) || 0), armor: Math.min(3, Number(m.perks?.armor) || 0) },
-      loadout: valid(m.loadout).length ? Array.from(new Set(valid(m.loadout))) : [...STARTER_TOWERS],
+      // Saves from before loadouts: take the first owned towers.
+      loadout: valid(m.loadout).length ? Array.from(new Set(valid(m.loadout))) : TOWER_ORDER.filter((id) => unlocked.includes(id)).slice(0, LOADOUT_SLOTS),
       quests,
     };
   } catch { return fresh; }
@@ -194,7 +200,10 @@ export function addCoins(n: number): void { if (n > 0) { meta.coins += n; meta.e
 export function buyTower(id: TowerId): boolean {
   const price = TOWER_PRICES[id];
   if (price === undefined || isUnlocked(id) || meta.coins < price) return false;
-  meta.coins -= price; meta.unlocked.push(id); saveMeta();
+  meta.coins -= price; meta.unlocked.push(id);
+  const cur = loadout();
+  if (cur.length < loadoutSlots()) meta.loadout = [...cur, id].sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b));
+  saveMeta();
   return true;
 }
 
@@ -229,10 +238,11 @@ export function toggleLoadout(id: TowerId): boolean {
   return true;
 }
 
+/** Puts newly unlocked towers into free loadout slots. */
 function fillLoadout(): void {
-  const cur = loadout();
-  const extra = TOWER_ORDER.find((id) => isUnlocked(id) && !cur.includes(id));
-  if (extra && cur.length < loadoutSlots()) meta.loadout = [...cur, extra].sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b));
+  let cur = loadout();
+  for (const id of TOWER_ORDER) if (cur.length < loadoutSlots() && isUnlocked(id) && !cur.includes(id)) cur = [...cur, id];
+  meta.loadout = cur.sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b));
 }
 
 /** Veteran opens at a rank; the others are always open. */

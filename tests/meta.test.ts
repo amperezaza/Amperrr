@@ -78,27 +78,35 @@ describe('rank, quests and loadout', () => {
     const again = recordMatch(report(), now);
     expect(again.questsDone).toHaveLength(0);
   });
-  it('rank unlocks towers and Veteran, and the loadout holds 5 (6 at rank 10)', () => {
+  it('new players start with the Rifle; rank unlocks towers and Veteran; the loadout holds 5 (6 at rank 10)', () => {
     meta.xp = 0; meta.unlocked = [...STARTER_TOWERS]; meta.loadout = [...STARTER_TOWERS];
-    expect(isUnlocked('gatling')).toBe(false);
+    expect(STARTER_TOWERS).toEqual(['rifle']);
+    expect(isUnlocked('mortar')).toBe(false);
     expect(modeOpen('veteran')).toBe(false);
     expect(openDifficulty('veteran')).toBe('regular');
-    expect(loadout()).toEqual(STARTER_TOWERS);
-    expect(toggleLoadout('gatling')).toBe(false); // locked
+    expect(loadout()).toEqual(['rifle']);
+    expect(toggleLoadout('mortar')).toBe(false); // locked
+    expect(toggleLoadout('rifle')).toBe(false); // never empty
     let xp = 0; for (let r = 1; r < VETERAN_RANK; r++) xp += xpToNext(r);
     meta.xp = xp;
-    expect(isUnlocked('gatling')).toBe(true);
+    for (const id of ['mortar', 'flak', 'marksman', 'cryo', 'depot'] as const) expect(isUnlocked(id)).toBe(true);
+    expect(isUnlocked('gatling')).toBe(false);
     expect(modeOpen('veteran')).toBe(true);
-    expect(toggleLoadout('gatling')).toBe(false); // full
+    for (const id of ['mortar', 'flak', 'marksman', 'cryo'] as const) expect(toggleLoadout(id)).toBe(true);
+    expect(toggleLoadout('depot')).toBe(false); // full
     expect(toggleLoadout('flak')).toBe(true);
-    expect(toggleLoadout('gatling')).toBe(true);
+    expect(toggleLoadout('depot')).toBe(true);
     expect(loadout()).toHaveLength(LOADOUT_SLOTS);
     for (let r = VETERAN_RANK; r < EXTRA_SLOT_RANK; r++) xp += xpToNext(r);
     meta.xp = xp;
     expect(loadoutSlots()).toBe(6);
     expect(toggleLoadout('flak')).toBe(true);
     expect(loadout()).toHaveLength(6);
-    for (const id of loadout()) expect(toggleLoadout(id) || loadout().length === 1).toBe(true);
-    expect(loadout()).toHaveLength(1); // never empty
+  });
+  it('ranking up puts newly unlocked towers into free slots', () => {
+    meta.xp = 0; meta.unlocked = [...STARTER_TOWERS]; meta.loadout = [...STARTER_TOWERS];
+    const r = recordMatch({ difficulty: 'recruit', won: true, waves: 15, stars: 3, online: false, kills: 0, killsBy: {}, damageBy: {}, builtBy: {} }, new Date(2026, 0, 1));
+    expect(r.rankAfter).toBeGreaterThanOrEqual(2);
+    expect(loadout()).toContain('mortar');
   });
 });

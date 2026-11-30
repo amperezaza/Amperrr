@@ -1,6 +1,7 @@
 import type { EnemyDef } from '../config/enemies';
 import type { TowerDef, TowerId, TowerStats } from '../config/towers';
 import type { Tiers } from './upgrades';
+import type { AbilityKind } from '../config/abilities';
 
 export type TargetMode = 'first' | 'last' | 'strong' | 'close';
 export const TARGET_MODES: TargetMode[] = ['first', 'last', 'strong', 'close'];
@@ -97,6 +98,11 @@ export interface Tower {
   /** Motor Pool: road distance where its units start (-1 = no road in range), and seconds to the next deployment. */
   home: number;
   deployCd: number;
+  /** Seconds until the tower's ability can be used again. */
+  abilityCd: number;
+  /** Seconds left on a fire-rate boost (ability or Rally) and its multiplier. */
+  boost: number;
+  boostMul: number;
 }
 
 /** A vehicle sent by a Motor Pool. It drives from near its garage back up the road toward the enemy spawn. */
@@ -180,6 +186,7 @@ export type SimEvent =
   | { type: 'unitFire'; unit: Unit; x: number; y: number; splash: number }
   | { type: 'unitLost'; unit: Unit; x: number; y: number; crushed: boolean }
   | { type: 'income'; tower: Tower; amount: number }
+  | { type: 'ability'; tower: Tower; name: string; kind: AbilityKind; radius: number; points?: { x: number; y: number }[] }
   | { type: 'waveStart'; wave: number; early: number; title?: string }
   | { type: 'waveCleared'; wave: number; bonus: number }
   | { type: 'victory' }

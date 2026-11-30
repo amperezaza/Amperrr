@@ -84,6 +84,9 @@ export class Views {
       v.base.setTint(tint);
       v.head.setTint(hurt ? 0xff9b9b : t.stun > 0 ? 0x8fd8ff : 0xffffff);
       if (t.hp < t.maxHp || t === selected) this.drawTowerBar(t);
+      // Ability ready: a gold pulse around the pad. Boosted: an orange ring.
+      if (world.hasAbility(t) && t.abilityCd <= 0) { this.shadows.lineStyle(2, 0xffd34d, 0.45 + 0.35 * Math.sin(this.clock * 5)); this.shadows.strokeCircle(t.x, t.y + 2, 27); }
+      if (t.boost > 0) { this.shadows.lineStyle(3, 0xff8a3d, 0.7); this.shadows.strokeCircle(t.x, t.y + 2, 24 + Math.sin(this.clock * 14) * 2); }
     }
     for (const [id, v] of this.towerViews) if (v.seen !== f) { this.give(v.base); this.give(v.head); if (v.stun) this.give(v.stun); this.towerViews.delete(id); }
 

@@ -27,20 +27,26 @@ Two players on two devices defend one base together. It works two ways:
 ## Coins and the Armory
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
-- You start with Rifle, Mortar, Marksman, Cryo and Flak. Unlock Gatling and Breacher (150 coins), Tesla (250), Command Relay (300) and Railgun (600) in the **Armory** on the main menu.
+- New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests it wins Recruit on every map by itself (it does not win Regular). Every other tower unlocks for free at a rank, or earlier for coins in the **Armory**: Mortar (rank 2 / 80), Flak and Marksman (3 / 100–120), Cryo (4 / 100), Supply Depot (5 / 200), Gatling and Breacher (6 / 180), Tesla (8 / 250), Motor Pool (9 / 350), Command Relay (10 / 300), Railgun (12 / 600). Saves from before keep the towers they already had.
 - Two perks, three levels each: War Chest (+5% starting cash per level) and Reinforced Plating (+5% tower HP per level). Perks apply in solo games only.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 
 ## Rank, loadout and daily quests
 
-- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins. Rank 3, 4, 6, 8 and 12 unlock Gatling, Breacher, Tesla, Command Relay and Railgun for free if you haven't bought them. **Veteran opens at rank 5.**
+- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins. Ranks unlock towers for free (see above); newly unlocked towers go into free loadout slots. **Veteran opens at rank 5.**
 - **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 10 adds a 6th slot.
 - **Daily quests:** three a day, the same all day and new at your local midnight. They count solo and co-op matches, and pay coins and XP. See them on **HQ: Rank & Quests**.
 
+## Tower abilities
+
+Every tower gets an ability once either upgrade path reaches tier 3. Select the tower and press the ability button (or **R**). Each has a cooldown, a gold ring shows it is ready, and it gets stronger at tier 4.
+
+Rifle **Rapid Fire** (2x rate, 6s) • Gatling **Overheat** (3x, 5s) • Breacher **Breach Charge** (big blast, knockback) • Mortar **Barrage** (4x rate, 3s) • Marksman **Called Shot** (6x on the strongest) • Cryo **Flash Freeze** (freezes everything in range) • Tesla **Overload** (lightning on everything in range, 1s stun) • Flak **Skyburst** (8x on every flyer in range) • Relay **Rally** (+50% rate and 30% heal in the aura) • Railgun **Overcharge** (6x rate, 1.6s) • Supply Depot **Supply Drop** (one payout now) • Motor Pool **Convoy** (2 extra units now).
+
 ## Cash and summon towers
 
-- **Supply Depot** (200, unlock at rank 2 or 200 coins): no attack. Pays its owner cash every time a wave is cleared (45 at base, up to 390 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 6 at most.
-- **Motor Pool** (300, unlock at rank 7 or 350 coins): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
+- **Supply Depot** (200, unlock at rank 5 or 200 coins): no attack. Pays its owner cash every time a wave is cleared (45 at base, up to 390 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 6 at most.
+- **Motor Pool** (300, unlock at rank 9 or 350 coins): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
 
 ## New threats
 

@@ -1,4 +1,5 @@
 import { COLS, COOP, DIFFICULTIES, ECONOMY, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
+import { ABILITIES, ABILITY_TIER } from '../config/abilities';
 import { ENEMIES, type EnemyAttack, type EnemyId } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
@@ -14,6 +15,7 @@ import { WaveScheduler, type ActiveWave } from './waves';
 export type GameStatus = 'playing' | 'victory' | 'defeat';
 export type PlaceResult = 'ok' | 'invalid' | 'occupied' | 'gold' | 'limit' | 'far';
 export type UpgradeCheck = 'ok' | 'max' | 'locked' | 'gold' | 'dead' | 'owner';
+export type AbilityCheck = 'ok' | 'locked' | 'cooldown' | 'owner' | 'dead' | 'stunned' | 'none';
 
 /** Applies a difficulty to wave definitions: scales group sizes and adds elite groups on Veteran. */
 export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
@@ -162,6 +164,7 @@ export class World {
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
       empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0, earned: 0,
       home: def.kind === 'summon' ? this.roadPoint((col + 0.5) * TILE, (row + 0.5) * TILE, stats.range) : -1, deployCd: 1,
+      abilityCd: 0, boost: 0, boostMul: 1,
     };
     this.towers.push(t);
     this.towerAt.set(`${col},${row}`, t);
@@ -192,6 +195,96 @@ export class World {
   }
 
   setTargeting(t: Tower, mode: TargetMode): void { if (t.owner !== this.activePlayer) return; t.mode = mode; t.target = null; }
+
+  /** True once either path reaches the ability tier. */
+  hasAbility(t: Tower): boolean { return Math.max(t.tiers[0], t.tiers[1]) >= ABILITY_TIER; }
+
+  canUseAbility(t: Tower): AbilityCheck {
+    if (!t.alive || this.status !== 'playing') return 'dead';
+    if (!this.hasAbility(t)) return 'locked';
+    if (t.owner !== this.activePlayer) return 'owner';
+    if (t.abilityCd > 0) return 'cooldown';
+    if (t.stun > 0) return 'stunned';
+    const a = ABILITIES[t.type], s = t.stats, range = this.range(t), f = this.filterFor(t);
+    switch (a.kind) {
+      case 'blast': case 'snipe': case 'freeze': case 'overload':
+        return this.enemies.some((e) => canTarget(e, f) && inRange(e, t.x, t.y, range)) ? 'ok' : 'none';
+      case 'skyburst':
+        return this.enemies.some((e) => e.def.flying && canTarget(e, { ...f, air: true }) && inRange(e, t.x, t.y, range)) ? 'ok' : 'none';
+      case 'convoy': return t.home >= 0 && this.enemies.length > 0 ? 'ok' : 'none';
+      case 'airdrop': return s.income > 0 ? 'ok' : 'none';
+      default: return 'ok';
+    }
+  }
+
+  /** Uses the tower's ability (see config/abilities.ts). */
+  useAbility(t: Tower): boolean {
+    if (this.canUseAbility(t) !== 'ok') return false;
+    const a = ABILITIES[t.type], s = t.stats;
+    const mul = a.power * (Math.max(t.tiers[0], t.tiers[1]) >= 4 ? a.top : 1);
+    const range = this.range(t), f = this.filterFor(t);
+    const inside = () => this.enemies.filter((e) => canTarget(e, f) && inRange(e, t.x, t.y, range));
+    const dmg = s.damage * (1 + t.buffDamage) * mul;
+    const bigScale = (e: Enemy) => (e.def.boss ? 0.3 : e.def.miniBoss ? 0.6 : 1);
+    let points: { x: number; y: number }[] | undefined;
+    switch (a.kind) {
+      case 'boost':
+        t.boost = a.duration ?? 5; t.boostMul = mul;
+        if (s.spinUp) t.spin = 1;
+        t.cooldown = 0;
+        break;
+      case 'blast':
+        for (const e of inside()) {
+          this.hit(e, dmg, t);
+          if (e.alive && !e.def.flying && !e.def.boss) e.dist = Math.max(0, e.dist - 50 * bigScale(e));
+        }
+        break;
+      case 'snipe': {
+        const e = pickTarget(this.enemies, t.x, t.y, range, 'strong', f);
+        if (e) { this.hit(e, dmg, t); points = [{ x: t.x, y: t.y }, { x: e.x, y: e.y }]; }
+        break;
+      }
+      case 'freeze':
+        for (const e of inside()) {
+          e.stunTimer = Math.max(e.stunTimer, (a.duration ?? 2) * (mul / a.power) * bigScale(e));
+          e.stunGuard = e.stunTimer + 1;
+        }
+        break;
+      case 'overload':
+        points = [{ x: t.x, y: t.y - 12 }];
+        for (const e of inside()) {
+          points.push({ x: e.x, y: e.y });
+          this.hit(e, dmg, t);
+          if (e.alive) { e.stunTimer = Math.max(e.stunTimer, (a.duration ?? 1) * bigScale(e)); e.stunGuard = e.stunTimer + 1; }
+        }
+        break;
+      case 'skyburst':
+        for (const e of this.enemies.slice()) if (e.def.flying && canTarget(e, { ...f, air: true }) && inRange(e, t.x, t.y, range)) this.hit(e, dmg, t);
+        break;
+      case 'rally': {
+        const r2 = s.auraRadius ** 2;
+        for (const o of this.towers) {
+          if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 > r2) continue;
+          o.boost = Math.max(o.boost, a.duration ?? 8); o.boostMul = Math.max(o.boost > 0 ? o.boostMul : 1, mul);
+          o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.3);
+        }
+        break;
+      }
+      case 'airdrop': {
+        const amount = Math.round(s.income * mul);
+        this.wallets[t.owner]?.earn(amount);
+        t.earned += amount;
+        this.events.push({ type: 'income', tower: t, amount });
+        break;
+      }
+      case 'convoy':
+        for (let k = 0; k < Math.round(mul); k++) this.spawnUnit(t, t.home + k * 26);
+        break;
+    }
+    t.abilityCd = a.cooldown;
+    this.events.push({ type: 'ability', tower: t, name: a.name, kind: a.kind, radius: a.kind === 'rally' ? s.auraRadius : range, points });
+    return true;
+  }
 
   startNextWave(): boolean {
     if (!this.canStartWave()) return false;
@@ -550,6 +643,8 @@ export class World {
       const s = t.stats;
       t.lastHit += dt;
       if (t.stunGuard > 0) t.stunGuard -= dt;
+      if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt);
+      if (t.boost > 0) { t.boost -= dt; if (t.boost <= 0) { t.boost = 0; t.boostMul = 1; } }
       if (t.stun > 0) { t.stun -= dt; t.spin = 0; continue; }
       const range = this.range(t);
       if (s.intercept > 0) this.intercept(t, range, dt);
@@ -570,7 +665,7 @@ export class World {
       // Re-pick at the moment of firing so "first" always shoots the leader.
       t.target = pickTarget(this.enemies, t.x, t.y, range, t.mode, f) ?? t.target;
       t.angle = Math.atan2(t.target.y - t.y, t.target.x - t.x);
-      let rate = s.fireRate * (1 + t.buffRate);
+      let rate = s.fireRate * (1 + t.buffRate) * (t.boost > 0 ? t.boostMul : 1);
       if (s.spinUp) rate *= s.spinMin + (1 - s.spinMin) * t.spin;
       t.cooldown += 1 / rate;
       if (t.cooldown < 0) t.cooldown = 0;
@@ -887,12 +982,17 @@ export class World {
     for (const u of this.units) if (u.alive && u.tower === t) alive++;
     if (alive >= s.unitMax) { t.deployCd = 0.5; return; }
     t.deployCd = s.unitEvery;
+    this.spawnUnit(t, t.home);
+  }
+
+  private spawnUnit(t: Tower, dist: number): void {
+    const s = t.stats;
     const u = this.unitPool.pop() ?? ({} as Unit);
     u.id = this.nextId++;
     u.alive = true;
     u.tower = t;
     u.owner = t.owner;
-    u.dist = t.home;
+    u.dist = Math.min(this.path.length, dist);
     u.hp = u.maxHp = s.unitHp * this.towerHpMul;
     u.cooldown = 0.3;
     u.blocked = false;
@@ -944,7 +1044,7 @@ export class World {
       if (target) u.angle = Math.atan2(target.y - u.y, target.x - u.x);
       else u.angle = u.heading;
       if (!target || u.cooldown > 0) continue;
-      u.cooldown = 1 / (s.fireRate * (1 + t.buffRate));
+      u.cooldown = 1 / (s.fireRate * (1 + t.buffRate) * (t.boost > 0 ? t.boostMul : 1));
       const dmg = s.damage * (1 + t.buffDamage);
       this.events.push({ type: 'unitFire', unit: u, x: target.x, y: target.y, splash: s.splash });
       if (s.splash > 0) {

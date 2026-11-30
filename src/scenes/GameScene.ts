@@ -131,6 +131,7 @@ export class GameScene extends Phaser.Scene {
         case 'sell': if (tower) { w.sellTower(tower); if (s.selected === tower) s.select(null); this.drawGrid(); } break;
         case 'target': if (tower && TARGET_MODES.includes(c.m as TargetMode)) w.setTargeting(tower, c.m as TargetMode); break;
         case 'wave': this.startWave(); break;
+        case 'ab': if (tower) w.useAbility(tower); break;
         case 'speed': s.setSpeedIndex(Number(c.v)); break;
       }
     });
@@ -232,6 +233,7 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-DELETE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-BACKSPACE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-T', () => { if (s.selected) this.cycleTargeting(); });
+    kb.on('keydown-R', () => { if (s.selected) this.useAbility(); });
     this.game.events.on(Phaser.Core.Events.BLUR, this.autoPause, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, this.autoPause, this));
   }
@@ -297,6 +299,22 @@ export class GameScene extends Phaser.Scene {
     this.drawGrid();
   }
 
+
+  /** Uses the selected tower's ability (unlocked at tier 3). */
+  useAbility(): void {
+    const s = this.session, t = s.selected;
+    if (!t) return;
+    const check = s.world.canUseAbility(t);
+    if (check !== 'ok') {
+      sfx.play('error');
+      const msg = check === 'locked' ? 'Ability at tier 3' : check === 'cooldown' ? `Ready in ${Math.ceil(t.abilityCd)}s` : check === 'none' ? 'No targets in range' : check === 'stunned' ? 'Stunned' : check === 'owner' ? 'Partner’s tower' : '';
+      if (msg) this.fx.floatText(t.x, t.y - 26, msg, '#ff6b7f', 13);
+      return;
+    }
+    if (s.isGuest) { this.sendCmd({ c: 'ab', id: t.id }); t.abilityCd = 999; } // the host's next snapshot sets the real cooldown
+    else s.world.useAbility(t);
+    s.emit('select', t);
+  }
 
   cycleTargeting(): void {
     const s = this.session, t = s.selected;
@@ -482,6 +500,22 @@ export class GameScene extends Phaser.Scene {
         this.showBanner(title, e.early > 0 ? 'Early call bonus +$' + e.early : boss ? 'Heavy contact incoming!' : '');
         if (boss) fx.shake(0.004, 500);
         this.session.emit('select', this.session.selected); // refresh sell values
+        break;
+      }
+      case 'ability': {
+        const t = e.tower;
+        sfx.play(e.kind === 'freeze' || e.kind === 'overload' ? 'emp' : e.kind === 'blast' || e.kind === 'skyburst' ? 'boom' : 'upgrade');
+        fx.floatText(t.x, t.y - 34, e.name.toUpperCase() + '!', '#ffd34d', 16);
+        const color = e.kind === 'freeze' ? 0x9fe6ff : e.kind === 'overload' ? 0x8c7bff : e.kind === 'rally' ? 0x5ec8ff : e.kind === 'airdrop' ? 0x7ee08a : 0xffb347;
+        if (e.kind === 'boost' || e.kind === 'airdrop' || e.kind === 'convoy') fx.ring(t.x, t.y, 44, color, 450);
+        else fx.ring(t.x, t.y, e.radius, color, 550, 0.1);
+        if (e.kind === 'blast' || e.kind === 'skyburst') { fx.explosion(t.x, t.y, 50, color); fx.shake(0.006, 200); }
+        if (e.kind === 'freeze') this.cameras.main.flash(120, 120, 200, 255, false);
+        if (e.points && e.points.length > 1) {
+          if (e.kind === 'snipe') { fx.tracer(e.points[0].x, e.points[0].y, e.points[1].x, e.points[1].y, 0xffd34d, 5); fx.burst(e.points[1].x, e.points[1].y, 0xffd34d, 14); }
+          else for (let i = 1; i < e.points.length; i++) fx.lightning([e.points[0], e.points[i]], 0xb8a8ff);
+        }
+        if (this.session.selected === t) this.session.emit('select', t);
         break;
       }
       case 'unitDeploy':

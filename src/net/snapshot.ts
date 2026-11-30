@@ -64,6 +64,7 @@ export function encodeEvents(events: SimEvent[]): Record<string, unknown>[] {
       case 'unitFire': out.push({ y: 'unitFire', u: e.unit.id, x: r1(e.x), z: r1(e.y), s: e.splash }); break;
       case 'unitLost': out.push({ y: 'unitLost', x: r1(e.x), z: r1(e.y), c: e.crushed ? 1 : 0 }); break;
       case 'income': out.push({ y: 'income', t: e.tower.id, m: e.amount }); break;
+      case 'ability': out.push({ y: 'ability', t: e.tower.id, n: e.name, k: e.kind, r: Math.round(e.radius), p: e.points?.map((q) => [Math.round(q.x), Math.round(q.y)]) }); break;
       case 'waveStart': out.push({ y: 'waveStart', w: e.wave, e: e.early, ti: e.title ?? '' }); break;
       case 'waveCleared': out.push({ y: 'waveCleared', w: e.wave, b: e.bonus }); break;
       case 'victory': case 'defeat': out.push({ y: e.type }); break;
@@ -82,7 +83,7 @@ export function encodeSnapshot(w: World, n: number, speedIndex: number, events: 
     g: w.wallets.map((x) => x.gold), kl: w.kills, tl: w.towersLost, te: w.wallets.map((x) => x.totalEarned), l: w.wallets[0].lives, w: w.wave, cs: w.canStartWave() ? 1 : 0, eb: w.earlyBonusNow(), st: w.status, sp: speedIndex,
     ws: w.waves.active.length,
     T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
-      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned]),
+      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned, Math.ceil(t.abilityCd * 10), t.boost > 0 ? Math.ceil(t.boost * 10) : 0]),
     E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), r1(e.shred),
       (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0),
       e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, r1(e.armor), Math.ceil(e.shield), Math.round(e.maxShield), e.enraged ? 1 : 0]),
@@ -134,7 +135,7 @@ export class Mirror {
     for (const e of this.w.enemies) { const g = this.goals.get(e); if (g) { e.x += (g.x - e.x) * k; e.y += (g.y - e.y) * k; } e.hitFlash += dt; e.attackAnim += dt; }
     for (const p of this.w.projectiles) { const g = this.goals.get(p); if (g) { p.x += (g.x - p.x) * Math.min(1, dt * 18); p.y += (g.y - p.y) * Math.min(1, dt * 18); } }
     for (const sh of this.w.enemyShots) { const g = this.goals.get(sh); if (g) { sh.x += (g.x - sh.x) * k; sh.y += (g.y - sh.y) * k; } }
-    for (const t of this.w.towers) { t.lastHit += dt; if (t.stun > 0) t.stun -= dt; }
+    for (const t of this.w.towers) { t.lastHit += dt; if (t.stun > 0) t.stun -= dt; if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt); if (t.boost > 0) t.boost = Math.max(0, t.boost - dt); }
     for (const u of this.w.units) { const g = this.goals.get(u); if (g) { u.x += (g.x - u.x) * k; u.y += (g.y - u.y) * k; } u.hitFlash += dt; }
   }
 
@@ -144,7 +145,7 @@ export class Mirror {
     const w = this.w, seen = new Set<number>();
     const towerAt = (w as unknown as { towerAt: Map<string, Tower> }).towerAt;
     for (const r of rows) {
-      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0] = r;
+      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0, abilityCd = 0, boost = 0] = r;
       seen.add(id);
       let t = this.towerById(id);
       const type = TOWER_ORDER[ti];
@@ -154,14 +155,14 @@ export class Mirror {
         t = {
           id, def, type, owner, tiers: [a, b], stats: computeStats(def, [a, b]), col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
           hp, maxHp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested, fresh: !!fresh, angle: angle / 100,
-          kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0, earned, home: -1, deployCd: 0,
+          kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0, earned, home: -1, deployCd: 0, abilityCd: 0, boost: 0, boostMul: 1,
         };
         w.towers.push(t);
         towerAt.set(`${col},${row}`, t);
       }
       if (t.tiers[0] !== a || t.tiers[1] !== b) { t.tiers = [a, b] as Tiers; t.stats = computeStats(t.def, t.tiers); }
       t.owner = owner; t.hp = hp; t.maxHp = maxHp; t.mode = TARGET_MODES[mode] as TargetMode; t.angle = angle / 100;
-      t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh; t.earned = earned;
+      t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh; t.earned = earned; t.abilityCd = abilityCd / 10; t.boost = boost / 10;
       if (hit) t.lastHit = 0;
     }
     for (let i = w.towers.length - 1; i >= 0; i--) {
@@ -285,6 +286,7 @@ export class Mirror {
         case 'unitFire': { const u = this.unitById(v.u); if (u) out.push({ type: 'unitFire', unit: u, x: num(v.x), y: num(v.z), splash: num(v.s) }); break; }
         case 'unitLost': out.push({ type: 'unitLost', unit: { x: num(v.x), y: num(v.z) } as Unit, x: num(v.x), y: num(v.z), crushed: !!v.c }); break;
         case 'income': if (t) out.push({ type: 'income', tower: t, amount: num(v.m) }); break;
+        case 'ability': if (t) out.push({ type: 'ability', tower: t, name: String(v.n ?? ''), kind: v.k as 'boost', radius: num(v.r), points: Array.isArray(v.p) ? (v.p as number[][]).map(([x, y]) => ({ x, y })) : undefined }); break;
         case 'waveStart': out.push({ type: 'waveStart', wave: num(v.w), early: num(v.e), title: String(v.ti ?? '') || undefined }); break;
         case 'waveCleared': out.push({ type: 'waveCleared', wave: num(v.w), bonus: num(v.b) }); break;
         case 'victory': out.push({ type: 'victory' }); break;

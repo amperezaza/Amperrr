@@ -16,6 +16,13 @@ const wins = (diff: 'recruit' | 'regular' | 'veteran') => {
 };
 
 describe('balance (simulated players)', () => {
+  it('a new player with only the starter Rifle can win Recruit on every map, but not Regular', () => {
+    for (const m of MAPS) {
+      expect(playBot(m, ['rifle:b', 'rifle:a', 'rifle:a'], true, 12, 'recruit').status, m.id).toBe('victory');
+      expect(playBot(m, ['rifle:b', 'rifle:a', 'rifle:a'], true, 20, 'regular').status, m.id).toBe('defeat');
+    }
+  });
+
   it('Recruit: counter-aware mixed builds win every map', () => {
     expect(wins('recruit').n).toBe(plans.length * MAPS.length);
   });

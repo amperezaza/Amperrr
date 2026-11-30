@@ -3,6 +3,7 @@ import { sfx } from '../audio/Sfx';
 import { ENEMIES, type EnemyId } from '../config/enemies';
 import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X } from '../config/game';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
+import { ABILITIES } from '../config/abilities';
 import type { Session } from '../core/session';
 import { PATH_COLORS } from '../render/textures';
 import type { Tower } from '../sim/types';
@@ -49,6 +50,7 @@ export class UIScene extends Phaser.Scene {
   private hpBar!: Phaser.GameObjects.Graphics;
   private targetBtn!: Button;
   private sellBtn!: Button;
+  private abilityBtn!: Button;
   private waveBtn!: Button;
   private speedBtn!: Button;
   private hoverType: TowerId | null = null;
@@ -101,6 +103,7 @@ export class UIScene extends Phaser.Scene {
     const by = 540;
     this.targetBtn = new Button(this, X0 + 48, by, 'Target', () => this.game_.cycleTargeting(), { width: 96, height: 36, fontSize: 13, color: 0x34405f });
     this.sellBtn = new Button(this, X0 + INNER - 48, by, 'Sell', () => this.game_.sellSelected(), { width: 96, height: 36, fontSize: 13, color: 0x7a3c46 });
+    this.abilityBtn = new Button(this, X0 + INNER / 2, by, 'Ability', () => this.game_.useAbility(), { width: INNER - 204, height: 36, fontSize: 12, color: 0x8a5a1a });
 
     const cy = 674;
     this.waveBtn = new Button(this, X0 + 94, cy, 'Start Wave', () => this.game_.startWave(), { width: 188, height: 54, fontSize: 17, color: 0xb5652b });
@@ -224,7 +227,7 @@ export class UIScene extends Phaser.Scene {
     }
     c.next.setText(`${tier + 1}. ${up.name}`);
     if (check === 'owner') {
-      c.desc.setText(up.desc);
+      c.desc.setText(tier + 1 === 3 && sel.tiers[1 - c.p] < 3 ? `${up.desc} Unlocks ${ABILITIES[sel.type].name}: ${ABILITIES[sel.type].desc}` : up.desc);
       c.diff.setText('');
       c.cost.setText('Partner’s tower').setColor(COLORS.muted);
       return;
@@ -239,7 +242,7 @@ export class UIScene extends Phaser.Scene {
     const before = hpScale(sel.stats);
     const after = hpScale(computeStats(def, c.p === 0 ? [tier + 1, sel.tiers[1]] : [sel.tiers[0], tier + 1]));
     const warn = tier + 1 === LOCK_TIER + 1 ? [`! Caps ${def.paths[1 - c.p].name} at tier ${LOCK_TIER}`] : [];
-    c.desc.setText(up.desc);
+    c.desc.setText(tier + 1 === 3 && sel.tiers[1 - c.p] < 3 ? `${up.desc} Unlocks ${ABILITIES[sel.type].name}: ${ABILITIES[sel.type].desc}` : up.desc);
     // Stat changes go under the description, as many as fit above the cost strip.
     const top = c.desc.y + c.desc.height + 6, room = Math.max(1, Math.floor((CARD_Y + CARD_H - 36 - top) / 14));
     const lines = [...warn, ...statDiff(before, after)];
@@ -250,6 +253,17 @@ export class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ info
 
+  /** Ability button: name when ready, a countdown while cooling down. */
+  private updateAbilityBtn(): void {
+    const s = this.session, t = s.selected;
+    if (!t || !t.alive || t.owner !== s.me || !s.world.hasAbility(t)) return;
+    const name = ABILITIES[t.type].name;
+    const ready = t.abilityCd <= 0;
+    this.abilityBtn.setLabel(ready ? `${name} (R)` : t.abilityCd > 900 ? '…' : `${name} ${Math.ceil(t.abilityCd)}s`);
+    this.abilityBtn.setEnabled(ready);
+    this.abilityBtn.setActiveState(t.boost > 0);
+  }
+
   private refreshInfo(): void {
     const s = this.session, w = s.world;
     for (const it of this.shop) this.drawShopItem(it);
@@ -258,6 +272,8 @@ export class UIScene extends Phaser.Scene {
     const mine = !!sel && sel.owner === s.me;
     this.targetBtn.setVisible(mine && sel!.def.kind !== 'support' && sel!.def.kind !== 'income' && sel!.def.kind !== 'summon');
     this.sellBtn.setVisible(mine);
+    this.abilityBtn.setVisible(mine && w.hasAbility(sel!));
+    this.updateAbilityBtn();
     for (const c of this.cards) for (const o of [c.bg, c.pips, c.title, c.next, c.desc, c.diff, c.cost]) o.setVisible(!!sel);
     for (const c of this.cards) { c.zone.setVisible(!!sel); if (c.zone.input) c.zone.input.enabled = !!sel; if (!sel) c.hovered = false; }
     this.hpBar.clear();
