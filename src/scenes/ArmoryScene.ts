@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { GAME_WIDTH } from '../config/game';
 import { TOWERS, TOWER_ORDER } from '../config/towers';
-import { buyPerk, buyTower, isUnlocked, meta, perkPrice, PERKS, TOWER_PRICES } from '../core/meta';
+import { buyPerk, buyTower, isUnlocked, meta, perkPrice, PERKS, TOWER_PRICES, TOWER_RANKS } from '../core/meta';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
 
@@ -40,6 +40,7 @@ export class ArmoryScene extends Phaser.Scene {
       this.page.add(text(this, x + 60, y + 32, def.role, 13, COLORS.muted));
       if (owned) this.page.add(text(this, x + 340, y + 30, price === undefined ? 'Starter' : 'Unlocked', 14, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0.5));
       else {
+        this.page.add(text(this, x + 230, y + 30, `or rank ${TOWER_RANKS[id]}`, 12, COLORS.muted).setOrigin(1, 0.5));
         const b = new Button(this, x + 290, y + 30, `${price} coins`, () => this.buy(() => buyTower(id)), { width: 110, height: 40, fontSize: 15, color: 0x7a5a2a });
         b.setEnabled(meta.coins >= (price ?? 0));
         this.page.add(b);

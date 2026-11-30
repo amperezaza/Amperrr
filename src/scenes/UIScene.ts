@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { ENEMIES, type EnemyId } from '../config/enemies';
 import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X } from '../config/game';
-import { TOWERS, TOWER_ORDER, type TowerId, type TowerStats } from '../config/towers';
+import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
 import type { Session } from '../core/session';
 import { PATH_COLORS } from '../render/textures';
 import type { Tower } from '../sim/types';
@@ -89,7 +89,7 @@ export class UIScene extends Phaser.Scene {
     this.goldText = stat(X0 + 86, 'icon-coin');
     this.waveText = stat(X0 + 200, 'icon-wave');
 
-    TOWER_ORDER.forEach((id, i) => this.makeShopItem(id, X0 + (i % COLS_SHOP) * (CELL_W + 4), SHOP_Y + Math.floor(i / COLS_SHOP) * (CELL_H + 4), i));
+    this.session.loadout.forEach((id, i) => this.makeShopItem(id, X0 + (i % COLS_SHOP) * (CELL_W + 4), SHOP_Y + Math.floor(i / COLS_SHOP) * (CELL_H + 4), i));
 
     this.infoTitle = text(this, X0, INFO_Y, '', 16, COLORS.text, { fontStyle: 'bold' });
     this.infoTiers = text(this, X0 + INNER, INFO_Y + 2, '', 13, COLORS.muted, { fontStyle: 'bold' }).setOrigin(1, 0);

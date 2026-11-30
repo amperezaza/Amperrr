@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAPS } from '../src/config/maps';
 import { ECONOMY, TOWER_COMBAT } from '../src/config/game';
-import { addCoins, buyPerk, buyTower, coinsFor, isUnlocked, meta, perkMods, STARTER_TOWERS, TOWER_PRICES } from '../src/core/meta';
+import { addCoins, buyPerk, buyTower, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, perkMods, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, type MatchReport } from '../src/core/meta';
 import { World } from '../src/sim/World';
 import { TOWERS } from '../src/config/towers';
 
@@ -31,5 +31,74 @@ describe('coin shop', () => {
     expect(w.economy.gold).toBe(Math.round(ECONOMY.startGold * 1.15));
     const t = w.placeTower('rifle', 4, 4)!;
     expect(t.maxHp).toBeCloseTo(TOWERS.rifle.base.hp! * TOWER_COMBAT.towerHpMul * 1.15);
+  });
+});
+
+describe('rank, quests and loadout', () => {
+  const report = (o: Partial<MatchReport> = {}): MatchReport => ({ difficulty: 'regular', won: true, waves: 20, stars: 3, online: false, kills: 400, killsBy: { trooper: 300, drone: 90, warlord: 1, brute: 9 }, damageBy: {}, builtBy: {}, ...o });
+
+  it('ranks up through the XP curve and caps at the max rank', () => {
+    expect(rankInfo(0)).toEqual({ rank: 1, into: 0, need: 100 });
+    expect(rankInfo(99).rank).toBe(1);
+    expect(rankInfo(100).rank).toBe(2);
+    expect(rankInfo(100 + 140 + 5)).toEqual({ rank: 3, into: 5, need: 180 });
+    expect(rankInfo(1e9).rank).toBe(MAX_RANK);
+  });
+  it('gives the same three different quests all day, and new ones the next day', () => {
+    const a = questsFor('2026-11-30');
+    expect(a).toHaveLength(3);
+    expect(new Set(a.map((q) => q.kind)).size).toBe(3);
+    expect(questsFor('2026-11-30')).toEqual(a);
+    const days = ['2026-12-01', '2026-12-02', '2026-12-03'].map((d) => JSON.stringify(questsFor(d)));
+    expect(days.some((d) => d !== JSON.stringify(a))).toBe(true);
+    for (let i = 1; i <= 28; i++) for (const q of questsFor(`2026-02-${String(i).padStart(2, '0')}`)) {
+      expect(questText(q)).not.toMatch(/undefined|a tower/);
+      expect(q.reward).toBeGreaterThan(0);
+    }
+  });
+  it('a match pays XP and coins, advances quests and pays rank rewards', () => {
+    meta.xp = 0; meta.coins = 0;
+    const now = new Date(2026, 10, 30);
+    refreshQuests(now);
+    meta.quests.list = [
+      { kind: 'kills', target: 300, progress: 0, reward: 90, xp: 60, done: false },
+      { kind: 'air', target: 80, progress: 0, reward: 90, xp: 30, done: false },
+      { kind: 'coop', target: 1, progress: 0, reward: 100, xp: 60, done: false },
+    ];
+    const r = recordMatch(report(), now);
+    expect(r.questsDone.map((q) => q.kind)).toEqual(['kills', 'air']);
+    expect(meta.quests.list[2].done).toBe(false);
+    expect(r.xp).toBe(xpFor('regular', 20, true, false) + 90);
+    expect(r.rankAfter).toBe(rankInfo(r.xp).rank);
+    expect(r.rankAfter).toBeGreaterThan(1);
+    let rc = 0; for (let k = 2; k <= r.rankAfter; k++) rc += rankReward(k);
+    expect(r.rankCoins).toBe(rc);
+    expect(meta.coins).toBe(coinsFor('regular', 20, true, 3, false) + 180 + rc);
+    // done quests stay done
+    const again = recordMatch(report(), now);
+    expect(again.questsDone).toHaveLength(0);
+  });
+  it('rank unlocks towers and Veteran, and the loadout holds 5 (6 at rank 10)', () => {
+    meta.xp = 0; meta.unlocked = [...STARTER_TOWERS]; meta.loadout = [...STARTER_TOWERS];
+    expect(isUnlocked('gatling')).toBe(false);
+    expect(modeOpen('veteran')).toBe(false);
+    expect(openDifficulty('veteran')).toBe('regular');
+    expect(loadout()).toEqual(STARTER_TOWERS);
+    expect(toggleLoadout('gatling')).toBe(false); // locked
+    let xp = 0; for (let r = 1; r < VETERAN_RANK; r++) xp += xpToNext(r);
+    meta.xp = xp;
+    expect(isUnlocked('gatling')).toBe(true);
+    expect(modeOpen('veteran')).toBe(true);
+    expect(toggleLoadout('gatling')).toBe(false); // full
+    expect(toggleLoadout('flak')).toBe(true);
+    expect(toggleLoadout('gatling')).toBe(true);
+    expect(loadout()).toHaveLength(LOADOUT_SLOTS);
+    for (let r = VETERAN_RANK; r < EXTRA_SLOT_RANK; r++) xp += xpToNext(r);
+    meta.xp = xp;
+    expect(loadoutSlots()).toBe(6);
+    expect(toggleLoadout('flak')).toBe(true);
+    expect(loadout()).toHaveLength(6);
+    for (const id of loadout()) expect(toggleLoadout(id) || loadout().length === 1).toBe(true);
+    expect(loadout()).toHaveLength(1); // never empty
   });
 });

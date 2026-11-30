@@ -3,6 +3,7 @@ import { sfx } from '../audio/Sfx';
 import { DIFFICULTIES, DIFFICULTY_ORDER, GAME_WIDTH, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
 import { saveSettings, settings } from '../core/storage';
+import { modeOpen, openDifficulty, VETERAN_RANK } from '../core/meta';
 import { linkOver, newSquadCode, openLink, type NetLink, type StartInfo } from '../net/link';
 import { hostSquad, joinSquad, newNumericCode, type P2PError } from '../net/p2p';
 import { getLobby, type Lobby, type Peer } from '../net/room';
@@ -120,9 +121,10 @@ export class CoopScene extends Phaser.Scene {
     });
     this.page.add(text(this, cx - 230, 448, 'Difficulty', 14, COLORS.muted).setOrigin(0.5));
     DIFFICULTY_ORDER.forEach((id, i) => {
-      const b = new Button(this, cx - 336 + i * 106, 484, DIFFICULTIES[id].name, () => { settings.difficulty = id; saveSettings(); this.showList(); },
+      const b = new Button(this, cx - 336 + i * 106, 484, modeOpen(id) ? DIFFICULTIES[id].name : `Rank ${VETERAN_RANK}`, () => { settings.difficulty = id; saveSettings(); this.showList(); },
         { width: 98, height: 40, fontSize: 15, color: id === 'veteran' ? 0x7a3c46 : id === 'recruit' ? 0x3c7a4a : 0x3d4a78 });
-      b.setActiveState(settings.difficulty === id);
+      b.setActiveState(openDifficulty(settings.difficulty) === id);
+      b.setEnabled(modeOpen(id));
       this.page.add(b);
     });
     this.page.add(new Button(this, cx - 230, 556, 'Create Squad', () => this.host(), { width: 320, height: 52, fontSize: 21, color: 0xb5652b }));
@@ -233,9 +235,9 @@ export class CoopScene extends Phaser.Scene {
 
   private async host(): Promise<void> {
     sfx.unlock();
-    if (this.p2p) { const d = (DIFFICULTIES[settings.difficulty as DifficultyId] ?? DIFFICULTIES.regular).id; this.status.setText(''); return this.hostDirect(this.mapId, d); }
+    if (this.p2p) { const d = openDifficulty(settings.difficulty); this.status.setText(''); return this.hostDirect(this.mapId, d); }
     const code = newSquadCode();
-    const diff = (DIFFICULTIES[settings.difficulty as DifficultyId] ?? DIFFICULTIES.regular).id;
+    const diff = openDifficulty(settings.difficulty);
     const map = this.mapId;
     this.mode = 'host';
     this.showWaiting(`Creating squad…`, () => this.cancel());

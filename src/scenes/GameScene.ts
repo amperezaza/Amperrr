@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx, type SfxName } from '../audio/Sfx';
 import { COLS, MAP_WIDTH, ROWS, TILE, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
-import { TOWERS, TOWER_ORDER, type TowerDef } from '../config/towers';
+import { TOWERS, type TowerDef } from '../config/towers';
 import { computeStats } from '../sim/upgrades';
 import { BOSS_WAVES } from '../config/waves';
 import { Session, type NetSetup } from '../core/session';
@@ -53,6 +53,9 @@ export class GameScene extends Phaser.Scene {
   /** Host: the squad is listed in the lobby again while the partner is away, so they can rejoin. */
   private advertised = false;
   private lastTowerCount = -1;
+  /** What this player did this match, for quests: kills by enemy, towers built, damage by tower type. */
+  private tally = { killsBy: {} as Record<string, number>, builtBy: {} as Record<string, number>, dmg: new Map<number, { type: string; d: number }>() };
+  private tallyTimer = 0;
 
   constructor() { super('Game'); }
 
@@ -63,6 +66,7 @@ export class GameScene extends Phaser.Scene {
     this.pendingTouch = null;
     this.ended = false;
     this.snapTimer = 0; this.snapCount = 0; this.outEvents = []; this.inbox = null; this.towerSig = ''; this.partnerLeft = false; this.lastTowerCount = -1; this.advertised = false;
+    this.tally = { killsBy: {}, builtBy: {}, dmg: new Map() }; this.tallyTimer = 0;
   }
 
   create(): void {
@@ -216,7 +220,7 @@ export class GameScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     const KEYS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'ZERO'];
-    TOWER_ORDER.forEach((id, i) => kb.on(`keydown-${KEYS[i]}`, () => s.setBuild(id)));
+    s.loadout.forEach((id, i) => kb.on(`keydown-${KEYS[i]}`, () => s.setBuild(id)));
     kb.on('keydown-ESC', () => {
       if (s.buildType || s.selected) { s.setBuild(null); s.select(null); } else this.pauseGame();
     });
@@ -248,6 +252,7 @@ export class GameScene extends Phaser.Scene {
     const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
     if (s.isGuest) this.sendCmd({ c: 'place', t: type, x: c, y: r });
     else s.world.placeTower(type, c, r);
+    this.tally.builtBy[type] = (this.tally.builtBy[type] ?? 0) + 1;
     sfx.play('place');
     this.fx.burst(x, y + 10, 0xd8c59a, 8);
     this.pendingTouch = null;
@@ -336,6 +341,8 @@ export class GameScene extends Phaser.Scene {
       if (s.net) this.hostTick(real);
     }
     if (s.net) this.updateNetNote();
+    this.tallyTimer += real;
+    if (this.tallyTimer > 1) { this.tallyTimer = 0; this.noteDamage(); }
     this.views.sync(s.world, dt, s.selected);
     this.fx.update(dt);
     this.drawOverlay();
@@ -443,6 +450,7 @@ export class GameScene extends Phaser.Scene {
         sfx.play('warning');
         break;
       case 'death':
+        this.tally.killsBy[e.def.id] = (this.tally.killsBy[e.def.id] ?? 0) + 1;
         fx.burst(e.x, e.y, e.def.color, e.def.boss ? 40 : 10);
         if (e.def.boss || e.def.miniBoss || e.def.shape === 'apc' || e.def.shape === 'carrier') { fx.explosion(e.x, e.y, e.def.radius * 2); fx.scorch(e.x, e.y, e.def.radius / 25); }
         fx.floatText(e.x, e.y - 10, '+$' + e.reward, '#7ee08a', e.def.boss ? 22 : 13);
@@ -486,9 +494,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Remembers each of our towers' damage so sold or destroyed towers still count. */
+  private noteDamage(): void {
+    for (const t of this.session.world.towers) if (t.owner === this.session.me) this.tally.dmg.set(t.id, { type: t.type, d: t.damageDealt });
+  }
+
   private finish(won: boolean): void {
     if (this.ended) return;
     this.ended = true;
+    this.noteDamage();
+    const damageBy: Record<string, number> = {};
+    for (const { type, d } of this.tally.dmg.values()) damageBy[type] = (damageBy[type] ?? 0) + d;
     const s = this.session;
     s.setBuild(null);
     s.select(null);
@@ -501,6 +517,7 @@ export class GameScene extends Phaser.Scene {
       this.scene.launch('GameOver', {
         won, mapId: s.map.id, difficulty: s.difficulty, online: s.online, wave: won ? w.totalWaves : Math.max(0, w.wave - 1), total: w.totalWaves,
         lives: w.economy.lives, startLives: w.startLives, earned: w.economy.totalEarned, kills: w.kills, towersLost: w.towersLost,
+        killsBy: this.tally.killsBy, builtBy: this.tally.builtBy, damageBy,
       });
     });
   }

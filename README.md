@@ -31,6 +31,12 @@ Two players on two devices defend one base together. It works two ways:
 - Two perks, three levels each: War Chest (+5% starting cash per level) and Reinforced Plating (+5% tower HP per level). Perks apply in solo games only.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 
+## Rank, loadout and daily quests
+
+- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins. Rank 3, 4, 6, 8 and 12 unlock Gatling, Breacher, Tesla, Command Relay and Railgun for free if you haven't bought them. **Veteran opens at rank 5.**
+- **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 10 adds a 6th slot.
+- **Daily quests:** three a day, the same all day and new at your local midnight. They count solo and co-op matches, and pay coins and XP. See them on **HQ: Rank & Quests**.
+
 ## New threats
 
 - **Aegis Trooper:** carries a blue shield bar that must break before its health. Shields ignore armor, and energy (Tesla) breaks them twice as fast.
