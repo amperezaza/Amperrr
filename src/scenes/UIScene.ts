@@ -56,6 +56,8 @@ export class UIScene extends Phaser.Scene {
   private armed: 0 | 1 | null = null;
   private last = { gold: -1, lives: -1, wave: -1, canStart: false, enemies: -1 };
   private tick = 0;
+  private coopText: Phaser.GameObjects.Text | null = null;
+  private lastPartnerGold = -1;
 
   constructor() { super('UI'); }
 
@@ -66,6 +68,8 @@ export class UIScene extends Phaser.Scene {
     this.hoverType = null;
     this.armed = null;
     this.last = { gold: -1, lives: -1, wave: -1, canStart: false, enemies: -1 };
+    this.coopText = null;
+    this.lastPartnerGold = -1;
   }
 
   create(): void {
@@ -76,7 +80,8 @@ export class UIScene extends Phaser.Scene {
 
     text(this, X0, 6, 'IRONLINE', 19, COLORS.gold, { fontStyle: 'bold' });
     text(this, PANEL_X + PANEL_WIDTH - PAD, 6, this.session.map.name, 13, COLORS.muted).setOrigin(1, 0);
-    text(this, PANEL_X + PANEL_WIDTH - PAD, 22, DIFFICULTIES[this.session.difficulty].name, 12, '#7d86a8').setOrigin(1, 0);
+    text(this, PANEL_X + PANEL_WIDTH - PAD, 22, DIFFICULTIES[this.session.difficulty].name + (this.session.online ? ' co-op' : ''), 12, '#7d86a8').setOrigin(1, 0);
+    if (this.session.online) this.coopText = text(this, X0 + 112, 11, '', 12, '#5ec8ff', { fontStyle: 'bold' });
 
     const sy = 50;
     const stat = (x: number, icon: string) => { this.add.image(x + 12, sy, icon); return text(this, x + 28, sy, '', 19, COLORS.text, { fontStyle: 'bold' }).setOrigin(0, 0.5); };
@@ -213,6 +218,12 @@ export class UIScene extends Phaser.Scene {
       return;
     }
     c.next.setText(`${tier + 1}. ${up.name}`);
+    if (check === 'owner') {
+      c.desc.setText(up.desc);
+      c.diff.setText('');
+      c.cost.setText('Partner’s tower').setColor(COLORS.muted);
+      return;
+    }
     if (status === 'locked') {
       c.desc.setText(`Locked: the other path is past tier ${LOCK_TIER}. Only one path can go higher.`);
       c.diff.setText('');
@@ -239,9 +250,10 @@ export class UIScene extends Phaser.Scene {
     for (const it of this.shop) this.drawShopItem(it);
     const sel: Tower | null = s.selected && s.selected.alive ? s.selected : null;
     const showType = s.buildType ?? this.hoverType;
-    this.targetBtn.setVisible(!!sel && sel.def.kind !== 'support');
+    const mine = !!sel && sel.owner === s.me;
+    this.targetBtn.setVisible(mine && sel!.def.kind !== 'support');
     this.repairBtn.setVisible(!!sel);
-    this.sellBtn.setVisible(!!sel);
+    this.sellBtn.setVisible(mine);
     for (const c of this.cards) for (const o of [c.bg, c.pips, c.title, c.next, c.desc, c.diff, c.cost]) o.setVisible(!!sel);
     for (const c of this.cards) { c.zone.setVisible(!!sel); if (c.zone.input) c.zone.input.enabled = !!sel; if (!sel) c.hovered = false; }
     this.hpBar.clear();
@@ -249,7 +261,7 @@ export class UIScene extends Phaser.Scene {
     this.infoFoot.setText('');
 
     if (sel) {
-      this.infoTitle.setText(sel.def.name);
+      this.infoTitle.setText(sel.def.name + (s.online ? (mine ? '  (yours)' : '  (partner’s)') : ''));
       this.infoTiers.setText(`${sel.tiers[0]}-${sel.tiers[1]}`).setColor(sel.tiers[0] > LOCK_TIER ? hex(PATH_COLORS[0]) : sel.tiers[1] > LOCK_TIER ? hex(PATH_COLORS[1]) : COLORS.muted);
       const y = INFO_Y + 22, pct = sel.hp / sel.maxHp;
       this.hpBar.fillStyle(0x000000, 0.5); this.hpBar.fillRoundedRect(X0, y, INNER, 12, 4);
@@ -271,7 +283,8 @@ export class UIScene extends Phaser.Scene {
       const rc = w.repairCost(sel);
       this.repairBtn.setLabel(rc > 0 ? `$${rc}` : 'Full HP').setEnabled(rc > 0 && w.economy.canAfford(rc));
       this.sellBtn.setLabel(`Sell $${w.sellValue(sel)}`);
-      this.infoFoot.setText(`Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Q / E buy path A / B`);
+      this.infoFoot.setText(mine ? `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Q / E buy path A / B`
+        : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}  •  Only your partner can upgrade or sell it. You can pay to repair it.`);
     } else if (showType) {
       const def = TOWERS[showType];
       const st = computeStats(def, [0, 0]);
@@ -320,6 +333,7 @@ export class UIScene extends Phaser.Scene {
     if (this.tick > 400) { this.tick = 0; if (this.session.selected || w.wave >= w.totalWaves) this.refreshInfo(); }
     const gold = w.economy.gold, lives = w.economy.lives, wave = w.wave, canStart = w.canStartWave(), enemies = w.enemies.length;
     if (gold !== l.gold) { this.goldText.setText(`$${gold}`); this.refreshInfo(); }
+    if (this.coopText && this.session.partnerGold !== this.lastPartnerGold) { this.lastPartnerGold = this.session.partnerGold; this.coopText.setText(`Partner $${this.lastPartnerGold}`); }
     if (lives !== l.lives) {
       this.livesText.setText(`${lives}`).setColor(lives <= 5 ? COLORS.bad : COLORS.text);
       if (l.lives >= 0) this.tweens.add({ targets: this.livesText, scale: 1.3, duration: 90, yoyo: true });

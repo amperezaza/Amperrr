@@ -11,6 +11,17 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 - F changes game speed (1x, 2x, 3x). Esc or P pauses.
 - Survive 20 waves on Recruit, Regular or Veteran difficulty.
 
+## Online co-op
+
+Two players on two devices defend one base together. This works on the Ironline page on claude.ai, which provides the real-time connection; the GitHub Pages site and the home-screen app stay single player.
+
+- Both players open the claude.ai page. The partner needs Contributor access (or higher) to it, because viewers can't send moves.
+- One player taps **Online Co-op**, picks a map and difficulty, and taps **Create Squad**. The other opens Online Co-op and taps **Join** on that squad.
+- Lives are shared. Each player has their own cash (60% of the solo amount to start, and 60% of every reward) and their own towers. Only a tower's owner can upgrade, sell or retarget it; either player can pay to repair any tower. Enemies have 15% more health.
+- Either player can start waves and change speed. The menu doesn't pause an online game.
+- The host's device runs the battle, so the host should keep the page open and in front. If the partner drops out, their towers keep fighting and they can rejoin the same squad from Online Co-op.
+- To try it on one computer, run the dev server and open two tabs with `?mockroom` at the end of the address.
+
 ## Upgrade paths
 
 Every tower has exactly two paths with four tiers each. Both paths can reach tier 2, but only one can go past it, so a tower ends up at most 4-2 or 2-4. The path card shows the next upgrade, its cost, the exact stat changes and a lock warning before you buy. Tier 3 and 4 change how the tower looks (orange details for path A, blue for path B) and every tier adds HP.
@@ -67,10 +78,11 @@ src/
   config/    all balance data: towers, enemies, waves, maps, economy, difficulty, tower combat
   sim/       game rules with no Phaser dependency (World, combat, economy, waves, path)
   render/    texture generation, map drawing, sprite views (pooled), effects
-  scenes/    Boot, Menu, Game, UI (side panel), Pause, Settings, GameOver
+  scenes/    Boot, Menu, Coop (lobby), Game, UI (side panel), Pause, Settings, GameOver
   ui/        button and theme helpers
   audio/     Web Audio sound effects and music
   core/      session state shared by scenes, saved settings and progress
+  net/       online co-op: room connection, message splitting, battle snapshots and the guest's mirror
 tests/       Vitest tests: rules, every upgrade path and lock, counters, and bots that play full games
 ```
 

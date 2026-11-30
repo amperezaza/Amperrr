@@ -50,6 +50,8 @@ export interface Tower {
   id: number;
   def: TowerDef;
   type: TowerId;
+  /** Player who built it (0 = host/solo, 1 = co-op partner). */
+  owner: number;
   /** Upgrade tiers bought on path A and path B (0..4 each). */
   tiers: Tiers;
   /** Effective stats from base + owned upgrades (recomputed on upgrade). */

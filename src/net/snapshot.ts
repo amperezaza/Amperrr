@@ -1,0 +1,263 @@
+import { ENEMIES, type EnemyId } from '../config/enemies';
+import { TILE } from '../config/game';
+import { TOWERS, TOWER_ORDER } from '../config/towers';
+import type { Enemy, EnemyShot, Projectile, SimEvent, TargetMode, Tower } from '../sim/types';
+import { TARGET_MODES } from '../sim/types';
+import { computeStats, type Tiers } from '../sim/upgrades';
+import type { World } from '../sim/World';
+
+/**
+ * Co-op wire format. The host runs the only real simulation and sends a compact
+ * snapshot of everything visible ~8 times a second, plus the visual events since the
+ * last one. The guest keeps a mirror World that the normal renderer and panel read.
+ */
+const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
+const SHOT_STYLES: EnemyShot['style'][] = ['bullet', 'rocket', 'grenade', 'shell'];
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+export interface Snapshot {
+  n: number;
+  g: number[]; l: number; kl: number; tl: number; te: number[]; w: number; cs: 0 | 1; eb: number; st: World['status']; sp: number; ws: number;
+  /** id, type, col, row, tierA, tierB, owner, hp, maxHp, mode, angle*100, stun*10, kills, damage, invested, fresh, hitRecently */
+  T?: number[][];
+  /** id, def, x, y, heading*100, hp, maxHp, armorLeft, flags(1 slow 2 stun 4 burn 8 mark 16 hit), attackTarget, armor */
+  E: number[][];
+  /** id, towerId, x, y, tx, ty */
+  P: number[][];
+  /** id, style, x, y, sx, sy, tx, ty */
+  S: number[][];
+  V: Record<string, unknown>[];
+}
+
+// ------------------------------------------------------------------ host side
+
+/** Turns sim events into plain data, merging the noisy ones. */
+export function encodeEvents(events: SimEvent[]): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const fired = new Set<number>();
+  const hits = new Map<number, number>();
+  for (const e of events) {
+    switch (e.type) {
+      case 'fire': if (!fired.has(e.tower.id)) { fired.add(e.tower.id); out.push({ y: 'fire', t: e.tower.id }); } break;
+      case 'towerHit': hits.set(e.tower.id, (hits.get(e.tower.id) ?? 0) + e.damage); break;
+      case 'impact': out.push({ y: 'impact', t: e.tower.id, x: r1(e.x), z: r1(e.y), s: e.splash }); break;
+      case 'chain': out.push({ y: 'chain', t: e.tower.id, p: e.points.map((p) => [Math.round(p.x), Math.round(p.y)]) }); break;
+      case 'snipe': out.push({ y: 'snipe', t: e.tower.id, x: r1(e.x), z: r1(e.y), c: e.crit ? 1 : 0 }); break;
+      case 'blast': out.push({ y: 'blast', t: e.tower.id, a: r1(e.angle * 100) / 100, r: e.range, s: e.spread }); break;
+      case 'rail': out.push({ y: 'rail', t: e.tower.id, x: r1(e.x), z: r1(e.y), h: e.hits }); break;
+      case 'death': out.push({ y: 'death', d: e.def.id, x: r1(e.x), z: r1(e.y), r: e.reward }); break;
+      case 'leak': out.push({ y: 'leak', d: e.def.id, x: r1(e.x), z: r1(e.y), m: e.damage }); break;
+      case 'heal': out.push({ y: 'heal', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y), r: e.radius }); break;
+      case 'summon': out.push({ y: 'summon', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
+      case 'enemyAttack': out.push({ y: 'enemyAttack', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y), h: r1(e.enemy.heading), t: e.tower.id, s: e.style }); break;
+      case 'shotImpact': out.push({ y: 'shotImpact', x: r1(e.x), z: r1(e.y), r: e.radius, s: e.style }); break;
+      case 'towerDestroyed': out.push({ y: 'towerDestroyed', t: e.tower.id, x: e.x, z: e.y }); break;
+      case 'emp': out.push({ y: 'emp', x: r1(e.x), z: r1(e.y), r: e.radius }); break;
+      case 'barrage': out.push({ y: 'barrage', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
+      case 'intercept': out.push({ y: 'intercept', t: e.tower.id, x: r1(e.x), z: r1(e.y) }); break;
+      case 'stun': out.push({ y: 'stun', d: e.enemy.def.id, x: r1(e.enemy.x), z: r1(e.enemy.y) }); break;
+      case 'waveStart': out.push({ y: 'waveStart', w: e.wave, e: e.early, ti: e.title ?? '' }); break;
+      case 'waveCleared': out.push({ y: 'waveCleared', w: e.wave, b: e.bonus }); break;
+      case 'victory': case 'defeat': out.push({ y: e.type }); break;
+    }
+  }
+  for (const [t, d] of hits) out.push({ y: 'towerHit', t, m: Math.round(d) });
+  return out;
+}
+
+const ri = Math.round;
+
+/** `withTowers` false leaves the tower list out (it changes slowly, so it is sent every other time). */
+export function encodeSnapshot(w: World, n: number, speedIndex: number, events: Record<string, unknown>[], withTowers = true): Snapshot {
+  return {
+    n,
+    g: w.wallets.map((x) => x.gold), kl: w.kills, tl: w.towersLost, te: w.wallets.map((x) => x.totalEarned), l: w.wallets[0].lives, w: w.wave, cs: w.canStartWave() ? 1 : 0, eb: w.earlyBonusNow(), st: w.status, sp: speedIndex,
+    ws: w.waves.active.length,
+    T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
+      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0]),
+    E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), r1(e.shred),
+      (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0),
+      e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, r1(e.armor)]),
+    // Capped: these are cosmetic on the guest's screen and the room limits message size.
+    P: w.projectiles.filter((p) => p.alive).slice(0, 40).map((p) => [p.id, p.tower.id, ri(p.x), ri(p.y), ri(p.tx), ri(p.ty)]),
+    S: w.enemyShots.filter((s) => s.alive).slice(0, 20).map((s) => [s.id, SHOT_STYLES.indexOf(s.style), ri(s.x), ri(s.y), ri(s.sx), ri(s.sy), ri(s.tx), ri(s.ty)]),
+    V: events,
+  };
+}
+
+// ------------------------------------------------------------------ guest side
+
+interface Target { x: number; y: number }
+
+/** Keeps a guest's World in step with the host's snapshots and smooths movement between them. */
+export class Mirror {
+  private readonly goals = new Map<object, Target>();
+  private lastN = -1;
+
+  constructor(private readonly w: World) {
+    w.remote = { canStart: false, early: 0 };
+  }
+
+  /** Applies a snapshot; returns the events it carried, rebuilt for the renderer. Older snapshots are ignored. */
+  apply(s: Snapshot): { events: SimEvent[]; speed: number } | null {
+    if (s.n <= this.lastN) return null;
+    this.lastN = s.n;
+    const w = this.w;
+    // Events first, so they can still reference towers the snapshot removes.
+    const events = this.decodeEvents(s.V);
+    s.g.forEach((gold, i) => { if (w.wallets[i]) { w.wallets[i].gold = gold; w.wallets[i].lives = s.l; w.wallets[i].totalEarned = s.te?.[i] ?? 0; } });
+    w.kills = s.kl ?? 0; w.towersLost = s.tl ?? 0;
+    w.remote = { canStart: !!s.cs, early: s.eb };
+    w.waves.started = s.w;
+    w.status = s.st;
+    if (s.T) this.syncTowers(s.T);
+    this.syncEnemies(s.E);
+    this.syncProjectiles(s.P);
+    this.syncShots(s.S);
+    w.refreshAuras();
+    return { events, speed: s.sp };
+  }
+
+  /** Per-frame smoothing and local timers. */
+  update(dt: number): void {
+    const k = Math.min(1, dt * 12);
+    for (const e of this.w.enemies) { const g = this.goals.get(e); if (g) { e.x += (g.x - e.x) * k; e.y += (g.y - e.y) * k; } e.hitFlash += dt; e.attackAnim += dt; }
+    for (const p of this.w.projectiles) { const g = this.goals.get(p); if (g) { p.x += (g.x - p.x) * Math.min(1, dt * 18); p.y += (g.y - p.y) * Math.min(1, dt * 18); } }
+    for (const sh of this.w.enemyShots) { const g = this.goals.get(sh); if (g) { sh.x += (g.x - sh.x) * k; sh.y += (g.y - sh.y) * k; } }
+    for (const t of this.w.towers) { t.lastHit += dt; if (t.stun > 0) t.stun -= dt; }
+  }
+
+  private towerById(id: number): Tower | undefined { return this.w.towers.find((t) => t.id === id); }
+
+  private syncTowers(rows: number[][]): void {
+    const w = this.w, seen = new Set<number>();
+    const towerAt = (w as unknown as { towerAt: Map<string, Tower> }).towerAt;
+    for (const r of rows) {
+      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit] = r;
+      seen.add(id);
+      let t = this.towerById(id);
+      const type = TOWER_ORDER[ti];
+      if (!t) {
+        const def = TOWERS[type];
+        t = {
+          id, def, type, owner, tiers: [a, b], stats: computeStats(def, [a, b]), col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
+          hp, maxHp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested, fresh: !!fresh, angle: angle / 100,
+          kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0,
+        };
+        w.towers.push(t);
+        towerAt.set(`${col},${row}`, t);
+      }
+      if (t.tiers[0] !== a || t.tiers[1] !== b) { t.tiers = [a, b] as Tiers; t.stats = computeStats(t.def, t.tiers); }
+      t.owner = owner; t.hp = hp; t.maxHp = maxHp; t.mode = TARGET_MODES[mode] as TargetMode; t.angle = angle / 100;
+      t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh;
+      if (hit) t.lastHit = 0;
+    }
+    for (let i = w.towers.length - 1; i >= 0; i--) {
+      const t = w.towers[i];
+      if (seen.has(t.id)) continue;
+      t.alive = false;
+      towerAt.delete(`${t.col},${t.row}`);
+      w.towers.splice(i, 1);
+    }
+  }
+
+  private syncEnemies(rows: number[][]): void {
+    const w = this.w, byId = new Map(w.enemies.map((e) => [e.id, e]));
+    const next: Enemy[] = [];
+    for (const r of rows) {
+      const [id, di, x, y, heading, hp, maxHp, shred, flags, target, armor] = r;
+      let e = byId.get(id);
+      if (!e) {
+        e = { id, def: ENEMIES[ENEMY_IDS[di]], alive: true, hp, maxHp, armor, dist: 0, x, y, heading: heading / 100, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
+          specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
+          stunTimer: 0, stunGuard: 0, disarmTimer: 0 };
+      }
+      byId.delete(id);
+      e.hp = hp; e.maxHp = maxHp; e.shred = shred; e.armor = armor; e.heading = heading / 100;
+      e.speedMul = flags & 1 ? 0.6 : 1; e.slowTimer = flags & 1 ? 1 : 0;
+      e.stunTimer = flags & 2 ? 1 : 0; e.burnTimer = flags & 4 ? 1 : 0; e.vulnTimer = flags & 8 ? 1 : 0;
+      if (flags & 16 && e.hitFlash > 0.12) e.hitFlash = 0;
+      const tt = target ? this.towerById(target) ?? null : null;
+      if (tt && e.targetTower !== tt) e.attackAnim = 0;
+      e.targetTower = tt;
+      this.goals.set(e, { x, y });
+      next.push(e);
+    }
+    for (const gone of byId.values()) { gone.alive = false; this.goals.delete(gone); }
+    w.enemies.length = 0;
+    w.enemies.push(...next);
+  }
+
+  private syncProjectiles(rows: number[][]): void {
+    const w = this.w, byId = new Map(w.projectiles.map((p) => [p.id, p]));
+    const next: Projectile[] = [];
+    for (const [id, tid, x, y, tx, ty] of rows) {
+      const tower = this.towerById(tid);
+      if (!tower) continue;
+      let p = byId.get(id);
+      if (!p) p = { id, alive: true, tower, x, y, tx, ty, target: null, speed: 0, damage: 0, splash: 0 };
+      byId.delete(id);
+      p.tx = tx; p.ty = ty;
+      this.goals.set(p, { x, y });
+      next.push(p);
+    }
+    for (const gone of byId.values()) this.goals.delete(gone);
+    w.projectiles.length = 0;
+    w.projectiles.push(...next);
+  }
+
+  private syncShots(rows: number[][]): void {
+    const w = this.w, byId = new Map(w.enemyShots.map((s) => [s.id, s]));
+    const next: EnemyShot[] = [];
+    for (const [id, st, x, y, sx, sy, tx, ty] of rows) {
+      let s = byId.get(id);
+      if (!s) s = { id, alive: true, style: SHOT_STYLES[st], x, y, sx, sy, tx, ty, target: null, speed: 0, damage: 0, radius: 0, src: '' };
+      byId.delete(id);
+      this.goals.set(s, { x, y });
+      next.push(s);
+    }
+    for (const gone of byId.values()) this.goals.delete(gone);
+    w.enemyShots.length = 0;
+    w.enemyShots.push(...next);
+  }
+
+  private decodeEvents(list: Record<string, unknown>[]): SimEvent[] {
+    const out: SimEvent[] = [];
+    const num = (v: unknown) => Number(v) || 0;
+    const fake = (d: unknown, x: unknown, y: unknown, h = 0): Enemy => ({ ...ghostEnemy, def: ENEMIES[d as EnemyId] ?? ENEMIES.trooper, x: num(x), y: num(y), heading: h });
+    for (const v of list) {
+      const t = typeof v.t === 'number' ? this.towerById(v.t) : undefined;
+      switch (v.y) {
+        case 'fire': if (t) out.push({ type: 'fire', tower: t }); break;
+        case 'towerHit': if (t) out.push({ type: 'towerHit', tower: t, damage: num(v.m) }); break;
+        case 'impact': if (t) out.push({ type: 'impact', tower: t, x: num(v.x), y: num(v.z), splash: num(v.s) }); break;
+        case 'chain': if (t && Array.isArray(v.p)) out.push({ type: 'chain', tower: t, points: (v.p as number[][]).map(([x, y]) => ({ x, y })) }); break;
+        case 'snipe': if (t) out.push({ type: 'snipe', tower: t, x: num(v.x), y: num(v.z), crit: !!v.c }); break;
+        case 'blast': if (t) out.push({ type: 'blast', tower: t, angle: num(v.a), range: num(v.r), spread: num(v.s) }); break;
+        case 'rail': if (t) out.push({ type: 'rail', tower: t, x: num(v.x), y: num(v.z), hits: num(v.h) }); break;
+        case 'death': { const e = fake(v.d, v.x, v.z); out.push({ type: 'death', enemy: e, def: e.def, x: e.x, y: e.y, reward: num(v.r) }); break; }
+        case 'leak': { const e = fake(v.d, v.x, v.z); out.push({ type: 'leak', enemy: e, def: e.def, x: e.x, y: e.y, damage: num(v.m) }); break; }
+        case 'heal': out.push({ type: 'heal', enemy: fake(v.d, v.x, v.z), radius: num(v.r) }); break;
+        case 'summon': out.push({ type: 'summon', enemy: fake(v.d, v.x, v.z) }); break;
+        case 'barrage': out.push({ type: 'barrage', enemy: fake(v.d, v.x, v.z) }); break;
+        case 'stun': out.push({ type: 'stun', enemy: fake(v.d, v.x, v.z) }); break;
+        case 'enemyAttack': if (t) out.push({ type: 'enemyAttack', enemy: fake(v.d, v.x, v.z, num(v.h)), tower: t, style: v.s as 'melee' }); break;
+        case 'shotImpact': out.push({ type: 'shotImpact', x: num(v.x), y: num(v.z), radius: num(v.r), style: v.s as 'bullet' }); break;
+        case 'towerDestroyed': out.push({ type: 'towerDestroyed', tower: t ?? ({ id: -1, x: num(v.x), y: num(v.z) } as Tower), x: num(v.x), y: num(v.z) }); break;
+        case 'emp': out.push({ type: 'emp', x: num(v.x), y: num(v.z), radius: num(v.r) }); break;
+        case 'intercept': if (t) out.push({ type: 'intercept', tower: t, x: num(v.x), y: num(v.z) }); break;
+        case 'waveStart': out.push({ type: 'waveStart', wave: num(v.w), early: num(v.e), title: String(v.ti ?? '') || undefined }); break;
+        case 'waveCleared': out.push({ type: 'waveCleared', wave: num(v.w), bonus: num(v.b) }); break;
+        case 'victory': out.push({ type: 'victory' }); break;
+        case 'defeat': out.push({ type: 'defeat' }); break;
+      }
+    }
+    return out;
+  }
+}
+
+const ghostEnemy: Enemy = {
+  id: -1, def: ENEMIES.trooper, alive: false, hp: 0, maxHp: 1, armor: 0, dist: 0, x: 0, y: 0, heading: 0, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
+  specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
+  stunTimer: 0, stunGuard: 0, disarmTimer: 0,
+};

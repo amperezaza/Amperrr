@@ -1,4 +1,4 @@
-import { COLS, DIFFICULTIES, ECONOMY, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
+import { COLS, COOP, DIFFICULTIES, ECONOMY, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
 import { ENEMIES, type EnemyAttack, type EnemyId } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
@@ -13,7 +13,7 @@ import { WaveScheduler, type ActiveWave } from './waves';
 
 export type GameStatus = 'playing' | 'victory' | 'defeat';
 export type PlaceResult = 'ok' | 'invalid' | 'occupied' | 'gold';
-export type UpgradeCheck = 'ok' | 'max' | 'locked' | 'gold' | 'dead';
+export type UpgradeCheck = 'ok' | 'max' | 'locked' | 'gold' | 'dead' | 'owner';
 
 /** Applies a difficulty to wave definitions: scales group sizes and adds elite groups on Veteran. */
 export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
@@ -23,7 +23,7 @@ export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
   }));
 }
 
-export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId }
+export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2 }
 
 /**
  * The whole game simulation, independent of Phaser. The scene feeds it dt and
@@ -31,7 +31,13 @@ export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: D
  */
 export class World {
   readonly path: Path;
-  readonly economy: Economy;
+  /** One wallet per player. Lives are shared: every wallet holds the same count. */
+  readonly wallets: Economy[];
+  readonly players: number;
+  /** The player whose commands are being applied (co-op). Cash checks and ownership use it. */
+  activePlayer = 0;
+  /** Set on a co-op guest's mirror world: values the host reports instead of local wave state. */
+  remote: { canStart: boolean; early: number } | null = null;
   readonly waves: WaveScheduler;
   readonly difficulty: Difficulty;
   readonly enemies: Enemy[] = [];
@@ -58,13 +64,26 @@ export class World {
   constructor(readonly map: MapDef, opts: WorldOptions = {}) {
     this.path = new Path(map.path);
     this.difficulty = DIFFICULTIES[opts.difficulty ?? 'regular'];
-    this.economy = new Economy(Math.round(new Economy().gold * this.difficulty.startCash), this.difficulty.lives);
+    this.players = opts.players ?? 1;
+    const share = this.players > 1 ? COOP.cashShare : 1;
+    this.wallets = Array.from({ length: this.players }, () => new Economy(Math.round(ECONOMY.startGold * this.difficulty.startCash * share), this.difficulty.lives));
     this.waves = new WaveScheduler(wavesFor(opts.waves ?? WAVES, this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
     for (const [c, r] of map.blocked) this.blocked.add(`${c},${r}`);
   }
 
   // ---------------------------------------------------------------- queries
+
+  /** The active player's wallet (lives are shared, so any wallet reports them). */
+  get economy(): Economy { return this.wallets[this.activePlayer]; }
+  /** Runs `fn` as player `p` (co-op host applying the partner's commands). */
+  as<T>(p: number, fn: () => T): T { const prev = this.activePlayer; this.activePlayer = p; try { return fn(); } finally { this.activePlayer = prev; } }
+  /** Pays every player; in co-op each gets a share. */
+  private payAll(amount: number): void {
+    if (this.players === 1) { this.wallets[0].earn(amount); return; }
+    for (const w of this.wallets) w.earn(Math.round(amount * COOP.cashShare));
+  }
+  private loseLives(n: number): void { for (const w of this.wallets) w.loseLives(n); }
 
   get wave(): number { return this.waves.started; }
   get totalWaves(): number { return this.waves.total; }
@@ -94,6 +113,7 @@ export class World {
   }
   canUpgrade(t: Tower, p: 0 | 1): UpgradeCheck {
     if (!t.alive || this.status !== 'playing') return 'dead';
+    if (t.owner !== this.activePlayer) return 'owner';
     const st = upgradeStatus(t.tiers, p);
     if (st !== 'ok') return st;
     return this.economy.canAfford(t.def.paths[p].tiers[t.tiers[p]].cost) ? 'ok' : 'gold';
@@ -104,9 +124,9 @@ export class World {
     return missing <= 0.5 ? 0 : Math.max(1, Math.ceil((missing * t.invested * TOWER_COMBAT.repairCostFactor) / t.maxHp));
   }
 
-  canStartWave(): boolean { return this.status === 'playing' && this.waves.canStart(); }
+  canStartWave(): boolean { return this.status === 'playing' && (this.remote ? this.remote.canStart : this.waves.canStart()); }
   /** Gold bonus for calling the next wave now. */
-  earlyBonusNow(): number { return this.enemies.length > 0 ? Economy.earlyBonus(this.wave + 1) : 0; }
+  earlyBonusNow(): number { return this.remote ? this.remote.early : this.enemies.length > 0 ? Economy.earlyBonus(this.wave + 1) : 0; }
 
   // ---------------------------------------------------------------- commands
 
@@ -119,7 +139,7 @@ export class World {
     const hp = stats.hp * TOWER_COMBAT.towerHpMul;
     const t: Tower = {
       id: this.nextId++, def, type, tiers, stats, col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
-      hp, maxHp: hp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested: def.cost, fresh: true,
+      owner: this.activePlayer, hp, maxHp: hp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested: def.cost, fresh: true,
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
       empImmune: false, detects: stats.detect, interceptCd: 0,
     };
@@ -150,21 +170,21 @@ export class World {
   }
 
   sellTower(t: Tower): number {
-    if (!t.alive || this.status !== 'playing') return 0;
+    if (!t.alive || this.status !== 'playing' || t.owner !== this.activePlayer) return 0;
     const value = this.sellValue(t);
-    this.economy.earn(value);
+    this.wallets[t.owner].earn(value);
     this.removeTower(t);
     return value;
   }
 
-  setTargeting(t: Tower, mode: TargetMode): void { t.mode = mode; t.target = null; }
+  setTargeting(t: Tower, mode: TargetMode): void { if (t.owner !== this.activePlayer) return; t.mode = mode; t.target = null; }
 
   startNextWave(): boolean {
     if (!this.canStartWave()) return false;
     const early = this.earlyBonusNow();
     const w = this.waves.start();
     if (!w) return false;
-    if (early > 0) this.economy.earn(early);
+    if (early > 0) this.payAll(early);
     for (const t of this.towers) t.fresh = false;
     this.events.push({ type: 'waveStart', wave: w.wave, early, title: this.waves.waves[w.wave - 1].title });
     return true;
@@ -195,7 +215,7 @@ export class World {
 
     for (const wave of this.waves.collectCleared()) {
       const bonus = Economy.waveBonus(wave);
-      this.economy.earn(bonus);
+      this.payAll(bonus);
       this.events.push({ type: 'waveCleared', wave, bonus });
     }
     if (this.economy.lives <= 0) {
@@ -211,7 +231,7 @@ export class World {
     const def = ENEMIES[id];
     const e = this.enemyPool.pop() ?? ({} as Enemy);
     const big = def.boss || def.miniBoss;
-    const hp = Math.round(def.hp * (big ? 1 : waveHpScale(wave.wave)) * hpMul * this.map.difficulty * this.difficulty.enemyHp);
+    const hp = Math.round(def.hp * (big ? 1 : waveHpScale(wave.wave)) * hpMul * this.map.difficulty * this.difficulty.enemyHp * (this.players > 1 ? COOP.enemyHp : 1));
     e.id = this.nextId++;
     e.def = def;
     e.alive = true;
@@ -270,7 +290,7 @@ export class World {
       if (stunned) e.stunTimer -= dt;
       else e.dist += e.def.speed * e.speedMul * dt;
       if (e.dist >= end) {
-        this.economy.loseLives(e.def.leakDamage);
+        this.loseLives(e.def.leakDamage);
         this.events.push({ type: 'leak', enemy: e, def: e.def, x: e.x, y: e.y, damage: e.def.leakDamage });
         this.removeEnemy(e);
         continue;
@@ -447,6 +467,9 @@ export class World {
   // ---------------------------------------------------------------- towers
 
   /** Auras (Command Relay, Overwatch, Radar) buff towers around them. Auras don't stack; the best value of each kind applies. */
+  /** Recomputes aura buffs without simulating (co-op guest mirror). */
+  refreshAuras(): void { this.applySupport(0); }
+
   private applySupport(dt: number): void {
     for (const t of this.towers) {
       t.buffDamage = 0;
@@ -741,7 +764,7 @@ export class World {
 
   private kill(e: Enemy): void {
     const reward = Math.round(e.def.reward * ECONOMY.rewardMul * this.difficulty.rewardMul);
-    this.economy.earn(reward);
+    this.payAll(reward);
     this.events.push({ type: 'death', enemy: e, def: e.def, x: e.x, y: e.y, reward });
     const split = e.def.split;
     const w = this.waves.find(e.wave);

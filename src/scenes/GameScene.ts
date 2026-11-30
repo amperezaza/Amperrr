@@ -5,7 +5,11 @@ import { MAPS } from '../config/maps';
 import { TOWERS, TOWER_ORDER, type TowerDef } from '../config/towers';
 import { computeStats } from '../sim/upgrades';
 import { BOSS_WAVES } from '../config/waves';
-import { Session } from '../core/session';
+import { Session, type NetSetup } from '../core/session';
+import { getLobby } from '../net/room';
+import { encodeEvents, encodeSnapshot, type Snapshot } from '../net/snapshot';
+import type { TowerId } from '../config/towers';
+import type { TargetMode } from '../sim/types';
 import { settings } from '../core/storage';
 import { Effects } from '../render/Effects';
 import { drawMap } from '../render/MapRenderer';
@@ -37,15 +41,28 @@ export class GameScene extends Phaser.Scene {
   private bannerSub!: Phaser.GameObjects.Text;
   private ghostBase!: Phaser.GameObjects.Image;
   private ended = false;
+  // Online co-op
+  private netNote!: Phaser.GameObjects.Text;
+  private snapTimer = 0;
+  private snapCount = 0;
+  private snapParts = 1;
+  private outEvents: Record<string, unknown>[] = [];
+  private inbox: Snapshot | null = null;
+  private towerSig = '';
+  private partnerLeft = false;
+  /** Host: the squad is listed in the lobby again while the partner is away, so they can rejoin. */
+  private advertised = false;
+  private lastTowerCount = -1;
 
   constructor() { super('Game'); }
 
-  init(data: { mapId?: string; difficulty?: DifficultyId }): void {
+  init(data: { mapId?: string; difficulty?: DifficultyId; online?: NetSetup }): void {
     const map = MAPS.find((m) => m.id === data.mapId) ?? MAPS[0];
-    this.session = new Session(map, data.difficulty ?? 'regular');
+    this.session = new Session(map, data.difficulty ?? 'regular', data.online);
     this.hover = null;
     this.pendingTouch = null;
     this.ended = false;
+    this.snapTimer = 0; this.snapCount = 0; this.outEvents = []; this.inbox = null; this.towerSig = ''; this.partnerLeft = false; this.lastTowerCount = -1; this.advertised = false;
   }
 
   create(): void {
@@ -70,9 +87,103 @@ export class GameScene extends Phaser.Scene {
     s.on('build', () => { this.pendingTouch = null; this.drawGrid(); });
     this.drawGrid();
 
+    this.netNote = text(this, MAP_WIDTH / 2, 12, '', 15, '#ffe9a8', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 4, align: 'center' })
+      .setOrigin(0.5, 0).setDepth(60);
+    if (s.net) this.setupNet();
+
     this.scene.launch('UI', { session: s });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.scene.stop('UI'); s.removeAllListeners(); });
-    this.showBanner(s.map.name, 'Build your defences, then start the wave');
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.scene.stop('UI'); s.removeAllListeners(); s.net?.close(); if (this.advertised) getLobby().then((l) => l?.presence({ il: null })); });
+    this.showBanner(s.map.name, s.online ? (s.isGuest ? 'Co-op: you are player 2. Build with your own cash.' : 'Co-op: you are player 1. Build with your own cash.') : 'Build your defences, then start the wave');
+  }
+
+  // ------------------------------------------------------------------ online co-op
+
+  private setupNet(): void {
+    const s = this.session, link = s.net!;
+    link.on('bye', () => { this.partnerLeft = true; });
+    if (s.isGuest) {
+      link.on('snap', (snap: Snapshot) => { if (snap && Array.isArray(snap.E) && (!this.inbox || snap.n > this.inbox.n)) this.inbox = snap; });
+      return;
+    }
+    // Host: a guest (re)joining the squad gets the game's details, then the next snapshots bring it up to date.
+    link.on('hello', () => { this.partnerLeft = false; this.towerSig = ''; link.send('start', { map: s.map.id, diff: s.difficulty, seed: 0, inGame: true }); });
+    link.on('ping', () => { this.partnerLeft = false; });
+    link.on('cmd', (c: Record<string, unknown>) => this.applyRemote(c));
+  }
+
+  /** Host side: carries out what the guest asked for, as player 2. */
+  private applyRemote(c: Record<string, unknown>): void {
+    const s = this.session, w = s.world;
+    if (!c || typeof c !== 'object' || this.ended) return;
+    const tower = typeof c.id === 'number' ? w.towers.find((t) => t.id === c.id) : undefined;
+    w.as(1, () => {
+      switch (c.c) {
+        case 'place': {
+          const type = c.t as TowerId, col = Number(c.x), row = Number(c.y);
+          if (TOWERS[type] && w.canPlace(type, col, row) === 'ok') { const t = w.placeTower(type, col, row); if (t) this.fx.burst(t.x, t.y + 10, 0x5ec8ff, 8); this.drawGrid(); }
+          break;
+        }
+        case 'up': if (tower && (c.p === 0 || c.p === 1) && w.canUpgrade(tower, c.p) === 'ok') { w.upgradeTower(tower, c.p); this.fx.ring(tower.x, tower.y, 40, 0x5ec8ff, 400); if (s.selected === tower) s.emit('select', tower); } break;
+        case 'sell': if (tower) { w.sellTower(tower); if (s.selected === tower) s.select(null); this.drawGrid(); } break;
+        case 'repair': if (tower) w.repairTower(tower); break;
+        case 'target': if (tower && TARGET_MODES.includes(c.m as TargetMode)) w.setTargeting(tower, c.m as TargetMode); break;
+        case 'wave': this.startWave(); break;
+        case 'speed': s.setSpeedIndex(Number(c.v)); break;
+      }
+    });
+  }
+
+  private sendCmd(c: Record<string, unknown>): void { this.session.net?.send('cmd', c); }
+
+  /** Host: sends what the guest needs to draw the battle, 5 times a second. */
+  private hostTick(real: number): void {
+    const s = this.session, w = s.world;
+    this.snapTimer += real;
+    // 5 a second, slowing down when the battlefield is busy so the room's send budget (~40 messages a second) holds.
+    if (this.snapTimer < (this.snapParts > 3 ? 0.4 : this.snapParts > 2 ? 0.3 : 0.2)) return;
+    this.snapTimer = 0;
+    const sig = w.towers.map((t) => `${t.id}.${t.tiers[0]}${t.tiers[1]}${t.mode}`).join(',');
+    const withTowers = sig !== this.towerSig || this.snapCount % 2 === 0;
+    this.towerSig = sig;
+    this.snapParts = s.net!.send('snap', encodeSnapshot(w, ++this.snapCount, s.speedIndex, this.outEvents.splice(0, 60), withTowers));
+    this.outEvents.length = 0;
+  }
+
+  /** Guest: applies the newest snapshot that arrived. */
+  private guestTick(real: number): void {
+    const s = this.session;
+    const snap = this.inbox;
+    this.inbox = null;
+    if (snap) {
+      const res = s.mirror!.apply(snap);
+      if (res) {
+        s.setSpeedIndex(res.speed);
+        for (const e of res.events) this.handleEvent(e);
+        if (s.selected && !s.selected.alive) s.select(null);
+      }
+    }
+    s.mirror!.update(real);
+    if (s.world.towers.length !== this.lastTowerCount) { this.lastTowerCount = s.world.towers.length; this.drawGrid(); }
+  }
+
+  private updateNetNote(): void {
+    const s = this.session, link = s.net!;
+    let msg = '';
+    if (s.isGuest) {
+      if (this.partnerLeft) msg = 'The host left the game. Open the menu (Esc) to leave.';
+      else if (link.silence > 4) msg = 'Connection to the host lost. Waiting…';
+    } else {
+      const away = this.partnerLeft || link.silence > 6;
+      if (away) msg = `Your partner is disconnected. Their towers keep fighting. They can rejoin squad ${link.code.toUpperCase()} from Online Co-op.`;
+      if (away !== this.advertised && !this.ended) this.advertise(away);
+    }
+    if (this.netNote.text !== msg) this.netNote.setText(msg);
+  }
+
+  private advertise(on: boolean): void {
+    this.advertised = on;
+    const s = this.session, code = s.net!.code;
+    getLobby().then((l) => l?.presence({ il: on ? { code, map: s.map.id, diff: s.difficulty, open: true, rejoin: true } : null }));
   }
 
   // ------------------------------------------------------------------ input
@@ -123,7 +234,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, this.autoPause, this));
   }
 
-  private autoPause(): void { if (this.scene.isActive() && !this.ended) this.pauseGame(); }
+  private autoPause(): void { if (this.scene.isActive() && !this.ended && !this.session.online) this.pauseGame(); }
 
   // ------------------------------------------------------------------ commands (also called from UI)
 
@@ -136,9 +247,11 @@ export class GameScene extends Phaser.Scene {
       this.fx.floatText((c + 0.5) * TILE, (r + 0.5) * TILE, res === 'gold' ? 'Not enough cash' : 'Can’t build here', '#ff6b7f', 14);
       return;
     }
-    const t = s.world.placeTower(type, c, r)!;
+    const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
+    if (s.isGuest) this.sendCmd({ c: 'place', t: type, x: c, y: r });
+    else s.world.placeTower(type, c, r);
     sfx.play('place');
-    this.fx.burst(t.x, t.y + 10, 0xd8c59a, 8);
+    this.fx.burst(x, y + 10, 0xd8c59a, 8);
     this.pendingTouch = null;
     // Keep build mode on desktop for quick multi-placement (if still affordable); exit on touch.
     if (this.input.activePointer.wasTouch || !s.world.economy.canAfford(TOWERS[type].cost)) s.setBuild(null);
@@ -150,17 +263,18 @@ export class GameScene extends Phaser.Scene {
     const s = this.session, t = s.selected;
     if (!t) return false;
     const check = s.world.canUpgrade(t, path);
-    if (check === 'ok' && s.world.upgradeTower(t, path)) {
+    if (check === 'ok' && s.isGuest) this.sendCmd({ c: 'up', id: t.id, p: path });
+    if (check === 'ok' && (s.isGuest || s.world.upgradeTower(t, path))) {
       const color = path === 0 ? 0xff8a3d : 0x5ec8ff;
       sfx.play('upgrade');
       this.fx.ring(t.x, t.y, 40, color, 400);
       this.fx.burst(t.x, t.y, color, 14);
-      this.fx.floatText(t.x, t.y - 26, t.def.paths[path].tiers[t.tiers[path] - 1].name, '#ffe9a8', 13);
+      this.fx.floatText(t.x, t.y - 26, t.def.paths[path].tiers[t.tiers[path] - (s.isGuest ? 0 : 1)].name, '#ffe9a8', 13);
       s.emit('select', t);
       return true;
     }
     sfx.play('error');
-    const msg = check === 'locked' ? 'Path locked' : check === 'max' ? 'Path maxed' : check === 'gold' ? 'Not enough cash' : '';
+    const msg = check === 'locked' ? 'Path locked' : check === 'max' ? 'Path maxed' : check === 'gold' ? 'Not enough cash' : check === 'owner' ? 'Partner’s tower' : '';
     if (msg) this.fx.floatText(t.x, t.y - 26, msg, '#ff6b7f', 13);
     return false;
   }
@@ -168,7 +282,10 @@ export class GameScene extends Phaser.Scene {
   sellSelected(): void {
     const s = this.session, t = s.selected;
     if (!t) return;
-    const v = s.world.sellTower(t);
+    if (t.owner !== s.me) { sfx.play('error'); return; }
+    let v = s.world.sellValue(t);
+    if (s.isGuest) this.sendCmd({ c: 'sell', id: t.id });
+    else v = s.world.sellTower(t);
     sfx.play('sell');
     this.fx.floatText(t.x, t.y, '+$' + v, '#7ee08a');
     this.fx.burst(t.x, t.y, 0xaaaaaa, 10);
@@ -179,7 +296,9 @@ export class GameScene extends Phaser.Scene {
   repairSelected(): void {
     const s = this.session, t = s.selected;
     if (!t) return;
-    if (s.world.repairTower(t)) {
+    const ok = s.isGuest ? s.world.repairCost(t) > 0 && s.world.economy.canAfford(s.world.repairCost(t)) : s.world.repairTower(t);
+    if (ok && s.isGuest) this.sendCmd({ c: 'repair', id: t.id });
+    if (ok) {
       sfx.play('upgrade');
       this.fx.ring(t.x, t.y, 36, 0x5ec8ff, 350);
       this.fx.sparks(t.x, t.y, 0x5ec8ff, 10);
@@ -189,18 +308,27 @@ export class GameScene extends Phaser.Scene {
 
   cycleTargeting(): void {
     const s = this.session, t = s.selected;
-    if (!t) return;
-    s.world.setTargeting(t, TARGET_MODES[(TARGET_MODES.indexOf(t.mode) + 1) % TARGET_MODES.length]);
+    if (!t || t.owner !== s.me) return;
+    const mode = TARGET_MODES[(TARGET_MODES.indexOf(t.mode) + 1) % TARGET_MODES.length];
+    if (s.isGuest) { this.sendCmd({ c: 'target', id: t.id, m: mode }); t.mode = mode; } // shown at once; the host confirms
+    else s.world.setTargeting(t, mode);
     s.emit('select', t);
   }
 
   startWave(): void {
     if (this.ended) return;
-    if (!this.session.world.startNextWave()) sfx.play('error');
+    const s = this.session;
+    if (s.isGuest) { if (s.world.canStartWave()) this.sendCmd({ c: 'wave' }); else sfx.play('error'); return; }
+    if (!s.world.startNextWave()) sfx.play('error');
   }
 
   pauseGame(): void {
     if (this.ended || !this.scene.isActive()) return;
+    if (this.session.online) {
+      // The battle can't stop for one player: the menu opens over the running game.
+      if (!this.scene.isActive('Pause')) this.scene.launch('Pause', { mapId: this.session.map.id, difficulty: this.session.difficulty, online: true });
+      return;
+    }
     this.scene.pause();
     this.scene.pause('UI');
     this.scene.launch('Pause', { mapId: this.session.map.id, difficulty: this.session.difficulty });
@@ -213,8 +341,15 @@ export class GameScene extends Phaser.Scene {
     const real = Math.min(delta / 1000, 0.1);
     const dt = real * s.speed;
     this.tweens.timeScale = s.speed;
-    s.world.update(dt);
-    for (const e of s.world.drainEvents()) this.handleEvent(e);
+    if (s.isGuest) this.guestTick(real);
+    else {
+      s.world.update(dt);
+      const events = s.world.drainEvents();
+      if (s.net) this.outEvents.push(...encodeEvents(events));
+      for (const e of events) this.handleEvent(e);
+      if (s.net) this.hostTick(real);
+    }
+    if (s.net) this.updateNetNote();
     this.views.sync(s.world, dt, s.selected);
     this.fx.update(dt);
     this.drawOverlay();
@@ -360,11 +495,13 @@ export class GameScene extends Phaser.Scene {
     s.setBuild(null);
     s.select(null);
     sfx.play(won ? 'victory' : 'defeat');
+    // Make sure the guest hears how it ended, even if a snapshot drops.
+    if (s.net && !s.isGuest) { const ev = [{ y: won ? 'victory' : 'defeat' }]; for (let i = 0; i < 3; i++) this.time.delayedCall(i * 300, () => s.net!.send('snap', encodeSnapshot(s.world, ++this.snapCount, s.speedIndex, ev))); }
     const w = s.world;
     this.time.delayedCall(900, () => {
       this.scene.pause('UI');
       this.scene.launch('GameOver', {
-        won, mapId: s.map.id, difficulty: s.difficulty, wave: won ? w.totalWaves : Math.max(0, w.wave - 1), total: w.totalWaves,
+        won, mapId: s.map.id, difficulty: s.difficulty, online: s.online, wave: won ? w.totalWaves : Math.max(0, w.wave - 1), total: w.totalWaves,
         lives: w.economy.lives, startLives: w.startLives, earned: w.economy.totalEarned, kills: w.kills, towersLost: w.towersLost,
       });
     });
@@ -400,6 +537,13 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     this.ghost.setVisible(false);
     this.ghostBase.setVisible(false);
+    if (s.online) {
+      // Partner's towers get a blue corner tag, yours an orange one.
+      for (const t of w.towers) {
+        g.fillStyle(t.owner === s.me ? 0xff8a3d : 0x5ec8ff, 0.95);
+        g.fillTriangle(t.x - 30, t.y - 30, t.x - 18, t.y - 30, t.x - 30, t.y - 18);
+      }
+    }
     const sel = s.selected;
     if (sel) {
       const range = w.range(sel);

@@ -41,8 +41,9 @@ export class MenuScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     this.page.add([
       new Button(this, cx, 360, 'Play', () => this.showMaps(), { width: 280, height: 64, fontSize: 28, color: 0xb5652b }),
-      new Button(this, cx, 440, 'How to Play', () => this.showHelp(), { width: 280, height: 54 }),
-      new Button(this, cx, 508, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 280, height: 54 }),
+      new Button(this, cx, 432, 'Online Co-op', () => this.scene.start('Coop'), { width: 280, height: 54, color: 0x2f5f7f }),
+      new Button(this, cx, 496, 'How to Play', () => this.showHelp(), { width: 280, height: 54 }),
+      new Button(this, cx, 560, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 280, height: 54 }),
     ]);
     this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-0 towers • Space wave • F speed • Q/E upgrade path A/B • T target • R repair • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
   }

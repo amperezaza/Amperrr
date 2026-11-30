@@ -5,7 +5,7 @@ import { recordResult, starsFor } from '../core/storage';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
 
-interface Result { won: boolean; mapId: string; difficulty: DifficultyId; wave: number; total: number; lives: number; startLives: number; earned: number; kills: number; towersLost: number }
+interface Result { won: boolean; mapId: string; difficulty: DifficultyId; wave: number; total: number; lives: number; startLives: number; earned: number; kills: number; towersLost: number; online?: boolean }
 
 export class GameOverScene extends Phaser.Scene {
   private r!: Result;
@@ -15,7 +15,7 @@ export class GameOverScene extends Phaser.Scene {
   create(): void {
     const r = this.r, cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
     const stars = starsFor(r.won, r.lives, r.startLives);
-    recordResult(r.mapId, r.difficulty, r.won, r.wave, stars);
+    if (!r.online) recordResult(r.mapId, r.difficulty, r.won, r.wave, stars);
 
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.72).setOrigin(0).setInteractive();
     panel(this, cx - 260, cy - 250, 520, 530);
@@ -40,6 +40,7 @@ export class GameOverScene extends Phaser.Scene {
     const idx = MAPS.findIndex((m) => m.id === r.mapId);
     const next = MAPS[idx + 1];
     let y = cy + 112;
+    if (r.online) { new Button(this, cx, y + 30, 'Main Menu', () => this.go('Menu'), { width: 300, color: 0xc7902a }); return; }
     if (r.won && next) { new Button(this, cx, y, `Next: ${next.name}`, () => this.go('Game', { mapId: next.id, difficulty: r.difficulty }), { width: 300, color: 0xc7902a }); y += 60; }
     new Button(this, cx, y, r.won ? 'Play Again' : 'Try Again', () => this.go('Game', { mapId: r.mapId, difficulty: r.difficulty }), { width: 300, color: r.won && next ? 0x3d4a78 : 0xc7902a });
     new Button(this, cx, y + 60, 'Main Menu', () => this.go('Menu'), { width: 300 });

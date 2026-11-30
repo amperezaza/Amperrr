@@ -24,6 +24,13 @@ export const ECONOMY = {
   earlyCallBonusPerWave: 2,
 };
 
+/** Online co-op: each player gets this share of starting cash and of every bounty and bonus. */
+export const COOP = {
+  cashShare: 0.6,
+  /** Enemy health multiplier with two commanders. */
+  enemyHp: 1.15,
+};
+
 export const COMBAT = {
   /** Armor can never reduce a hit below this fraction of its raw damage. */
   minDamageFraction: 0.25,
