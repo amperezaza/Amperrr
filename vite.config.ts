@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
@@ -39,6 +39,11 @@ self.addEventListener('fetch', (e) => {
 export default defineConfig({
   base: './',
   plugins: [offlineServiceWorker()],
+  // Shown on the main menu so players can tell whether their copy has updated.
+  define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+  },
   build: {
     target: 'es2020',
     assetsInlineLimit: 0,

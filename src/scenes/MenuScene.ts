@@ -6,6 +6,7 @@ import { MAPS } from '../config/maps';
 import { getProgress, saveSettings, settings } from '../core/storage';
 import { loadout, meta, modeOpen, openDifficulty, rankInfo, refreshQuests, VETERAN_RANK } from '../core/meta';
 import { Button } from '../ui/Button';
+import { VERSION_LABEL } from '../version';
 import { COLORS, panel, text } from '../ui/theme';
 
 /** Title screen with map select and a short how-to-play page. */
@@ -59,6 +60,7 @@ export class MenuScene extends Phaser.Scene {
     this.page.add(text(this, 24, 64, info.need ? `${info.into}/${info.need} XP` : 'Top rank', 12, COLORS.muted));
     this.page.add(text(this, GAME_WIDTH - 24, 18, `${meta.coins} coins`, 22, COLORS.gold, { fontStyle: 'bold' }).setOrigin(1, 0));
     this.page.add(text(this, GAME_WIDTH - 24, 48, open ? `${open} daily quest${open > 1 ? 's' : ''} open` : 'Daily quests done', 13, open ? '#5ec8ff' : COLORS.good).setOrigin(1, 0));
+    this.page.add(text(this, GAME_WIDTH - 14, GAME_HEIGHT - 10, VERSION_LABEL, 14, '#7d86a8', { fontStyle: 'bold' }).setOrigin(1, 1));
     this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-6 loadout towers • Space wave • F speed • Q/E upgrade path A/B • T target • R ability • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
   }
 

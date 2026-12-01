@@ -172,6 +172,10 @@ Veteran adds elite squads to every wave (new enemy types and tower attackers, no
 
 Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pass (snow).
 
+## Version
+
+The main menu shows the version and build date in the bottom-right corner (for example `v1.6.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+
 ## Develop
 
 ```bash
