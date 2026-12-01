@@ -8,7 +8,8 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 - Select a tower to see its stats and its two upgrade paths. Click a path card (or press Q for path A, E for path B) to buy the next tier. On touch screens, tap the card once to arm it and again to buy.
 - T changes targeting, Delete sells. Towers sold before the next wave starts are refunded in full.
 - Start each wave with Space. Calling the next wave while enemies are still on the field earns bonus cash.
-- F changes game speed (1x, 2x, 3x). Esc or P pauses.
+- F changes game speed (1x or 2x; 2x is the fastest). Esc or P pauses.
+- **Tutorial:** a brand-new player's first match is guided step by step (pick the Rifle, build on the glowing tile, start the wave, select the tower, buy an upgrade). Skip ends it; **Tutorial** on the main menu replays it on Dustline Outpost (Recruit).
 - Modes: **Recruit** is 20 waves and towers can't be destroyed; **Regular** is 25 waves; **Veteran** is 30 waves with elite squads, harder hits and 10 lives.
 
 ## Online co-op

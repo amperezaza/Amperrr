@@ -47,6 +47,8 @@ export class GameScene extends Phaser.Scene {
   /** 3D view (null in Classic 2D, or until Three.js has loaded). */
   private w3d: World3D | null = null;
   private proj: Projector = FLAT;
+  /** World pixels to screen position (3D or 2D), for UI that points at the map. */
+  screenOf(x: number, y: number, h = 0): { x: number; y: number } { const p = this.proj.pt(x, y, h); return { x: p.x, y: p.y }; }
   private mapLayer: Phaser.GameObjects.Image[] = [];
   private mapGround: Phaser.GameObjects.RenderTexture | null = null;
   private wOverlay!: WorldGfx;

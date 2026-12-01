@@ -12,6 +12,8 @@ export interface Settings {
   view3d: boolean;
   /** Fewer pixels, no shadows or antialiasing: for older devices. */
   lowGfx: boolean;
+  /** Guided first match: true once finished or skipped, false when replayed from the menu. */
+  tutorialDone?: boolean;
 }
 export interface MapProgress { won: boolean; bestWave: number; stars: number }
 

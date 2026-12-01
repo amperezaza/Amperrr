@@ -25,8 +25,9 @@ export function text(
 
 export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill = COLORS.panel, alpha = 1): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
-  g.fillStyle(0x000000, 0.35 * alpha); g.fillRoundedRect(x + 3, y + 4, w, h, 12);
-  g.fillStyle(fill, alpha); g.fillRoundedRect(x, y, w, h, 12);
-  g.lineStyle(2, COLORS.border, alpha); g.strokeRoundedRect(x, y, w, h, 12);
+  g.fillStyle(0x000000, 0.3 * alpha); g.fillRoundedRect(x, y + 4, w, h, 14);
+  g.fillStyle(fill, alpha); g.fillRoundedRect(x, y, w, h, 14);
+  g.fillStyle(0xffffff, 0.035 * alpha); g.fillRoundedRect(x, y, w, Math.min(48, h / 2), { tl: 14, tr: 14, bl: 0, br: 0 });
+  g.lineStyle(1, COLORS.border, alpha); g.strokeRoundedRect(x, y, w, h, 14);
   return g;
 }

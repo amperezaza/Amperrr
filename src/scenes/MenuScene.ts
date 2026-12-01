@@ -3,7 +3,6 @@ import { sfx } from '../audio/Sfx';
 import { ENEMIES } from '../config/enemies';
 import { DIFFICULTIES, DIFFICULTY_ORDER, GAME_HEIGHT, GAME_WIDTH, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
-import { TOWERS, TOWER_ORDER } from '../config/towers';
 import { getProgress, saveSettings, settings } from '../core/storage';
 import { loadout, meta, modeOpen, openDifficulty, rankInfo, refreshQuests, VETERAN_RANK } from '../core/meta';
 import { Button } from '../ui/Button';
@@ -47,7 +46,7 @@ export class MenuScene extends Phaser.Scene {
       new Button(this, cx + 125, 422, 'Loadout', () => this.scene.start('Loadout'), { width: 240, height: 52, color: 0x3c7a4a }),
       new Button(this, cx - 125, 482, 'Armory', () => this.scene.start('Armory'), { width: 240, height: 52, color: 0x7a5a2a }),
       new Button(this, cx + 125, 482, 'HQ: Rank & Quests', () => this.scene.start('HQ'), { width: 240, height: 52, fontSize: 18, color: 0x5a3b7a }),
-      new Button(this, cx - 125, 542, 'How to Play', () => this.showHelp(), { width: 240, height: 52 }),
+      new Button(this, cx - 125, 542, 'Tutorial', () => { settings.tutorialDone = false; saveSettings(); this.startMap(MAPS[0].id, 'recruit'); }, { width: 240, height: 52 }),
       new Button(this, cx + 125, 542, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 240, height: 52 }),
       new Button(this, cx, 602, 'Stats & Save Backup', () => this.scene.start('Stats'), { width: 490, height: 46, fontSize: 18, color: 0x34405f }),
     ]);
@@ -101,28 +100,6 @@ export class MenuScene extends Phaser.Scene {
     });
     this.page.add(new Button(this, GAME_WIDTH / 2 - 110, 672, 'Back', () => this.showMain(), { width: 200, height: 46 }));
     this.page.add(new Button(this, GAME_WIDTH / 2 + 110, 672, `Loadout (${loadout().length})`, () => this.scene.start('Loadout', { back: 'Menu' }), { width: 200, height: 46, color: 0x3c7a4a }));
-  }
-
-  private showHelp(): void {
-    this.clear();
-    const x = 140, w = GAME_WIDTH - 280;
-    this.page.add(panel(this, x, 290, w, 330));
-    const lines = [
-      'Enemy forces advance along the road toward your base. Each one that gets through costs lives.',
-      'Every tower has two upgrade paths of 4 tiers. Both can reach tier 2, but only one can go higher: choose a specialty.',
-      'No tower beats everything. Flyers need anti-air, Ghosts need detection, armor needs piercing or shred,',
-      'Shock Troopers shrug off Tesla, and some enemies attack your towers. Read the wave preview and build counters.',
-      'Combine roles: slows and marks boost other towers. Relays buff, heal and reveal stealth nearby.',
-      'Recruit lasts 15 waves, Regular 20, Veteran 25. Bosses warn before using a skill: stun them during the warning to cancel it. At half health they enter phase 2.',
-    ];
-    this.page.add(text(this, x + 24, 306, lines.map((l) => `•  ${l}`).join('\n'), 17, COLORS.text, { lineSpacing: 8, wordWrap: { width: w - 48 } }));
-    TOWER_ORDER.forEach((id, i) => {
-      const tx = x + 50 + i * ((w - 100) / 9), ty = 522;
-      this.page.add(this.add.image(tx, ty, 'base-0-0').setScale(0.8));
-      this.page.add(this.add.image(tx, ty, `head-${id}-0`).setScale(0.8).setRotation(-Math.PI / 2));
-      this.page.add(text(this, tx, ty + 30, `${TOWERS[id].name}\n${TOWERS[id].role}`, 11, COLORS.muted, { align: 'center', wordWrap: { width: 92 } }).setOrigin(0.5, 0));
-    });
-    this.page.add(new Button(this, GAME_WIDTH / 2, 660, 'Back', () => this.showMain(), { width: 200, height: 48 }));
   }
 
   private startMap(id: string, difficulty: DifficultyId): void {

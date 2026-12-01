@@ -79,18 +79,21 @@ export class Button extends Phaser.GameObjects.Container {
   setHandler(fn: () => void): this { this.onClick = fn; return this; }
 
   private redraw(): void {
-    const g = this.bg, w = this.w, h = this.h;
-    const base = Phaser.Display.Color.ValueToColor(this.color);
-    const fill = !this.enabled ? 0x2a2f42 : this.pressed ? base.clone().darken(15).color : this.hovered ? base.clone().lighten(12).color : this.color;
+    // Flat, pressable look: a darker lip under the face that the face sinks into when pressed.
+    const g = this.bg, w = this.w, h = this.h, r = Math.min(12, h / 3);
+    const base = Phaser.Display.Color.ValueToColor(this.enabled ? this.color : 0x2a2f42);
+    const face = this.pressed ? base.clone().darken(6).color : this.hovered ? base.clone().lighten(8).color : base.color;
+    const lip = base.clone().darken(22).color;
+    const sink = this.pressed ? 3 : 0, lipH = 4;
     g.clear();
-    g.fillStyle(0x000000, 0.35); g.fillRoundedRect(-w / 2 + 2, -h / 2 + (this.pressed ? 2 : 4), w, h, 10);
-    g.fillStyle(fill); g.fillRoundedRect(-w / 2, -h / 2 + (this.pressed ? 2 : 0), w, h, 10);
-    g.fillStyle(0xffffff, this.enabled ? 0.1 : 0.03); g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3 + (this.pressed ? 2 : 0), w - 6, h / 2 - 3, 8);
-    g.lineStyle(2, this.active_ ? COLORS.accent : 0x000000, this.active_ ? 1 : 0.3);
-    g.strokeRoundedRect(-w / 2, -h / 2 + (this.pressed ? 2 : 0), w, h, 10);
+    g.fillStyle(0x000000, 0.28); g.fillRoundedRect(-w / 2, -h / 2 + lipH + 2, w, h, r);
+    g.fillStyle(lip); g.fillRoundedRect(-w / 2, -h / 2 + lipH, w, h, r);
+    g.fillStyle(face); g.fillRoundedRect(-w / 2, -h / 2 + sink, w, h, r);
+    g.lineStyle(1, 0xffffff, this.enabled ? 0.14 : 0.05); g.strokeRoundedRect(-w / 2 + 1, -h / 2 + sink + 1, w - 2, h - 2, r - 1);
+    if (this.active_) { g.lineStyle(2, COLORS.accent, 1); g.strokeRoundedRect(-w / 2 - 1, -h / 2 + sink - 1, w + 2, h + 2, r + 1); }
     this.label.setAlpha(this.enabled ? 1 : 0.45);
     this.icon?.setAlpha(this.enabled ? 1 : 0.45);
-    const dy = this.pressed ? 2 : 0;
+    const dy = this.pressed ? 3 : 0;
     this.label.y = dy;
     if (this.icon) this.icon.y = dy;
   }

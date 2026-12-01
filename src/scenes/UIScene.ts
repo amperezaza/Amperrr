@@ -11,6 +11,7 @@ import { computeStats, describeStats, LOCK_TIER, MAX_TIER, nextUpgrade, statDiff
 import { Button } from '../ui/Button';
 import { isUnlocked, TOWER_PRICES, TOWER_RANKS } from '../core/meta';
 import { COLORS, text } from '../ui/theme';
+import { Tutorial, wantsTutorial } from '../ui/Tutorial';
 import type { GameScene } from './GameScene';
 
 const PAD = 10;
@@ -66,6 +67,7 @@ export class UIScene extends Phaser.Scene {
   private tick = 0;
   private coopText: Phaser.GameObjects.Text | null = null;
   private lastPartnerGold = -1;
+  private tutorial: Tutorial | null = null;
 
   constructor() { super('UI'); }
 
@@ -78,6 +80,7 @@ export class UIScene extends Phaser.Scene {
     this.last = { gold: -1, lives: -1, wave: -1, canStart: false, enemies: -1 };
     this.coopText = null;
     this.lastPartnerGold = -1;
+    this.tutorial = null;
   }
 
   create(): void {
@@ -92,6 +95,9 @@ export class UIScene extends Phaser.Scene {
     if (this.session.online) this.coopText = text(this, X0 + 112, 11, '', 12, '#5ec8ff', { fontStyle: 'bold' });
 
     const sy = 50;
+    // Stats strip: lives, cash and wave sit on one tinted bar.
+    g.fillStyle(0x0b0e18, 0.55); g.fillRoundedRect(X0 - 2, sy - 13, INNER + 4, 28, 9);
+    g.lineStyle(1, COLORS.border, 0.6); g.strokeRoundedRect(X0 - 2, sy - 13, INNER + 4, 28, 9);
     const stat = (x: number, icon: string) => { this.add.image(x + 12, sy, icon); return text(this, x + 28, sy, '', 19, COLORS.text, { fontStyle: 'bold' }).setOrigin(0, 0.5); };
     this.livesText = stat(X0, 'icon-heart');
     this.goldText = stat(X0 + 86, 'icon-coin');
@@ -123,6 +129,15 @@ export class UIScene extends Phaser.Scene {
     this.session.on('speed', (s: number) => this.speedBtn.setLabel(`${s}x`).setActiveState(s > 1));
     this.input.on('pointerdown', () => sfx.unlock());
     this.refreshInfo();
+    if (wantsTutorial(this.session)) {
+      this.tutorial = new Tutorial({
+        scene: this, session: this.session,
+        shopSpot: () => ({ x: X0, y: SHOP_Y, w: CELL_W, h: CELL_H }),
+        waveSpot: () => ({ x: X0, y: cy - 27, w: 188, h: 54 }),
+        cardsSpot: () => ({ x: X0, y: CARD_Y, w: CARD_W, h: CARD_H * 2 + CARD_GAP }),
+        screen: (x, y) => this.game_.screenOf(x, y),
+      });
+    }
   }
 
   // ------------------------------------------------------------------ shop
@@ -360,6 +375,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   update(_t: number, delta: number): void {
+    this.tutorial?.update(delta / 1000);
     const w = this.session.world, l = this.last;
     // Selected tower HP changes from healing and buffs without other events.
     this.tick += delta;
