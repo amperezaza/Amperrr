@@ -76,8 +76,19 @@ describe('tower abilities', () => {
     w.startNextWave();
     for (let i = 0; i < 600 && w.canUseAbility(t) !== 'ok'; i++) run(w, 1 / 60);
     expect(w.useAbility(t)).toBe(true);
-    const frozen = w.enemies.filter((e) => e.stunTimer > 2);
+    const frozen = w.enemies.filter((e) => e.stunTimer > 1.5);
     expect(frozen.length).toBeGreaterThan(0);
+  });
+  it('freezing the same enemy again soon is weaker (no freeze-lock with Activate All)', () => {
+    const { w, t } = setup('cryo', [3, 0]);
+    w.startNextWave();
+    for (let i = 0; i < 600 && w.canUseAbility(t) !== 'ok'; i++) run(w, 1 / 60);
+    expect(w.useAbility(t)).toBe(true);
+    const e = w.enemies.find((x) => x.stunTimer > 1.5)!;
+    const first = e.stunTimer;
+    e.stunTimer = 0; t.abilityCd = 0;
+    expect(w.useAbility(t)).toBe(true);
+    expect(e.stunTimer).toBeLessThan(first * 0.7);
   });
   it('Called Shot hits hard, Convoy goes over the unit limit', () => {
     const f = setup('marksman', [3, 0]);

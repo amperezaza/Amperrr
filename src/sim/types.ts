@@ -47,6 +47,8 @@ export interface Enemy {
   stunTimer: number;
   /** Can't be stunned again until this reaches 0 (prevents stun-locking). */
   stunGuard: number;
+  /** Crowd-control resistance from recent ability freezes, stuns and knockbacks (0-0.75, fades 0.1/s). */
+  ccResist?: number;
   /** Can't attack towers. */
   disarmTimer: number;
   shield: number;

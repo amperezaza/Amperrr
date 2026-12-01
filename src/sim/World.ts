@@ -309,6 +309,9 @@ export class World {
     const inside = () => this.enemies.filter((e) => canTarget(e, f) && inRange(e, t.x, t.y, range));
     const dmg = s.damage * (1 + t.buffDamage) * mul;
     const bigScale = (e: Enemy) => (e.def.boss ? 0.3 : e.def.miniBoss ? 0.6 : 1);
+    // Diminishing returns: every ability freeze, stun or knockback makes the next one weaker for a few
+    // seconds, so firing many abilities at once (or chaining them) can't lock a wave in place.
+    const cc = (e: Enemy, add: number): number => { const r = e.ccResist ?? 0; e.ccResist = Math.min(0.75, r + add); return 1 - r; };
     let points: { x: number; y: number }[] | undefined;
     switch (a.kind) {
       case 'boost':
@@ -319,7 +322,7 @@ export class World {
       case 'blast':
         for (const e of inside()) {
           this.hit(e, dmg, t);
-          if (e.alive && !e.def.flying && !e.def.boss) e.dist = Math.max(0, e.dist - 50 * bigScale(e));
+          if (e.alive && !e.def.flying && !e.def.boss) e.dist = Math.max(0, e.dist - 50 * bigScale(e) * cc(e, 0.25));
         }
         break;
       case 'snipe': {
@@ -329,7 +332,7 @@ export class World {
       }
       case 'freeze':
         for (const e of inside()) {
-          e.stunTimer = Math.max(e.stunTimer, (a.duration ?? 2) * (mul / a.power) * bigScale(e));
+          e.stunTimer = Math.max(e.stunTimer, (a.duration ?? 2) * (mul / a.power) * bigScale(e) * cc(e, 0.4));
           e.stunGuard = e.stunTimer + 1;
         }
         break;
@@ -338,7 +341,7 @@ export class World {
         for (const e of inside()) {
           points.push({ x: e.x, y: e.y });
           this.hit(e, dmg, t);
-          if (e.alive) { e.stunTimer = Math.max(e.stunTimer, (a.duration ?? 1) * bigScale(e)); e.stunGuard = e.stunTimer + 1; }
+          if (e.alive) { e.stunTimer = Math.max(e.stunTimer, (a.duration ?? 1) * bigScale(e) * cc(e, 0.3)); e.stunGuard = e.stunTimer + 1; }
         }
         break;
       case 'skyburst':
@@ -528,6 +531,7 @@ export class World {
       if (e.vulnTimer > 0) { e.vulnTimer -= dt; if (e.vulnTimer <= 0) e.vuln = 0; }
       if (e.disarmTimer > 0) e.disarmTimer -= dt;
       if (e.stunGuard > 0) e.stunGuard -= dt;
+      if (e.ccResist) e.ccResist = Math.max(0, e.ccResist - 0.1 * dt);
       if (e.cloak > 0) e.cloak -= dt;
       if (e.haste > 0) { e.haste -= dt; if (e.haste <= 0) e.hasteMul = 1; }
       if (e.windupSkill >= 0 && e.stunTimer > 0) {

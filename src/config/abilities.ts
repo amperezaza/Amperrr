@@ -40,18 +40,18 @@ const ab = (name: string, desc: string, kind: AbilityKind, cooldown: number, pow
 
 export const ABILITIES: Partial<Record<TowerId, Pair>> = {
   // Different ability on each path
-  mortar: [ab('Barrage', 'Fires three times as fast for 3s.', 'boost', 40, 3, 1.25, 3), ab('Fire Mission', 'Shells everything in range for 3x damage and pushes it back.', 'blast', 40, 3, 1.4)],
+  mortar: [ab('Barrage', 'Fires 2.5 times as fast for 3s.', 'boost', 45, 2.5, 1.2, 3), ab('Fire Mission', 'Shells everything in range for 2x damage and pushes it back.', 'blast', 45, 2, 1.3)],
   relay: [ab('Rally', 'Towers in the aura fire 50% faster for 8s and are healed 30%.', 'rally', 45, 1.5, 1.2, 8), ab('Emergency Repair', 'Heals every tower in the aura by 35% at once.', 'mend', 40, 0.35, 1.5)],
-  inferno: [ab('Firestorm', 'Engulfs every enemy in range: 4x damage and a 1s stun.', 'overload', 40, 4, 1.5, 1), ab('Blinding Flare', 'Freezes every enemy in range for 1.5s.', 'freeze', 40, 1, 1.4, 1.5)],
-  howitzer: [ab('Bombardment', 'Fires three times as fast for 5s.', 'boost', 45, 3, 1.3, 5), ab('Bunker Strike', 'One 8x shell on the strongest enemy in range.', 'snipe', 30, 8, 1.5)],
-  missile: [ab('Salvo', 'Fires three times as fast for 4s.', 'boost', 40, 3, 1.3, 4), ab('Lock-On', 'A 6x missile on the strongest enemy in range.', 'snipe', 25, 6, 1.5)],
-  sonic: [ab('Shockwave', 'Blasts everything in range back down the road, 3x damage.', 'blast', 35, 3, 1.5), ab('Silence', 'Freezes every enemy in range for 2s.', 'freeze', 40, 1, 1.4, 2)],
+  inferno: [ab('Firestorm', 'Engulfs every enemy in range: 3x damage and a 1s stun.', 'overload', 45, 3, 1.3, 1), ab('Blinding Flare', 'Freezes every enemy in range for 1.5s.', 'freeze', 45, 1, 1.3, 1.5)],
+  howitzer: [ab('Bombardment', 'Fires 2.5 times as fast for 4s.', 'boost', 50, 2.5, 1.2, 4), ab('Bunker Strike', 'One 6x shell on the strongest enemy in range.', 'snipe', 40, 6, 1.4)],
+  missile: [ab('Salvo', 'Fires 2.5 times as fast for 4s.', 'boost', 45, 2.5, 1.2, 4), ab('Lock-On', 'A 5x missile on the strongest enemy in range.', 'snipe', 35, 5, 1.4)],
+  sonic: [ab('Shockwave', 'Blasts everything in range back down the road, 2x damage.', 'blast', 45, 2, 1.3), ab('Silence', 'Freezes every enemy in range for 1.5s.', 'freeze', 45, 1, 1.3, 1.5)],
   // Only one path
   gatling: [ab('Bullet Storm', 'Fires twice as fast for 5s.', 'boost', 40, 2, 1.3, 5), null],
-  breacher: [null, ab('Hold the Line', 'Blasts everything in range back, 2x damage.', 'blast', 35, 2, 1.5)],
-  marksman: [ab('Called Shot', 'A 6x shot on the strongest enemy in range.', 'snipe', 25, 6, 1.5), null],
-  cryo: [ab('Flash Freeze', 'Freezes every enemy in range for 2.5s (bosses less).', 'freeze', 40, 1, 1.4, 2.5), null],
-  tesla: [ab('Overload', 'Lightning hits every enemy in range for 3x damage and stuns them for 1s.', 'overload', 35, 3, 1.5, 1), null],
+  breacher: [null, ab('Hold the Line', 'Blasts everything in range back, 2x damage.', 'blast', 40, 2, 1.3)],
+  marksman: [ab('Called Shot', 'A 4x shot on the strongest enemy in range.', 'snipe', 35, 4, 1.4), null],
+  cryo: [ab('Flash Freeze', 'Freezes every enemy in range for 2s (bosses less).', 'freeze', 45, 1, 1.3, 2), null],
+  tesla: [ab('Overload', 'Lightning hits every enemy in range for 1.75x damage and stuns them for 1s.', 'overload', 50, 1.75, 1.3, 1), null],
   flak: [ab('Skyburst', 'A 4x burst on every flying enemy in range.', 'skyburst', 35, 4, 1.4), null],
   depot: [ab('Supply Drop', 'Pays out 1.5x its wave income right now.', 'airdrop', 60, 1.5, 1.3), null],
   garage: [null, ab('Convoy', 'Sends 2 extra units right now, over the limit.', 'convoy', 40, 2, 1.5)],

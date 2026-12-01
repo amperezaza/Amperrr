@@ -65,6 +65,15 @@ Abilities belong to an upgrade **path**, not the tower (v2.3.0). A path's abilit
 | Path A only | Gatling (Bullet Storm), Marksman (Called Shot), Cryo (Flash Freeze), Tesla (Overload), Flak (Skyburst), Supply Depot (Supply Drop), Pulse Laser, Field Hospital, Aegis Generator |
 | Path B only | Breacher (Hold the Line), Motor Pool (Convoy) |
 
+### Ability balance (v2.3.1)
+
+Pressing **All** with many towers used to be too strong. Two changes:
+
+- **Diminishing returns on crowd control.** Every ability freeze, stun or knockback gives the enemy resistance for a few seconds (up to 75%, fading 10% a second), so the next freeze, stun or push on it is weaker. Many freezes at once, or chained one after another, can no longer lock a wave in place.
+- **Number nerfs on the biggest abilities** (longer cooldowns, smaller multipliers): Tesla Overload 3x to 1.75x (cooldown 35s to 50s), Called Shot 6x to 4x (25s to 35s), Shockwave 3x to 2x, Fire Mission 3x to 2x, Barrage/Salvo/Bombardment 3x to 2.5x fire rate, Firestorm 4x to 3x, Bunker Strike 8x to 6x, Lock-On 6x to 5x, Flash Freeze 2.5s to 2s, Silence 2s to 1.5s. Tier-4 bonuses are smaller too.
+
+How it was tested: 4 copies of each tower maxed on its ability path, against a stream of very tough enemies for 2 minutes, abilities off vs pressing All every half second. Extra damage from the ability before / after: Tesla +83% / +31%, Called Shot +48% / +24%, Shockwave +36% / +15%, Fire Mission +35% / +21%, Bombardment +28% / +18%. Most abilities now add 10-25%. A 16-tower mixed build went from +36% to +25% extra damage, and its leaks against that stream went from 76 to 20 before the change and from 76 to 36 after. Over a full game with the same build, spamming All cuts leaks by 16% on Medium, 15% on Hard, 1% on Hardcore and 5% on Nightmare.
+
 ## Icon UI (v2.3.0)
 
 Buttons now carry pictures so they read at a glance on an iPad: play, lightning (abilities), speed and pause in battle; target, sell and ability on the tower panel; icons for every main-menu button and each mode (Easy to Nightmare); coin and gem icons on Armory prices; play, gear, restart and home icons on the pause and game-over screens. Labels are kept short next to the icons.
@@ -284,7 +293,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.3.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.3.1 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 
