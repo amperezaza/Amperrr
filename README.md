@@ -12,6 +12,7 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 - **Tutorial:** a brand-new player's first match is guided step by step (pick the Rifle, build on the glowing tile, start the wave, select the tower, buy an upgrade). Skip ends it; **Tutorial** on the main menu replays it on Dustline Outpost (Recruit).
 - Modes: **Easy** is 20 waves and towers can't be destroyed; **Medium** is 25 waves; **Hard** (rank 5) is 30 waves with elite squads, harder hits and 10 lives; **Hardcore** (rank 10) is 30 waves with elite squads, 8 lives, 20% more enemy health, harder hits and less cash.
 - **Endless** (rank 8): Hard rules, but after wave 30 the late-game waves come round again with health still climbing and more elite, shielded, armored and hidden squads. Your best wave is saved; stars for reaching waves 30, 40 and 50.
+- **Nightmare** (rank 15): the hardest mode and the only one that pays **Gems**. Its own 30 waves of unique enemies, mini-bosses on waves 8, 13, 18 and 22, and bosses on 15 (Iron Tyrant), 25 (Hollow Sovereign) and 30 (all of them). 10 lives, 15% more enemy health, 40% harder hits. See "Nightmare" below.
 - Older saves: Recruit, Regular and Veteran progress shows up as Easy, Medium and Hard (the save ids are unchanged; tests and code still call them recruit, regular and veteran).
 
 ## Online co-op
@@ -41,7 +42,7 @@ Two players on two devices defend one base together. It works two ways:
 
 ## Rank, loadout and daily quests
 
-- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins and puts new towers up for sale (see above). XP to the next rank is 120 + 60 per rank. **Hard opens at rank 5, Endless at 8 and Hardcore at 10.**
+- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins and puts new towers up for sale (see above). XP to the next rank is 120 + 60 per rank. **Hard opens at rank 5, Endless at 8, Hardcore at 10 and Nightmare at 15.**
 - **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 12 adds a 6th slot.
 - **Daily quests:** three a day, the same all day and new at your local midnight. They count solo and co-op matches, and pay coins and XP. See them on **HQ: Rank & Quests**.
 
@@ -123,6 +124,35 @@ Skills come 40% less often on Recruit and 20% less often on Regular. The next-wa
 
 Bot check: the bot ignores warnings, so bosses are harder for it now. On Regular the counter-aware bot went from 2/9 wins to 1/9, and on average it lost about one wave earlier. Recruit is still 9/9 and Veteran is still 0/9. Players who interrupt skills should do better than the bot.
 
+## Nightmare
+
+Nightmare's enemies and bosses take ideas (not names, art or numbers) from bosses in other tower defense games.
+
+**Unique enemies**
+- **Revenant:** gets back up once at half health. Hit it twice.
+- **Hexer:** towers within 120 px of it deal 30% less damage. Kill it first.
+- **Phantom Rider:** fast stealth bike with some armor.
+- **Field Outpost:** built on the road by the Foreman. It doesn't move, sends two troopers every 6 seconds and crumbles by itself after about 30 seconds.
+
+**Mini-bosses**
+| Mini-boss | Phase 1 | Phase 2 (half health) |
+|---|---|---|
+| The Foreman | Build Outpost; repairs enemies around it | Call the Crew: 2 shielded guards |
+| Wraith Engine (flying) | Vanish: only detection towers can see it for 3.5s | Siphon: steals $40 from every commander |
+| Siege Colossus (50% armor) | Rocket Volley: rockets the 3 most valuable towers in range (14% of their health each) | Stomp: hurts and stuns towers nearby for 2s |
+
+**Bosses**
+| Boss | Phase 1 | Phase 2 |
+|---|---|---|
+| Iron Tyrant | Royal Guard: 3 elite shielded guards; Rocket Volley at the 4 most valuable towers | Overcharge (once, at 35%): a shield worth 30% of its health |
+| Hollow Sovereign | **Tethered:** direct fire deals only 40% until half health, and every enemy that dies near it tears 2% of its max health away. Collapse: 25% tower damage and a 4s stun around it (stun it during the warning to stop it). Blight: towers nearby fire at half speed for 6s and rot 8%. Siphon: steals $60. Sends Phantom Riders | Corrupt: shuts down the most valuable tower nearby for 6s |
+
+**Hardcore** gets a few of these too: Revenants on wave 12, the Foreman on 20, Hexers on 23 and the Iron Tyrant on the final wave.
+
+**Gems** come only from Nightmare: one per 3 waves survived, +2 for reaching wave 8, +3 for wave 15, +5 for wave 25, and +15 for a win (co-op +1). They are shown on the main menu, in the Armory and HQ, and after each match. Gem towers come in the next update.
+
+Bot check (v1.9.0): the counter-aware bot reaches waves 7 to 12 on Nightmare (0 of 9 wins), about the same as Hardcore (waves 5 to 10). It uses only the basic tower plans, so the late Nightmare bosses were checked by unit tests, not by a full bot run.
+
 ## New threats
 
 - **Aegis Trooper:** carries a blue shield bar that must break before its health. Shields ignore armor, and energy (Tesla) breaks them twice as fast.
@@ -176,7 +206,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v1.8.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v1.9.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

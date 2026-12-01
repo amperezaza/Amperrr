@@ -23,7 +23,7 @@ export class HQScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(0x000000, 0.5); g.fillRoundedRect(90, 198, 480, 14, 6);
     g.fillStyle(0xffd34d); g.fillRoundedRect(90, 198, Math.max(8, 480 * (info.need ? info.into / info.need : 1)), 14, 6);
-    text(this, 90, 222, `${meta.matches} matches played  •  ${meta.earned} coins earned in total`, 14, COLORS.muted);
+    text(this, 90, 222, `${meta.matches} matches played  •  ${meta.earned} coins earned in total  •  ${meta.gems} gems`, 14, COLORS.muted);
     text(this, 90, 256, 'Coming up', 18, COLORS.text, { fontStyle: 'bold' });
     const rewards: [number, string][] = [];
     for (let r = info.rank + 1; r <= Math.min(30, info.rank + 12) && rewards.length < 8; r++) {

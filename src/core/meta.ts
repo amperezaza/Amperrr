@@ -17,6 +17,8 @@ export interface LifetimeStats {
 export interface Quest { kind: QuestKind; target: number; progress: number; reward: number; xp: number; arg?: string; done: boolean }
 export interface Meta {
   coins: number; earned: number; xp: number; matches: number;
+  /** Gems: only Nightmare pays them. */
+  gems: number;
   unlocked: TowerId[]; loadout: TowerId[];
   quests: { day: string; list: Quest[] };
   stats: LifetimeStats;
@@ -56,8 +58,8 @@ export function perkRefund(perks: unknown): number {
 
 /** Coins for a finished match: per wave survived, more on harder modes, a win bonus and stars. */
 export const COIN_RULES = {
-  perWave: { recruit: 2, regular: 4, veteran: 6, hardcore: 8, endless: 6 } as Record<DifficultyId, number>,
-  win: { recruit: 40, regular: 100, veteran: 200, hardcore: 320, endless: 0 } as Record<DifficultyId, number>,
+  perWave: { recruit: 2, regular: 4, veteran: 6, hardcore: 8, endless: 6, nightmare: 10 } as Record<DifficultyId, number>,
+  win: { recruit: 40, regular: 100, veteran: 200, hardcore: 320, endless: 0, nightmare: 400 } as Record<DifficultyId, number>,
   perStar: 10,
   /** Online co-op pays a little more for playing together. */
   coopMul: 1.2,
@@ -67,6 +69,13 @@ export function coinsFor(diff: DifficultyId, waves: number, won: boolean, stars:
   const base = waves * COIN_RULES.perWave[diff] + (won ? COIN_RULES.win[diff] + stars * COIN_RULES.perStar : 0);
   return Math.round(base * (online ? COIN_RULES.coopMul : 1));
 }
+
+/** Gems for a finished match, Nightmare only: one per 3 waves, bonuses for reaching waves 8, 15 and 25, and 15 for a win. */
+export function gemsFor(diff: DifficultyId, waves: number, won: boolean, online: boolean): number {
+  if (diff !== 'nightmare') return 0;
+  return Math.floor(waves / 3) + (waves >= 8 ? 2 : 0) + (waves >= 15 ? 3 : 0) + (waves >= 25 ? 5 : 0) + (won ? 15 : 0) + (online && waves >= 3 ? 1 : 0);
+}
+export function addGems(n: number): void { if (n > 0) { meta.gems += n; saveMeta(); } }
 
 // ------------------------------------------------------------------ rank and XP
 
@@ -83,7 +92,7 @@ export const rank = (): number => rankInfo(meta.xp).rank;
 export const rankReward = (r: number): number => 40 + 10 * r;
 
 export function xpFor(diff: DifficultyId, waves: number, won: boolean, online: boolean): number {
-  const mul = diff === 'hardcore' ? 2 : diff === 'veteran' || diff === 'endless' ? 1.6 : diff === 'regular' ? 1.25 : 1;
+  const mul = diff === 'nightmare' ? 2.4 : diff === 'hardcore' ? 2 : diff === 'veteran' || diff === 'endless' ? 1.6 : diff === 'regular' ? 1.25 : 1;
   return Math.round((waves * 8 + (won ? 60 : 0)) * mul * (online ? 1.2 : 1));
 }
 
@@ -147,7 +156,7 @@ export interface MatchReport {
   difficulty: DifficultyId; won: boolean; waves: number; stars: number; online: boolean;
   kills: number; killsBy: Partial<Record<EnemyId, number>>; damageBy: Partial<Record<TowerId, number>>; builtBy: Partial<Record<TowerId, number>>;
 }
-export interface MatchRewards { coins: number; xp: number; rankBefore: number; rankAfter: number; rankCoins: number; questsDone: Quest[] }
+export interface MatchRewards { gems: number; coins: number; xp: number; rankBefore: number; rankAfter: number; rankCoins: number; questsDone: Quest[] }
 
 export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
   const quests = refreshQuests(now);
@@ -184,8 +193,10 @@ export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
   let rankCoins = 0;
   for (let k = rankBefore + 1; k <= rankAfter; k++) rankCoins += rankReward(k);
   addCoins(coins + rankCoins);
+  const gems = gemsFor(r.difficulty, r.waves, r.won, r.online);
+  meta.gems += gems;
   saveMeta();
-  return { coins, xp, rankBefore, rankAfter, rankCoins, questsDone };
+  return { gems, coins, xp, rankBefore, rankAfter, rankCoins, questsDone };
 }
 
 // ------------------------------------------------------------------ storage
@@ -194,7 +205,7 @@ export const META_KEY = 'ironline:meta';
 const KEY = META_KEY;
 const freshStats = (): LifetimeStats => ({ wins: 0, losses: 0, kills: 0, waves: 0, bosses: 0, coop: 0, best: {}, killsBy: {}, damageBy: {}, builtBy: {} });
 function load(): Meta {
-  const fresh: Meta = { coins: 0, earned: 0, xp: 0, matches: 0, unlocked: [...STARTER_TOWERS], loadout: [...STARTER_TOWERS], quests: { day: '', list: [] }, stats: freshStats() };
+  const fresh: Meta = { coins: 0, gems: 0, earned: 0, xp: 0, matches: 0, unlocked: [...STARTER_TOWERS], loadout: [...STARTER_TOWERS], quests: { day: '', list: [] }, stats: freshStats() };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh;
@@ -204,7 +215,7 @@ function load(): Meta {
     const unlocked = Array.from(new Set([...STARTER_TOWERS, ...valid(m.unlocked), ...valid(m.loadout)]));
     const quests = m.quests && typeof m.quests.day === 'string' && Array.isArray(m.quests.list) ? m.quests : fresh.quests;
     return {
-      coins: Math.max(0, Number(m.coins) || 0) + perkRefund(m.perks), earned: Math.max(0, Number(m.earned) || 0), xp: Math.max(0, Number(m.xp) || 0), matches: Math.max(0, Number(m.matches) || 0),
+      coins: Math.max(0, Number(m.coins) || 0) + perkRefund(m.perks), gems: Math.max(0, Math.floor(Number(m.gems) || 0)), earned: Math.max(0, Number(m.earned) || 0), xp: Math.max(0, Number(m.xp) || 0), matches: Math.max(0, Number(m.matches) || 0),
       unlocked,
       // Saves from before loadouts: take the first owned towers.
       loadout: valid(m.loadout).length ? Array.from(new Set(valid(m.loadout))) : TOWER_ORDER.filter((id) => unlocked.includes(id)).slice(0, LOADOUT_SLOTS),

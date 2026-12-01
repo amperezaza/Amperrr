@@ -119,10 +119,10 @@ export class CoopScene extends Phaser.Scene {
       b.setActiveState(this.mapId === m.id);
       this.page.add(b);
     });
-    this.page.add(text(this, cx - 230, 448, 'Difficulty', 14, COLORS.muted).setOrigin(0.5));
+    this.page.add(text(this, cx - 230, 440, 'Difficulty', 14, COLORS.muted).setOrigin(0.5));
     DIFFICULTY_ORDER.forEach((id, i) => {
-      const b = new Button(this, cx - 398 + i * 84, 484, modeOpen(id) ? DIFFICULTIES[id].name : `Rank ${DIFFICULTIES[id].rank}`, () => { settings.difficulty = id; saveSettings(); this.showList(); },
-        { width: 80, height: 40, fontSize: 13, color: DIFFICULTIES[id].color });
+      const b = new Button(this, cx - 230 + ((i % 3) - 1) * 110, 466 + Math.floor(i / 3) * 40, modeOpen(id) ? DIFFICULTIES[id].name : `Rank ${DIFFICULTIES[id].rank}`, () => { settings.difficulty = id; saveSettings(); this.showList(); },
+        { width: 104, height: 36, fontSize: 14, color: DIFFICULTIES[id].color });
       b.setActiveState(openDifficulty(settings.difficulty) === id);
       b.setEnabled(modeOpen(id));
       this.page.add(b);

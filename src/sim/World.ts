@@ -1,9 +1,9 @@
 import { COLS, COMBAT, COOP, DIFFICULTIES, ECONOMY, MODS, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
 import { ABILITIES, ABILITY_TIER } from '../config/abilities';
-import { ENEMIES, type BossSkill, type EnemyAttack, type EnemyId, type EnemyMod } from '../config/enemies';
+import { ENEMIES, type BossSkill, type BossSkillId, type EnemyAttack, type EnemyId, type EnemyMod } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
-import { campaign, endlessWave, type WaveDef } from '../config/waves';
+import { endlessWave, modeWaves, type WaveDef } from '../config/waves';
 import { canTarget, inRange, mitigate, pickTarget, slowFactor, type TargetFilter } from './combat';
 import { Economy } from './economy';
 import { Path, type Point } from './path';
@@ -24,6 +24,9 @@ export function wavesFor(waves: WaveDef[], d: Difficulty): WaveDef[] {
     groups: [...w.groups, ...(d.elite ? w.elite ?? [] : [])].map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * (ENEMIES[g.enemy].boss || ENEMIES[g.enemy].miniBoss ? 1 : d.countMul))) })),
   }));
 }
+
+/** Boss skills that wait until a tower is in reach. */
+const NEEDS_TOWER: ReadonlySet<BossSkillId> = new Set<BossSkillId>(['lockdown', 'slam', 'blight', 'corrupt', 'rockets']);
 
 export interface WorldOptions { waves?: WaveDef[]; seed?: number; difficulty?: DifficultyId; /** 2 = co-op: shared lives, separate cash and towers. */ players?: 1 | 2; /** Wave timer on: each wave runs on a timer and the next one comes when it ends (wave 1 waits for the player). */ autoWaves?: boolean }
 
@@ -80,7 +83,7 @@ export class World {
     const share = this.players > 1 ? COOP.cashShare : 1;
     this.wallets = Array.from({ length: this.players }, () => new Economy(Math.round(ECONOMY.startGold * this.difficulty.startCash * share), this.difficulty.lives));
     this.towerHpMul = TOWER_COMBAT.towerHpMul;
-    this.waves = new WaveScheduler(wavesFor(opts.waves ?? campaign(this.difficulty.waves), this.difficulty));
+    this.waves = new WaveScheduler(wavesFor(opts.waves ?? modeWaves(this.difficulty.id, this.difficulty.waves), this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
     this.extendEndless();
     this.autoWaves = !!opts.autoWaves;
@@ -208,7 +211,7 @@ export class World {
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
       empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0, earned: 0,
       home: def.kind === 'summon' ? this.roadPoint((col + 0.5) * TILE, (row + 0.5) * TILE, stats.range) : -1, deployCd: 1,
-      abilityCd: 0, boost: 0, boostMul: 1, jam: 0, heli: null,
+      abilityCd: 0, boost: 0, boostMul: 1, jam: 0, heli: null, hex: 1,
     };
     if (def.kind === 'air') t.heli = this.newHeli(t);
     this.towers.push(t);
@@ -482,6 +485,8 @@ export class World {
     e.cloak = 0;
     e.haste = 0;
     e.hasteMul = 1;
+    e.revived = false;
+    e.overcharged = false;
     e.heading = this.path.sample(dist, this.tmp);
     e.x = this.tmp.x;
     e.y = this.tmp.y;
@@ -550,6 +555,8 @@ export class World {
           }
         }
       }
+      // Field Outposts don't move and crumble on their own after about 30 seconds.
+      if (def.speed === 0) { this.applyDamage(e, e.maxHp * dt / 30, null); if (!e.alive) continue; }
       if (def.attack && this.towers.length > 0 && e.disarmTimer <= 0) this.enemyAttack(e, def.attack, dt);
       if (def.special) this.enemySpecial(e, dt);
       if (def.skills) this.bossSkills(e, def.skills, dt);
@@ -572,7 +579,8 @@ export class World {
       if (k.phase === 2 && !e.enraged) continue;
       e.skillCd[i] -= dt;
       if (e.skillCd[i] > 0) continue;
-      if (k.id === 'lockdown' && !this.towers.some((t) => t.alive && (t.x - e.x) ** 2 + (t.y - e.y) ** 2 <= k.radius * k.radius)) { e.skillCd[i] = 1; continue; }
+      if (k.id === 'overcharge' && e.overcharged) { e.skillCd[i] = Infinity; continue; }
+      if (NEEDS_TOWER.has(k.id) && !this.towers.some((t) => t.alive && (t.x - e.x) ** 2 + (t.y - e.y) ** 2 <= k.radius * k.radius)) { e.skillCd[i] = 1; continue; }
       // Phase 1 skills come faster once the boss is in phase 2.
       e.skillCd[i] = k.interval * this.difficulty.bossSkillCd * (e.enraged && k.phase !== 2 ? 0.75 : 1);
       e.windupSkill = i;
@@ -620,6 +628,52 @@ export class World {
       case 'barrier':
         e.maxShield = Math.round(e.maxHp * k.power);
         e.shield = e.maxShield;
+        break;
+      case 'slam':
+        for (const t of this.towers.slice()) {
+          if (!t.alive || !near(t)) continue;
+          this.stunTower(t, k.duration, true);
+          this.damageTower(t, 0, e.def.id, (k.pct ?? 0) * e.damageMul);
+        }
+        break;
+      case 'blight':
+        for (const t of this.towers.slice()) {
+          if (!t.alive || !near(t)) continue;
+          t.jam = Math.max(t.jam, k.duration);
+          this.damageTower(t, 0, e.def.id, (k.pct ?? 0) * e.damageMul);
+        }
+        break;
+      case 'siphon':
+        for (const w of this.wallets) w.gold = Math.max(0, w.gold - Math.round(k.power * (e.enraged ? 1.5 : 1)));
+        break;
+      case 'corrupt': {
+        const t = this.pickTower(e, k.radius, 'valuable');
+        if (t) { this.stunTower(t, k.duration, true); if (this.hasAbility(t)) t.abilityCd = Math.max(t.abilityCd, k.duration); }
+        break;
+      }
+      case 'guards': {
+        const w = this.waves.find(e.wave);
+        if (w) for (let j = 0; j < k.power; j++) this.spawnEnemy('aegis', w, Math.max(0, e.dist - 16 - j * 14), 1, e.def.boss ? ['elite', 'shielded'] : ['shielded']);
+        break;
+      }
+      case 'rockets': {
+        const ts = this.towers.filter((t) => t.alive && near(t)).sort((a, b) => b.invested - a.invested).slice(0, k.power);
+        for (let j = 0; j < ts.length; j++) this.fireShot(e.x, e.y, ts[j], 'rocket', 420 + j * 40, 0, 0, e.def.id, (k.pct ?? 0) * e.damageMul);
+        break;
+      }
+      case 'overcharge':
+        e.overcharged = true;
+        e.maxShield = Math.round(e.maxHp * k.power);
+        e.shield = e.maxShield;
+        e.stunTimer = 0;
+        break;
+      case 'outpost': {
+        const w = this.waves.find(e.wave);
+        if (w) for (let j = 0; j < k.power; j++) this.spawnEnemy('outpost', w, Math.max(0, e.dist - j * 20));
+        break;
+      }
+      case 'vanish':
+        e.cloak = Math.max(e.cloak, k.duration);
         break;
     }
     this.events.push({ type: 'bossSkill', enemy: e, skill: k.id, name: k.name, stage: 'fire', radius: k.radius, windup: 0 });
@@ -798,6 +852,7 @@ export class World {
       t.buffArmor = 0;
       t.empImmune = false;
       t.detects = t.stats.detect;
+      t.hex = 1;
       if (t.stats.selfRepair > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + t.stats.selfRepair * dt);
     }
     for (const r of this.towers) {
@@ -815,6 +870,13 @@ export class World {
         if (a.auraEmpImmune) t.empImmune = true;
         if (a.auraRepair > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + a.auraRepair * dt);
       }
+    }
+    // Hexers weaken towers around them.
+    for (const e of this.enemies) {
+      const hx = e.def.hex;
+      if (!hx || !e.alive) continue;
+      const r2 = hx.radius * hx.radius;
+      for (const t of this.towers) if ((t.x - e.x) ** 2 + (t.y - e.y) ** 2 <= r2 && hx.mul < t.hex) t.hex = hx.mul;
     }
   }
 
@@ -1056,6 +1118,9 @@ export class World {
   private hit(e: Enemy, raw: number, t: Tower, hits = 1): void {
     if (!e.alive) return;
     const s = t.stats, def = e.def;
+    raw *= t.hex;
+    // Tethered bosses shrug off most direct fire until phase 2.
+    if (def.tether && !e.enraged) raw *= 1 - def.tether.reduce;
     if (e.shield > 0) {
       // The shield soaks the hit first, ignoring armor; energy cuts through it twice as fast.
       const mul = s.damageType === 'energy' ? 2 : 1;
@@ -1110,6 +1175,16 @@ export class World {
       if (e.def.summon) e.abilityTimer = Math.min(e.abilityTimer, 1);
       this.events.push({ type: 'enrage', enemy: e });
     }
+    if (e.hp <= 0 && e.def.revive && !e.revived) {
+      // Gets back up once.
+      e.revived = true;
+      e.hp = Math.round(e.maxHp * e.def.revive);
+      e.burn = 0;
+      e.burnTimer = 0;
+      e.stunTimer = Math.max(e.stunTimer, 0.6);
+      this.events.push({ type: 'heal', enemy: e, radius: 30 });
+      return;
+    }
     if (e.hp <= 0) {
       if (t) t.kills++;
       this.kills++;
@@ -1133,6 +1208,12 @@ export class World {
     const split = e.def.split;
     const w = this.waves.find(e.wave);
     this.removeEnemy(e);
+    // Every death near a tethered boss tears some of its health away.
+    for (const o of this.enemies) {
+      const tt = o.def.tether;
+      if (!tt || !o.alive || o === e || (o.x - e.x) ** 2 + (o.y - e.y) ** 2 > tt.radius * tt.radius) continue;
+      this.applyDamage(o, o.maxHp * tt.share * (1 - Math.min(COMBAT.maxArmor, o.armor) * 0.5), null);
+    }
     if (split && w) for (let k = 0; k < split.count; k++) this.spawnEnemy(split.into, w, Math.max(0, e.dist - k * 12));
   }
 

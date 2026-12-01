@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { ENEMIES } from '../config/enemies';
-import { DIFFICULTIES, DIFFICULTY_ORDER, GAME_HEIGHT, GAME_WIDTH, type DifficultyId } from '../config/game';
+import { CAMPAIGN_MODES, DIFFICULTIES, DIFFICULTY_ORDER, GAME_HEIGHT, GAME_WIDTH, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
 import { getProgress, saveSettings, settings } from '../core/storage';
 import { loadout, meta, modeOpen, openDifficulty, rankInfo, refreshQuests } from '../core/meta';
@@ -58,7 +58,7 @@ export class MenuScene extends Phaser.Scene {
     bar.fillStyle(0xffd34d); bar.fillRoundedRect(24, 50, Math.max(6, 200 * (info.need ? info.into / info.need : 1)), 10, 4);
     this.page.add(bar);
     this.page.add(text(this, 24, 64, info.need ? `${info.into}/${info.need} XP` : 'Top rank', 12, COLORS.muted));
-    this.page.add(text(this, GAME_WIDTH - 24, 18, `${meta.coins} coins`, 22, COLORS.gold, { fontStyle: 'bold' }).setOrigin(1, 0));
+    this.page.add(text(this, GAME_WIDTH - 24, 18, `${meta.coins} coins  •  ${meta.gems} gems`, 22, COLORS.gold, { fontStyle: 'bold' }).setOrigin(1, 0));
     this.page.add(text(this, GAME_WIDTH - 24, 48, open ? `${open} daily quest${open > 1 ? 's' : ''} open` : 'Daily quests done', 13, open ? '#5ec8ff' : COLORS.good).setOrigin(1, 0));
     this.page.add(text(this, GAME_WIDTH - 14, GAME_HEIGHT - 10, VERSION_LABEL, 14, '#7d86a8', { fontStyle: 'bold' }).setOrigin(1, 1));
     this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-6 loadout towers • Space wave • F speed • Q/E upgrade path A/B • T target • R ability • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
@@ -71,8 +71,8 @@ export class MenuScene extends Phaser.Scene {
     const diffBtns = DIFFICULTY_ORDER.map((id, i) => {
       const open = modeOpen(id);
       const d = DIFFICULTIES[id];
-      const b = new Button(this, GAME_WIDTH / 2 + (i - (DIFFICULTY_ORDER.length - 1) / 2) * 156 + (id === 'endless' ? 16 : 0), diffY, open ? d.name : `${d.name} (rank ${d.rank})`, () => { settings.difficulty = id; saveSettings(); this.showMaps(); },
-        { width: 144, height: 42, fontSize: open ? 18 : 13, color: d.color });
+      const b = new Button(this, GAME_WIDTH / 2 + (i - (DIFFICULTY_ORDER.length - 1) / 2) * 150 + (i >= CAMPAIGN_MODES.length ? 12 : -12), diffY, open ? d.name : `${d.name} (rank ${d.rank})`, () => { settings.difficulty = id; saveSettings(); this.showMaps(); },
+        { width: 138, height: 42, fontSize: open ? 18 : 13, color: d.color });
       b.setActiveState(openDifficulty(settings.difficulty) === id);
       b.setEnabled(open);
       return b;

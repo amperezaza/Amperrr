@@ -61,6 +61,10 @@ export interface Enemy {
   /** Speed boost from a war cry or charge. */
   haste: number;
   hasteMul: number;
+  /** Already came back once (Revenant). */
+  revived: boolean;
+  /** Overcharge already used (Iron Tyrant). */
+  overcharged: boolean;
 }
 
 /** The Chopper Pad's helicopter: where it is, where it is flying to, and which way it faces. */
@@ -123,6 +127,8 @@ export interface Tower {
   jam: number;
   /** Chopper Pad only. */
   heli: Heli | null;
+  /** Damage multiplier from a nearby Hexer (1 = none), recomputed every frame. */
+  hex: number;
 }
 
 /** A vehicle sent by a Motor Pool. It drives from near its garage back up the road toward the enemy spawn. */

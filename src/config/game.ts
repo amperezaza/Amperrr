@@ -50,7 +50,7 @@ export function waveHpScale(wave: number): number {
 }
 
 /** Internal ids kept from older saves: recruit = Easy, regular = Medium, veteran = Hard. */
-export type DifficultyId = 'recruit' | 'regular' | 'veteran' | 'hardcore' | 'endless';
+export type DifficultyId = 'recruit' | 'regular' | 'veteran' | 'hardcore' | 'endless' | 'nightmare';
 export interface Difficulty {
   id: DifficultyId; name: string; blurb: string; enemyHp: number; enemyDamage: number; startCash: number; lives: number;
   /** false: towers can't be damaged or destroyed (stuns still happen). */
@@ -80,9 +80,10 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
   regular: { id: 'regular', name: 'Medium', rank: 1, color: 0x3d4a78, blurb: '25 waves. The intended challenge. Plan your counters.', towerDamage: true, waves: 25, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false, waveTimer: 50, bossSkillCd: 1.2 },
   veteran: { id: 'veteran', name: 'Hard', rank: 5, color: 0x7a3c46, blurb: '30 waves with elite squads, harder hits, less cash and 10 lives.', towerDamage: true, waves: 30, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true, waveTimer: 45, bossSkillCd: 1 },
   hardcore: { id: 'hardcore', name: 'Hardcore', rank: 10, color: 0x5a1f2a, blurb: '30 waves, elite squads, 8 lives, tougher enemies and less cash. No mercy.', towerDamage: true, waves: 30, enemyHp: 1.2, enemyDamage: 1.4, startCash: 0.9, lives: 8, countMul: 1.05, rewardMul: 0.9, elite: true, waveTimer: 40, bossSkillCd: 0.85 },
+  nightmare: { id: 'nightmare', name: 'Nightmare', rank: 15, color: 0x3a1a4a, blurb: '30 waves of unique enemies, four mini-bosses and three bosses: the Iron Tyrant and the Hollow Sovereign. 10 lives. The only mode that pays Gems.', towerDamage: true, waves: 30, enemyHp: 1.15, enemyDamage: 1.4, startCash: 1, lives: 10, countMul: 1, rewardMul: 0.95, elite: false, waveTimer: 45, bossSkillCd: 0.9 },
   endless: { id: 'endless', name: 'Endless', rank: 8, color: 0x2f5f7f, endless: true, blurb: 'Hard rules, but it never ends: after wave 30 the waves keep coming and grow stronger. How far can you get?', towerDamage: true, waves: 30, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true, waveTimer: 45, bossSkillCd: 1 },
 };
-export const DIFFICULTY_ORDER: DifficultyId[] = ['recruit', 'regular', 'veteran', 'hardcore', 'endless'];
+export const DIFFICULTY_ORDER: DifficultyId[] = ['recruit', 'regular', 'veteran', 'hardcore', 'endless', 'nightmare'];
 /** The campaign difficulties (the extra modes come after them). */
 export const CAMPAIGN_MODES: DifficultyId[] = ['recruit', 'regular', 'veteran', 'hardcore'];
 

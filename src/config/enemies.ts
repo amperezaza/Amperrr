@@ -2,7 +2,9 @@ import type { DamageType } from './towers';
 
 export type EnemyId =
   | 'trooper' | 'raider' | 'bulwark' | 'brute' | 'drone' | 'ghost' | 'medic' | 'carrier'
-  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'shock' | 'gunship' | 'aegis' | 'walker' | 'warlord' | 'juggernaut';
+  | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'shock' | 'gunship' | 'aegis' | 'walker' | 'warlord' | 'juggernaut'
+  // Hardcore and Nightmare only
+  | 'revenant' | 'hexer' | 'phantom' | 'outpost' | 'foreman' | 'wraith' | 'colossus' | 'tyrant' | 'sovereign';
 export type EnemyShape =
   | 'soldier' | 'bike' | 'apc' | 'brute' | 'drone' | 'ghost' | 'medic' | 'carrier'
   | 'sapper' | 'rocketeer' | 'grenadier' | 'kamikaze' | 'shock' | 'gunship' | 'aegis' | 'walker' | 'warlord' | 'juggernaut';
@@ -31,7 +33,8 @@ export type EnemySpecial =
   | { type: 'barrage'; interval: number; count: number; damage: number; radius: number; range: number }
   | { type: 'emp'; interval: number; radius: number; stun: number; damage: number };
 
-export type BossSkillId = 'smoke' | 'sappers' | 'warcry' | 'charge' | 'lockdown' | 'barrier';
+export type BossSkillId = 'smoke' | 'sappers' | 'warcry' | 'charge' | 'lockdown' | 'barrier'
+  | 'slam' | 'blight' | 'siphon' | 'corrupt' | 'guards' | 'rockets' | 'overcharge' | 'outpost' | 'vanish';
 
 /** A boss skill: it winds up for `windup` seconds (shown as a warning ring), then fires.
  *  Stunning the boss during the wind-up cancels the skill. Phase 2 skills unlock at the enrage threshold. */
@@ -49,6 +52,8 @@ export interface BossSkill {
   phase?: 2;
   /** Share of max HP healed (War Cry). */
   heal?: number;
+  /** Share of a tower's max HP dealt (Collapse, Blight, Rocket Volley). */
+  pct?: number;
   /** One line for the wave preview / help. */
   desc: string;
 }
@@ -91,6 +96,13 @@ export interface EnemyDef {
   attack?: EnemyAttack;
   special?: EnemySpecial;
   skills?: BossSkill[];
+  /** Comes back once at this share of max HP the first time it dies. */
+  revive?: number;
+  /** Towers within `radius` deal `mul` damage (Hexer). */
+  hex?: { radius: number; mul: number };
+  /** Tethered (Hollow Sovereign): tower hits deal only (1 - reduce) until phase 2, and every enemy that dies
+   *  within `radius` tears `share` of its max HP away. */
+  tether?: { reduce: number; radius: number; share: number };
   /** Short tag for the wave preview. */
   tag?: string;
 }
@@ -167,6 +179,74 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     skills: [
       { id: 'lockdown', name: 'Lockdown', interval: 18, windup: 1.5, radius: 220, duration: 5, power: 12, desc: 'Towers nearby fire at half speed and their abilities lock for 12s.' },
       { id: 'barrier', name: 'Barrier', interval: 22, windup: 2, radius: 70, duration: 0, power: 0.12, phase: 2, desc: 'Raises an energy shield worth 12% of its max health.' },
+    ],
+  },
+
+  // ---------------------------------------------------------------- Hardcore and Nightmare
+  revenant: {
+    id: 'revenant', name: 'Revenant', hp: 95, speed: 50, armor: 0.1, reward: 11, leakDamage: 1, radius: 13, color: 0x7a4fa8, shape: 'soldier',
+    revive: 0.5, tag: 'gets back up once at half health',
+  },
+  hexer: {
+    id: 'hexer', name: 'Hexer', hp: 120, speed: 46, armor: 0.1, reward: 16, leakDamage: 1, radius: 13, color: 0x5a2a6a, shape: 'medic',
+    hex: { radius: 120, mul: 0.7 }, tag: 'towers near it deal 30% less damage',
+  },
+  phantom: {
+    id: 'phantom', name: 'Phantom Rider', hp: 90, speed: 112, armor: 0.2, reward: 12, leakDamage: 2, radius: 12, color: 0x3a3f6a, shape: 'bike',
+    stealth: true, tag: 'fast, STEALTH, armored',
+  },
+  outpost: {
+    id: 'outpost', name: 'Field Outpost', hp: 650, speed: 0, armor: 0.3, reward: 30, leakDamage: 0, radius: 18, color: 0x6a5a3a, shape: 'carrier',
+    summon: { interval: 6, into: 'trooper', count: 2 }, tag: 'stays put and sends troopers until destroyed',
+  },
+  foreman: {
+    id: 'foreman', name: 'The Foreman', hp: 1800, speed: 28, armor: 0.3, reward: 180, leakDamage: 6, radius: 24, color: 0xc9a14a, shape: 'brute',
+    miniBoss: true, slowResist: 0.4, tag: 'MINI-BOSS, builds outposts, repairs allies', enrage: { at: 0.5, speed: 1.15, damage: 1.2 },
+    heal: { interval: 5, radius: 120, fraction: 0.05 },
+    attack: { style: 'melee', damage: 10, pct: 0.08, range: 70, rate: 0.5, target: 'nearest' },
+    skills: [
+      { id: 'outpost', name: 'Build Outpost', interval: 13, windup: 1.5, radius: 60, duration: 0, power: 1, desc: 'Drops a Field Outpost on the road that keeps sending troopers.' },
+      { id: 'guards', name: 'Call the Crew', interval: 16, windup: 1.2, radius: 80, duration: 0, power: 2, phase: 2, desc: 'Brings in shielded guards.' },
+    ],
+  },
+  wraith: {
+    id: 'wraith', name: 'Wraith Engine', hp: 1600, speed: 55, armor: 0.1, reward: 180, leakDamage: 8, radius: 20, color: 0x4a5a7a, shape: 'gunship',
+    miniBoss: true, flying: true, tag: 'MINI-BOSS, FLYING, vanishes, steals cash', enrage: { at: 0.5, speed: 1.2, damage: 1.2 },
+    attack: { style: 'ranged', damage: 8, pct: 0.05, range: 170, rate: 0.6, projectileSpeed: 600, target: 'valuable' },
+    skills: [
+      { id: 'vanish', name: 'Vanish', interval: 10, windup: 1, radius: 40, duration: 3.5, power: 0, desc: 'Turns invisible to towers without detection.' },
+      { id: 'siphon', name: 'Siphon', interval: 15, windup: 1.5, radius: 60, duration: 0, power: 40, phase: 2, desc: 'When damaged: steals cash from every commander.' },
+    ],
+  },
+  colossus: {
+    id: 'colossus', name: 'Siege Colossus', hp: 3200, speed: 22, armor: 0.5, reward: 240, leakDamage: 10, radius: 28, color: 0x4a4a3a, shape: 'walker',
+    miniBoss: true, slowResist: 0.6, tag: 'MINI-BOSS, heavy armor, rocket volleys', enrage: { at: 0.4, speed: 1.1, damage: 1.3 }, resist: { explosive: 0.3 },
+    attack: { style: 'area', damage: 6, pct: 0.1, range: 210, rate: 0.25, radius: 70, projectileSpeed: 220, target: 'valuable' },
+    skills: [
+      { id: 'rockets', name: 'Rocket Volley', interval: 11, windup: 1.2, radius: 260, duration: 0, power: 3, pct: 0.14, desc: 'Fires rockets at the three most valuable towers in range.' },
+      { id: 'slam', name: 'Stomp', interval: 14, windup: 2, radius: 150, duration: 2, power: 0, pct: 0.12, phase: 2, desc: 'When damaged: stomps, hurting and stunning towers nearby. Stun it to stop it.' },
+    ],
+  },
+  tyrant: {
+    id: 'tyrant', name: 'Iron Tyrant', hp: 6500, shield: 1000, speed: 26, armor: 0.35, reward: 600, leakDamage: 15, radius: 30, color: 0x8a6a2a, shape: 'warlord',
+    boss: true, slowResist: 0.5, tag: 'BOSS, royal guard, rockets, overcharge', enrage: { at: 0.35, speed: 1.2, damage: 1.4 },
+    attack: { style: 'ranged', damage: 6, pct: 0.05, range: 190, rate: 0.9, projectileSpeed: 700, target: 'nearest' },
+    skills: [
+      { id: 'guards', name: 'Royal Guard', interval: 16, windup: 1.5, radius: 90, duration: 0, power: 3, desc: 'Summons three shielded elite guards.' },
+      { id: 'rockets', name: 'Rocket Volley', interval: 10, windup: 1.2, radius: 260, duration: 0, power: 4, pct: 0.15, desc: 'Rockets the four most valuable towers in range.' },
+      { id: 'overcharge', name: 'Overcharge', interval: 1, windup: 2.5, radius: 90, duration: 0, power: 0.3, phase: 2, desc: 'Once, when low: refills a shield worth 30% of its health.' },
+    ],
+  },
+  sovereign: {
+    id: 'sovereign', name: 'Hollow Sovereign', hp: 10000, speed: 20, armor: 0.2, reward: 1000, leakDamage: 20, radius: 34, color: 0x3a2a5a, shape: 'juggernaut',
+    boss: true, slowResist: 0.7, tag: 'BOSS, tethered, collapse, blight, siphon', enrage: { at: 0.5, speed: 1.2, damage: 1.3 },
+    tether: { reduce: 0.6, radius: 260, share: 0.02 },
+    summon: { interval: 7, into: 'phantom', count: 2 },
+    skills: [
+      { id: 'slam', name: 'Collapse', interval: 18, windup: 2.5, radius: 200, duration: 4, power: 0, pct: 0.25, desc: 'Crushes towers nearby: heavy damage and a 4s stun. Stun it during the warning to stop it.' },
+      { id: 'blight', name: 'Blight', interval: 13, windup: 1.2, radius: 180, duration: 6, power: 0, pct: 0.08, desc: 'Towers nearby fire at half speed and rot a little.' },
+      { id: 'siphon', name: 'Siphon', interval: 20, windup: 1.5, radius: 60, duration: 0, power: 60, desc: 'Steals cash from every commander.' },
+      { id: 'corrupt', name: 'Corrupt', interval: 10, windup: 1.2, radius: 230, duration: 6, power: 0, phase: 2, desc: 'Shuts down the most valuable tower nearby for 6s.' },
     ],
   },
 };

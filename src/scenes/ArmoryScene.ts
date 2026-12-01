@@ -22,7 +22,7 @@ export class ArmoryScene extends Phaser.Scene {
     this.page.removeAll(true);
     const cx = GAME_WIDTH / 2;
     this.page.add(this.add.image(cx - 90, 112, 'icon-coin'));
-    this.page.add(text(this, cx - 70, 112, `${meta.coins} coins`, 24, COLORS.gold, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    this.page.add(text(this, cx - 70, 112, `${meta.coins} coins  •  ${meta.gems} gems`, 24, COLORS.gold, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     this.page.add(text(this, cx, 142, `Rank ${rank()}. Each tower needs its rank first, then coins. Earn both by finishing matches.`, 15, COLORS.muted).setOrigin(0.5));
 
     // Towers

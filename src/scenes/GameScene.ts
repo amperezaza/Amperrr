@@ -5,7 +5,7 @@ import { COLS, MAP_WIDTH, ROWS, TILE, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
 import { TOWERS, type TowerDef } from '../config/towers';
 import { computeStats } from '../sim/upgrades';
-import { BOSS_WAVES } from '../config/waves';
+import { isBossWave } from '../config/waves';
 import { Session, type NetSetup } from '../core/session';
 import { getLobby } from '../net/room';
 import { encodeEvents, encodeSnapshot, type Snapshot } from '../net/snapshot';
@@ -35,6 +35,8 @@ function previewRange(def: TowerDef): number { const s = computeStats(def, [0, 0
 /** Battlefield: owns the simulation, renders it, and handles map input. */
 const SKILL_COLORS: Record<BossSkillId, number> = {
   smoke: 0x9a8cff, sappers: 0xff8a3d, warcry: 0xff5a4d, charge: 0xff3030, lockdown: 0x7fe7ff, barrier: 0x9fc8ff,
+  slam: 0xb36bff, blight: 0x8fd14f, siphon: 0xffd24a, corrupt: 0xd04aff, guards: 0xffc04a, rockets: 0xff6a3d,
+  overcharge: 0x6ad8ff, outpost: 0xc9a14a, vanish: 0x8a8cc0,
 };
 
 export class GameScene extends Phaser.Scene {
@@ -536,6 +538,15 @@ export class GameScene extends Phaser.Scene {
       case 'charge': fx.burst(x, y, color, 16); fx.shake(0.008, 300); sfx.play('rumble'); break;
       case 'lockdown': this.cameras.main.flash(150, 40, 120, 160, false); sfx.play('emp'); break;
       case 'barrier': fx.ring(x, y, e.enemy.def.radius + 16, 0xffffff, 600); sfx.play('shieldUp'); break;
+      case 'slam': fx.blast(x, y, e.radius * 0.5, color); fx.shake(0.014, 450); sfx.play('boom'); sfx.play('rumble'); break;
+      case 'blight': for (let k = 0; k < 3; k++) fx.smoke(x + (k - 1) * 40, y, 3); fx.burst(x, y, color, 18); sfx.play('hiss'); break;
+      case 'siphon': fx.floatText(x, y - 66, 'CASH DRAINED', '#ffd24a', 15); fx.burst(x, y, color, 14); sfx.play('cash'); sfx.play('warning'); break;
+      case 'corrupt': this.cameras.main.flash(120, 120, 40, 160, false); sfx.play('emp'); break;
+      case 'guards': fx.burst(x, y, color, 14); sfx.play('summon'); break;
+      case 'rockets': sfx.play('rocket'); break;
+      case 'overcharge': fx.ring(x, y, e.enemy.def.radius + 20, 0x6ad8ff, 700); fx.shake(0.006, 250); sfx.play('shieldUp'); sfx.play('enrage'); break;
+      case 'outpost': fx.burst(x, y, color, 12); sfx.play('deploy'); break;
+      case 'vanish': fx.smoke(x, y, 4); sfx.play('hiss'); break;
     }
   }
 
@@ -731,7 +742,7 @@ export class GameScene extends Phaser.Scene {
         sfx.play('summon');
         break;
       case 'waveStart': {
-        const boss = BOSS_WAVES.includes(e.wave);
+        const boss = isBossWave(this.session.world.waves.waves[e.wave - 1]);
         sfx.play(boss ? 'boss' : 'wave');
         sfx.setMusic(boss ? 'boss' : 'battle');
         sfx.setIntensity(1);

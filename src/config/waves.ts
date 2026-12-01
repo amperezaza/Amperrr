@@ -89,5 +89,61 @@ export function endlessWave(n: number): WaveDef {
 /** The waves a mode plays: the first `count` of the campaign. */
 export function campaign(count: number): WaveDef[] { return WAVES.slice(0, count); }
 
+/**
+ * Nightmare: its own 30 waves. Unique enemies (Revenants get back up, Hexers weaken towers, Phantom Riders
+ * are fast stealth bikes), mini-bosses on 8, 13, 18 and 22, bosses on 15, 25 and 30.
+ */
+export const NIGHTMARE_WAVES: WaveDef[] = [
+  w([g('trooper', 8, 1.1), g('revenant', 3, 2.2, 7)], 'Restless Dead', 'Revenants get back up once. Hit them twice.'),
+  w([g('raider', 8, 0.8), g('revenant', 4, 1.6, 5)], 'Riders', 'Fast raiders, then Revenants.'),
+  w([g('phantom', 3, 2), g('drone', 8, 0.5, 3), g('trooper', 6, 0.8, 5)], 'Night Riders', 'Phantom Riders are STEALTH bikes. Get detection now.'),
+  w([g('hexer', 2, 4), g('bulwark', 4, 2, 2), g('trooper', 10, 0.6, 1)], 'Hex Line', 'Hexers weaken every tower near them. Kill them first.'),
+  w([g('sapper', 8, 1), m(['elite'], 'kamikaze', 4, 1.5, 4), g('revenant', 6, 1.2, 6)], 'Sapper Storm', 'Everything here goes for your towers.'),
+  w([m(['shielded'], 'drone', 16, 0.4), g('gunship', 2, 3, 4), g('revenant', 6, 1, 6)], 'Shielded Sky', 'SHIELDED drones and gunships.'),
+  w([g('walker', 1, 1, 0, 1.2), g('revenant', 8, 1, 3), g('hexer', 2, 4, 5)], 'Walker Escort', 'A Siege Walker with a hexed escort.'),
+  w([g('foreman', 1, 1), g('trooper', 12, 0.7, 3), g('revenant', 4, 1.5, 6)], 'The Foreman', 'Mini-boss: builds Field Outposts on the road. Destroy them or they keep sending troops.'),
+  w([g('phantom', 8, 1), m(['hidden', 'armored'], 'bulwark', 4, 2, 3), g('medic', 2, 3, 5)], 'Phantom Column', 'Stealth everywhere. Detection and pierce.'),
+  w([g('warlord', 1, 1, 0, 1.3), g('revenant', 10, 0.9, 3), g('hexer', 2, 4, 6)], 'The Warlord Returns', 'The Warlord, with an army that will not stay down.'),
+  w([g('gunship', 5, 2), g('carrier', 4, 2, 3), m(['elite'], 'drone', 14, 0.4, 6)], 'Dark Skies', 'Heavy air.'),
+  w([g('hexer', 4, 3), g('brute', 4, 2, 2), g('shock', 8, 0.9, 4), g('revenant', 10, 0.8, 6)], 'Cursed Ground', 'Four Hexers. Your towers will feel it.'),
+  w([g('wraith', 1, 1), g('phantom', 8, 1, 3), g('drone', 16, 0.35, 5)], 'Wraith Engine', 'Mini-boss gunship: vanishes and drains cash. Keep detection and anti-air ready.'),
+  w([m(['elite'], 'bulwark', 8, 1.1), m(['elite'], 'shock', 6, 1, 3), g('medic', 3, 2, 5)], 'Elite Column', 'Elite armor all the way down.'),
+  w([g('tyrant', 1, 1), g('aegis', 8, 1, 3), g('revenant', 10, 0.8, 6)], 'Iron Tyrant', 'BOSS: summons a royal guard, rockets your best towers, and overcharges its shield when low.'),
+  w([g('phantom', 14, 0.6), g('raider', 24, 0.3, 3), m(['elite'], 'kamikaze', 8, 0.7, 6)], 'Night Blitz', 'Speed and stealth. Slow them down.'),
+  w([m(['hidden'], 'revenant', 12, 0.8), g('hexer', 4, 3, 3), g('ghost', 10, 0.7, 5), m(['hidden', 'armored'], 'brute', 3, 3, 8)], 'Shadows', 'Everything is hidden.'),
+  w([g('colossus', 1, 1), g('rocketeer', 6, 1.5, 3), g('grenadier', 6, 1.5, 5)], 'Siege Colossus', 'Mini-boss: very heavy armor and rocket volleys at your best towers.'),
+  w([m(['shielded', 'armored'], 'gunship', 8, 1.4), g('carrier', 6, 1.2, 4), g('phantom', 8, 0.8, 6)], 'Sky Fortress', 'Armored, shielded air.'),
+  w([g('juggernaut', 1, 1, 0, 1.2), g('foreman', 1, 1, 15), g('phantom', 10, 0.8, 4), g('hexer', 4, 3, 8)], 'Juggernaut and Foreman', 'Two bosses. Hardened Grid relays and fast outpost clearing.'),
+  w([m(['elite'], 'revenant', 16, 0.7), g('aegis', 8, 1, 3), g('medic', 4, 2, 5)], 'Undying', 'Elite Revenants with medics behind them.'),
+  w([g('wraith', 2, 10), m(['hidden'], 'drone', 24, 0.3, 3), g('gunship', 4, 2, 6)], 'Twin Engines', 'Two Wraith Engines.'),
+  w([g('hexer', 6, 2), m(['elite'], 'shock', 10, 0.8, 3), g('bulwark', 8, 1, 5), g('phantom', 10, 0.7, 8)], 'Hex Storm', 'Six Hexers. Long range towers help.'),
+  w([g('colossus', 2, 12), g('kamikaze', 12, 0.6, 3), m(['elite'], 'grenadier', 6, 1.4, 6)], 'Colossus Pair', 'Two Siege Colossi.'),
+  w([g('sovereign', 1, 1), g('revenant', 14, 0.8, 3), g('phantom', 10, 0.8, 6), g('aegis', 6, 1.2, 9)], 'Hollow Sovereign', 'BOSS: tethered. Direct fire barely hurts it until half health; every enemy that dies near it tears it apart. Stun it to stop Collapse.'),
+  w([m(['elite', 'hidden'], 'phantom', 14, 0.6), m(['shielded'], 'revenant', 14, 0.7, 3), g('hexer', 4, 3, 6)], 'Black Tide', 'Hidden elites and shielded dead.'),
+  w([g('tyrant', 1, 1, 0, 1.2), g('foreman', 1, 1, 10), g('wraith', 1, 1, 20), m(['elite'], 'aegis', 8, 1, 4)], 'Iron Court', 'The Tyrant brings his court.'),
+  w([m(['elite', 'shielded'], 'gunship', 8, 1.3), m(['shielded'], 'carrier', 6, 1.2, 4), m(['hidden'], 'drone', 30, 0.2, 6)], 'Armored Sky', 'The hardest air wave.'),
+  w([m(['elite'], 'revenant', 20, 0.5), g('colossus', 1, 1, 6), g('juggernaut', 1, 1, 14), g('hexer', 6, 2, 4)], 'Everything Dies Twice', 'Elite Revenants, a Colossus and a Juggernaut.'),
+  w([g('sovereign', 1, 1, 0, 1.2), g('tyrant', 1, 1, 15), g('wraith', 1, 1, 25), g('colossus', 1, 1, 30), m(['elite'], 'phantom', 12, 0.7, 5), m(['elite'], 'aegis', 10, 0.9, 10)], 'Void Court', 'Final wave. Every Nightmare boss at once.'),
+];
+
+/** Hardcore's extra unique bosses, added on top of the campaign waves. */
+const HARDCORE_EXTRAS: Record<number, SpawnGroup[]> = {
+  12: [g('revenant', 6, 1.2, 6)],
+  20: [g('foreman', 1, 1, 14)],
+  23: [g('hexer', 3, 3, 6)],
+  30: [g('tyrant', 1, 1, 25)],
+};
+
+/** The waves a difficulty plays. */
+export function modeWaves(id: string, count: number): WaveDef[] {
+  if (id === 'nightmare') return NIGHTMARE_WAVES.slice(0, count);
+  const list = campaign(count);
+  if (id !== 'hardcore') return list;
+  return list.map((wv, i) => (HARDCORE_EXTRAS[i + 1] ? { ...wv, groups: [...wv.groups, ...HARDCORE_EXTRAS[i + 1]] } : wv));
+}
+
 const isBoss = (id: EnemyId) => !!(ENEMIES[id].boss || ENEMIES[id].miniBoss);
 export const BOSS_WAVES = WAVES.map((wv, i) => (wv.groups.some((s) => isBoss(s.enemy)) ? i + 1 : 0)).filter(Boolean);
+
+/** True if the wave has a boss or mini-boss in it. */
+export function isBossWave(wv: WaveDef | undefined): boolean { return !!wv && wv.groups.some((s) => isBoss(s.enemy)); }

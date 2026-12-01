@@ -170,7 +170,7 @@ export class Mirror {
           id, def, type, owner, tiers: [a, b], stats: computeStats(def, [a, b]), col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
           hp, maxHp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested, fresh: !!fresh, angle: angle / 100,
           kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0, earned, home: -1, deployCd: 0, abilityCd: 0, boost: 0, boostMul: 1, jam: 0,
-          heli: hx === undefined ? null : { x: hx, y: hy, gx: hgx, gy: hgy, heading: -Math.PI / 2 },
+          heli: hx === undefined ? null : { x: hx, y: hy, gx: hgx, gy: hgy, heading: -Math.PI / 2 }, hex: 1,
         };
         w.towers.push(t);
         towerAt.set(`${col},${row}`, t);
@@ -199,7 +199,7 @@ export class Mirror {
       if (!e) {
         e = { id, def: ENEMIES[ENEMY_IDS[di]], alive: true, hp, maxHp, armor: armor / 100, hidden: false, elite: false, dist: 0, x, y, heading: heading / 100, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
           specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
-          stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield, maxShield, enraged: false, skillCd: [], windupSkill: -1, windup: 0, cloak: 0, haste: 0, hasteMul: 1 };
+          stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield, maxShield, enraged: false, skillCd: [], windupSkill: -1, windup: 0, cloak: 0, haste: 0, hasteMul: 1, revived: false, overcharged: false };
       }
       byId.delete(id);
       e.hp = hp; e.maxHp = maxHp; e.shred = shred / 100; e.armor = armor / 100; e.hidden = !!(flags & 128); e.elite = !!(flags & 256); e.heading = heading / 100; e.shield = shield; e.maxShield = maxShield; e.enraged = !!enraged;
@@ -324,5 +324,5 @@ export class Mirror {
 const ghostEnemy: Enemy = {
   id: -1, def: ENEMIES.trooper, alive: false, hp: 0, maxHp: 1, armor: 0, hidden: false, elite: false, dist: 0, x: 0, y: 0, heading: 0, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
   specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
-  stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield: 0, maxShield: 0, enraged: false, skillCd: [], windupSkill: -1, windup: 0, cloak: 0, haste: 0, hasteMul: 1,
+  stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield: 0, maxShield: 0, enraged: false, skillCd: [], windupSkill: -1, windup: 0, cloak: 0, haste: 0, hasteMul: 1, revived: false, overcharged: false,
 };

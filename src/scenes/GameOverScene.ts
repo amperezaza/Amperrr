@@ -45,9 +45,10 @@ export class GameOverScene extends Phaser.Scene {
     text(this, cx, cy - 74, lines.join('\n'), 16, COLORS.text, { lineSpacing: 3 }).setOrigin(0.5, 0);
     const reward = [
       `+${rw.coins + rw.rankCoins} coins  •  +${rw.xp} XP  •  ${meta.coins} coins total`,
+      rw.gems > 0 ? `+${rw.gems} GEMS  •  ${meta.gems} gems total` : '',
       rw.rankAfter > rw.rankBefore ? `RANK UP! Now rank ${rw.rankAfter} (+${rw.rankCoins} coins)` : '',
       ...rw.questsDone.map((q) => `Quest complete: +${q.reward} coins`),
-    ].filter(Boolean).slice(0, 3);
+    ].filter(Boolean).slice(0, 4);
     const rewardText = text(this, cx, cy + 84, reward.join('\n'), 15, COLORS.gold, { fontStyle: 'bold', align: 'center', lineSpacing: 2 }).setOrigin(0.5, 0).setAlpha(0);
     this.tweens.add({ targets: rewardText, alpha: 1, duration: 400, delay: 900 });
 
