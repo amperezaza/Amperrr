@@ -32,7 +32,7 @@ Two players on two devices defend one base together. It works two ways:
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
 - New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests 12 upgraded Rifles win Recruit on every map (they do not win Regular).
-- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Unlock ranks are spaced by power, not evenly (v2.2.0): Mortar (rank 2 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (7 / 750), Breacher (8 / 1,100), Supply Depot (9 / 1,200), Gatling (11 / 1,100), Tesla (13 / 1,600), Field Hospital (14 / 1,400), Motor Pool (16 / 2,000), Command Relay (17 / 1,800), Chopper Pad (21 / 2,500), Railgun (23 / 4,000), Missile Battery (26 / 5,000), Sonic Emitter (28 / 5,500). Gem towers: Inferno (15 / 40 gems), Howitzer (19 / 70), Aegis Generator (20 / 90), Pulse Laser (25 / 110). The early towers come quickly, then the gaps grow. Rewards rise steeply with difficulty (see "Rewards by mode"), plus coins for each new rank and daily quests. Saves from before keep the towers they already had.
+- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Unlock ranks are spaced by power, not evenly (v2.2.0): Mortar (rank 2 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (7 / 750), Breacher (8 / 1,100), Supply Depot (9 / 1,200), Gatling (11 / 1,100), Tesla (13 / 1,600), Field Hospital (14 / 1,400), Motor Pool (16 / 2,000), Command Relay (17 / 1,800), Chopper Pad (21 / 2,500), Railgun (23 / 4,000), Missile Battery (26 / 5,000), Sonic Emitter (28 / 5,500). Gem towers: Inferno (15 / 100 gems), Howitzer (19 / 180), Aegis Generator (20 / 220), Pulse Laser (25 / 300). The early towers come quickly, then the gaps grow. Rewards rise steeply with difficulty (see "Rewards by mode"), plus coins for each new rank and daily quests. Saves from before keep the towers they already had.
 - Perks are gone. Coins spent on perks were refunded once, at the old prices.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 
@@ -167,7 +167,7 @@ The Armory and Loadout show towers in five tabs:
 
 New towers in v2.1.0:
 - **Field Hospital** (rank 14, 1,400 coins; $200 in battle, limit 2): a dedicated healer. Heals towers nearby 10 HP/s (up to 62 HP/s), and its Fortification path makes them take up to 35% less damage. Ability **Emergency Surgery** heals every tower in range by 50% at once. The Command Relay still heals a little (3 HP/s), but it is mainly a buff tower.
-- **Aegis Generator** (rank 20, 90 Gems; $500 in battle, limit 2): puts a recharging energy shield (light-blue bar) on every tower nearby. Shields soak all damage, including boss rockets and percentage hits, before health. Paths: bigger shields, or faster recharge, wider range and stun immunity. Ability **Barrier Pulse** fills every shield in range to double.
+- **Aegis Generator** (rank 20, 220 Gems; $500 in battle, limit 2): puts a recharging energy shield (light-blue bar) on every tower nearby. Shields soak all damage, including boss rockets and percentage hits, before health. Paths: bigger shields, or faster recharge, wider range and stun immunity. Ability **Barrier Pulse** fills every shield in range to double.
 - **Missile Battery** (Expert): fires two guided missiles per salvo at air or ground, with splash. Paths add fire, extra missiles and bigger payloads, or detection, range, armor piercing and double fire rate. Ability **Salvo**.
 - **Sonic Emitter** (Expert): a wide cone that slows, knocks back and (with upgrades) disarms and stuns crowds. Low damage. Ability **Shockwave** blasts everything in range back down the road.
 
@@ -177,9 +177,9 @@ Three premium towers. Each needs a rank **and** Gems (coins can't buy them); buy
 
 | Tower | Rank / Gems | Cost in battle | What it does | Paths |
 |---|---|---|---|---|
-| Inferno Projector | 15 / 40 | $350, limit 4 | Short-range flamethrower cone; sets enemies on fire (burn ignores armor and keeps Revenants from walking off). Ability **Firestorm**: 4x damage to everything in range and a 1s stun | Napalm (wider cone, hotter fire, Hellfire) / White Phosphorus (detection, armor melt, hits air, Thermite) |
-| Siege Howitzer | 19 / 70 | $650, limit 2 | Huge range (300), slow 170-damage shells with an 80 px blast that ignore 25% armor. Ability **Bombardment**: 3x fire rate for 5s | Heavy Ordnance (stuns, 3-shell volleys, Earthbreaker) / Bunker Buster (detection, armor pierce, shred, x2 vs bosses) |
-| Pulse Laser | 25 / 110 | $900, limit 2 | Fast energy beam: hits air, sees stealth, breaks shields twice as fast. Ability **Overdrive**: 2x fire rate for 6s | Focus Lens (raw damage, burning beam, Annihilation Beam) / Prism (split and bouncing beams, marking, Prism Array) |
+| Inferno Projector | 15 / 100 | $350, limit 4 | Short-range flamethrower cone; sets enemies on fire (burn ignores armor and keeps Revenants from walking off). Ability **Firestorm**: 4x damage to everything in range and a 1s stun | Napalm (wider cone, hotter fire, Hellfire) / White Phosphorus (detection, armor melt, hits air, Thermite) |
+| Siege Howitzer | 19 / 180 | $650, limit 2 | Huge range (300), slow 170-damage shells with an 80 px blast that ignore 25% armor. Ability **Bombardment**: 3x fire rate for 5s | Heavy Ordnance (stuns, 3-shell volleys, Earthbreaker) / Bunker Buster (detection, armor pierce, shred, x2 vs bosses) |
+| Pulse Laser | 25 / 300 | $900, limit 2 | Fast energy beam: hits air, sees stealth, breaks shields twice as fast. Ability **Overdrive**: 2x fire rate for 6s | Focus Lens (raw damage, burning beam, Annihilation Beam) / Prism (split and bouncing beams, marking, Prism Array) |
 
 They are strong late but slow to pay off: a Gem tower costs far more than a mid-tier tower, and none of them wins a mode on its own.
 
@@ -216,7 +216,7 @@ Nightmare's enemies and bosses take ideas (not names, art or numbers) from bosse
 
 **Hardcore** gets a few of these too: Revenants on wave 12, the Foreman on 20, Hexers on 23 and the Iron Tyrant on the final wave.
 
-**Gems** come only from Nightmare: one per 3 waves survived, +2 for reaching wave 8, +3 for wave 15, +5 for wave 25, and +15 for a win (co-op +1). They are shown on the main menu, in the Armory and HQ, and after each match, and they buy the Gem towers below.
+**Gems** come only from Nightmare: one per 3 waves survived, +2 for reaching wave 8, +3 for wave 15, +5 for wave 25, and +10 for a win (co-op +1), so a full win pays 30 (v2.2.1). They are shown on the main menu, in the Armory and HQ, and after each match, and they buy the Gem towers below. Gem towers are a long grind on purpose: Inferno takes about 4 Nightmare wins, Howitzer 6, Aegis Generator 8 and Pulse Laser 10 (about 27 wins for all four).
 
 Bot check (v1.9.0): the counter-aware bot reaches waves 7 to 12 on Nightmare (0 of 9 wins), about the same as Hardcore (waves 5 to 10). It uses only the basic tower plans, so the late Nightmare bosses were checked by unit tests, not by a full bot run.
 
@@ -273,7 +273,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.2.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.2.1 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

@@ -37,7 +37,7 @@ export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
   mortar: 2, flak: 4, marksman: 5, cryo: 7, breacher: 8, depot: 9, gatling: 11, tesla: 13, hospital: 14, garage: 16, relay: 17, heli: 21, railgun: 23, missile: 26, sonic: 28,
 };
 /** Gem towers: bought with Gems (Nightmare only) once their rank is reached. */
-export const GEM_PRICES: Partial<Record<TowerId, number>> = { inferno: 40, howitzer: 70, aegisgen: 90, pulse: 110 };
+export const GEM_PRICES: Partial<Record<TowerId, number>> = { inferno: 100, howitzer: 180, aegisgen: 220, pulse: 300 };
 export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 19, aegisgen: 20, pulse: 25 };
 export const isGemTower = (id: TowerId): boolean => GEM_PRICES[id] !== undefined;
 /** Veteran opens at this rank. */
@@ -74,10 +74,10 @@ export function coinsFor(diff: DifficultyId, waves: number, won: boolean, stars:
   return Math.round(base * (online ? COIN_RULES.coopMul : 1));
 }
 
-/** Gems for a finished match, Nightmare only: one per 3 waves, bonuses for reaching waves 8, 15 and 25, and 15 for a win. */
+/** Gems for a finished match, Nightmare only: one per 3 waves, bonuses for reaching waves 8, 15 and 25, and 10 for a win. */
 export function gemsFor(diff: DifficultyId, waves: number, won: boolean, online: boolean): number {
   if (diff !== 'nightmare') return 0;
-  return Math.floor(waves / 3) + (waves >= 8 ? 2 : 0) + (waves >= 15 ? 3 : 0) + (waves >= 25 ? 5 : 0) + (won ? 15 : 0) + (online && waves >= 3 ? 1 : 0);
+  return Math.floor(waves / 3) + (waves >= 8 ? 2 : 0) + (waves >= 15 ? 3 : 0) + (waves >= 25 ? 5 : 0) + (won ? 10 : 0) + (online && waves >= 3 ? 1 : 0);
 }
 export function addGems(n: number): void { if (n > 0) { meta.gems += n; saveMeta(); } }
 
