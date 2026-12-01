@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { GAME_WIDTH } from '../config/game';
-import { TOWERS, TOWER_ORDER } from '../config/towers';
-import { EXTRA_SLOT_RANK, isUnlocked, loadout, loadoutSlots, rank, toggleLoadout, TOWER_PRICES, TOWER_RANKS } from '../core/meta';
+import { TOWERS, TOWER_CATEGORIES } from '../config/towers';
+import { EXTRA_SLOT_RANK, GEM_PRICES, isUnlocked, loadout, loadoutSlots, rank, toggleLoadout, TOWER_PRICES, towerRank } from '../core/meta';
+import { categoryTabs } from '../ui/categoryTabs';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
 
@@ -10,6 +11,7 @@ import { COLORS, panel, text } from '../ui/theme';
 export class LoadoutScene extends Phaser.Scene {
   private page!: Phaser.GameObjects.Container;
   private back = 'Menu';
+  private cat = 0;
   constructor() { super('Loadout'); }
   init(data: { back?: string }): void { this.back = data?.back ?? 'Menu'; }
 
@@ -40,27 +42,31 @@ export class LoadoutScene extends Phaser.Scene {
       this.page.add(text(this, x, 200, 'empty', 13, COLORS.muted).setOrigin(0.5));
     }
 
-    // All towers
-    TOWER_ORDER.forEach((id, i) => {
-      const def = TOWERS[id], col = i % 7, row = Math.floor(i / 7);
-      const x = 56 + col * 168, y = 262 + row * 172;
+    // Towers of the chosen category
+    this.page.add(categoryTabs(this, 274, this.cat, (i) => { this.cat = i; sfx.play('click'); this.draw(); }));
+    const ids = TOWER_CATEGORIES[this.cat].towers;
+    ids.forEach((id, i) => {
+      const def = TOWERS[id];
+      const x = cx - (ids.length * 200 - 12) / 2 + i * 200, y = 310;
       const owned = isUnlocked(id), inLoadout = cur.includes(id);
-      this.page.add(panel(this, x, y, 158, 160));
-      this.page.add(this.add.image(x + 34, y + 40, 'base-0-0').setScale(0.7).setAlpha(owned ? 1 : 0.4));
-      this.page.add(this.add.image(x + 34, y + 39, `head-${id}-0`).setScale(0.7).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.4));
-      this.page.add(text(this, x + 66, y + 16, def.name, 14, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold', wordWrap: { width: 86 } }));
-      this.page.add(text(this, x + 12, y + 78, def.role, 12, COLORS.muted, { wordWrap: { width: 136 } }));
+      this.page.add(panel(this, x, y, 188, 290));
+      this.page.add(this.add.image(x + 94, y + 56, 'base-0-0').setScale(1.1).setAlpha(owned ? 1 : 0.4));
+      this.page.add(this.add.image(x + 94, y + 55, `head-${id}-0`).setScale(1.1).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.4));
+      this.page.add(text(this, x + 94, y + 104, def.name, 16, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold', align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
+      this.page.add(text(this, x + 94, y + 132, `${def.role}\n$${def.cost} in battle`, 12, COLORS.muted, { align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
+      this.page.add(text(this, x + 94, y + 176, `Good vs: ${def.strong}`, 11, '#9fd8a8', { align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
       if (!owned) {
-        this.page.add(text(this, x + 79, y + 128, `Rank ${TOWER_RANKS[id]}, then ${TOWER_PRICES[id]} coins`, 12, COLORS.gold).setOrigin(0.5));
+        const gems = GEM_PRICES[id];
+        this.page.add(text(this, x + 94, y + 256, gems !== undefined ? `Rank ${towerRank(id)}, then ${gems} gems` : `Rank ${towerRank(id)}, then ${TOWER_PRICES[id]} coins`, 12, COLORS.gold).setOrigin(0.5));
         return;
       }
-      const b = new Button(this, x + 79, y + 128, inLoadout ? 'Remove' : 'Add', () => { sfx.play(toggleLoadout(id) ? 'click' : 'error'); this.draw(); },
-        { width: 136, height: 38, fontSize: 15, color: inLoadout ? 0x7a3c46 : 0x3c7a4a });
+      const b = new Button(this, x + 94, y + 256, inLoadout ? 'Remove' : 'Add', () => { sfx.play(toggleLoadout(id) ? 'click' : 'error'); this.draw(); },
+        { width: 160, height: 38, fontSize: 15, color: inLoadout ? 0x7a3c46 : 0x3c7a4a });
       b.setEnabled(inLoadout ? cur.length > 1 : cur.length < slots);
       b.setActiveState(inLoadout);
       this.page.add(b);
     });
-    this.page.add(text(this, cx, 624, `Rank ${rank()}. Unlock more towers by ranking up or in the Armory.`, 14, '#7d86a8').setOrigin(0.5));
+    this.page.add(text(this, cx, 626, `Rank ${rank()}. Unlock more towers by ranking up or in the Armory.`, 14, '#7d86a8').setOrigin(0.5));
     this.page.add(new Button(this, cx, 676, 'Done', () => this.scene.start(this.back), { width: 200, height: 46, color: 0xb5652b }));
   }
 }

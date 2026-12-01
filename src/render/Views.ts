@@ -63,7 +63,7 @@ export class Views {
     for (const t of world.towers) {
       if (!t.alive) continue;
       const top = proj.pt(t.x, t.y, 0.95);
-      if (t.hp < t.maxHp || t === selected) this.drawTowerBar(t, top.x, top.y);
+      if (t.hp < t.maxHp || t.shield > 0 || t === selected) this.drawTowerBar(t, top.x, top.y);
       const c = proj.pt(t.x, t.y), sq = proj.squash(t.x, t.y), r = 27 * c.k;
       if (world.hasAbility(t) && t.abilityCd <= 0) { sh.lineStyle(2, 0xffd34d, 0.45 + 0.35 * Math.sin(this.clock * 5)); sh.strokeEllipse(c.x, c.y, r * 2, r * 2 * sq, 32); }
       if (t.boost > 0) { sh.lineStyle(3, 0xff8a3d, 0.7); sh.strokeEllipse(c.x, c.y, r * 1.8, r * 1.8 * sq, 32); }
@@ -118,7 +118,7 @@ export class Views {
       const tint = hurt ? 0xff6b6b : t.stun > 0 ? 0x8fd8ff : t === selected ? 0xfff2b0 : 0xffffff;
       v.base.setTint(tint);
       v.head.setTint(hurt ? 0xff9b9b : t.stun > 0 ? 0x8fd8ff : 0xffffff);
-      if (t.hp < t.maxHp || t === selected) this.drawTowerBar(t);
+      if (t.hp < t.maxHp || t.shield > 0 || t === selected) this.drawTowerBar(t);
       // Ability ready: a gold pulse around the pad. Boosted: an orange ring.
       if (world.hasAbility(t) && t.abilityCd <= 0) { this.shadows.lineStyle(2, 0xffd34d, 0.45 + 0.35 * Math.sin(this.clock * 5)); this.shadows.strokeCircle(t.x, t.y + 2, 27); }
       if (t.boost > 0) { this.shadows.lineStyle(3, 0xff8a3d, 0.7); this.shadows.strokeCircle(t.x, t.y + 2, 24 + Math.sin(this.clock * 14) * 2); }
@@ -263,6 +263,12 @@ export class Views {
     const b = this.bars;
     b.fillStyle(0x000000, 0.65); b.fillRect(x - 1, y - 1, w + 2, h + 2);
     b.fillStyle(pct > 0.6 ? 0x5ec8ff : pct > 0.3 ? 0xffb347 : 0xff4d4d); b.fillRect(x, y, w * pct, h);
+    if (t.shield > 0) {
+      // Aegis shield: a light-blue bar above the health bar.
+      const sp = Math.min(1, t.shield / Math.max(1, t.shieldCap || t.shield));
+      b.fillStyle(0x000000, 0.65); b.fillRect(x - 1, y - 5, w + 2, 4);
+      b.fillStyle(0x9fe8ff); b.fillRect(x, y - 4, w * sp, 2);
+    }
   }
 
   private drawProjectile(p: Projectile, v: SpriteView): void {

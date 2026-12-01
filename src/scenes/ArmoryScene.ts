@@ -1,19 +1,21 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { GAME_WIDTH } from '../config/game';
-import { TOWERS, TOWER_ORDER } from '../config/towers';
-import { buyTower, GEM_PRICES, isGemTower, isUnlocked, meta, rank, rankReady, TOWER_PRICES, towerRank } from '../core/meta';
+import { TOWERS, TOWER_CATEGORIES } from '../config/towers';
+import { buyTower, GEM_PRICES, isUnlocked, meta, rank, rankReady, TOWER_PRICES, towerRank } from '../core/meta';
 import { Button } from '../ui/Button';
+import { categoryTabs } from '../ui/categoryTabs';
 import { COLORS, panel, text } from '../ui/theme';
 
-/** Spend coins from matches to unlock towers. Each needs a rank first, then coins. */
+/** Spend coins (and Gems) from matches to unlock towers, one category at a time. Each needs a rank first. */
 export class ArmoryScene extends Phaser.Scene {
   private page!: Phaser.GameObjects.Container;
+  private cat = 0;
   constructor() { super('Armory'); }
 
   create(): void {
     this.cameras.main.setBackgroundColor('#0f1322');
-    text(this, GAME_WIDTH / 2, 56, 'ARMORY', 54, COLORS.gold, { fontStyle: 'bold', stroke: '#2a1c05', strokeThickness: 6 }).setOrigin(0.5);
+    text(this, GAME_WIDTH / 2, 50, 'ARMORY', 50, COLORS.gold, { fontStyle: 'bold', stroke: '#2a1c05', strokeThickness: 6 }).setOrigin(0.5);
     this.page = this.add.container(0, 0);
     this.draw();
   }
@@ -21,35 +23,39 @@ export class ArmoryScene extends Phaser.Scene {
   private draw(): void {
     this.page.removeAll(true);
     const cx = GAME_WIDTH / 2;
-    this.page.add(this.add.image(cx - 90, 112, 'icon-coin'));
-    this.page.add(text(this, cx - 70, 112, `${meta.coins} coins  •  ${meta.gems} gems`, 24, COLORS.gold, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    this.page.add(text(this, cx, 142, `Rank ${rank()}. Each tower needs its rank first, then coins. Gem towers (purple) cost Gems, only from Nightmare.`, 15, COLORS.muted).setOrigin(0.5));
+    this.page.add(this.add.image(cx - 110, 104, 'icon-coin'));
+    this.page.add(text(this, cx - 90, 104, `${meta.coins} coins  •  ${meta.gems} gems`, 24, COLORS.gold, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    this.page.add(text(this, cx, 134, `Rank ${rank()}. Every tower needs its rank first. Coin towers cost coins; Gem towers cost Gems from Nightmare.`, 15, COLORS.muted).setOrigin(0.5));
+    this.page.add(categoryTabs(this, 176, this.cat, (i) => { this.cat = i; sfx.play('click'); this.draw(); }));
+    const cat = TOWER_CATEGORIES[this.cat];
 
-    // Towers
     const x0 = 70, w = GAME_WIDTH - 140;
-    this.page.add(panel(this, x0, 170, w, 470));
-    this.page.add(text(this, x0 + 20, 184, 'Towers', 22, COLORS.text, { fontStyle: 'bold' }));
-    // In unlock order.
-    [...TOWER_ORDER].sort((a, b) => (isGemTower(a) ? 100 : 0) + towerRank(a) - (isGemTower(b) ? 100 : 0) - towerRank(b)).forEach((id, i) => {
+    this.page.add(panel(this, x0, 206, w, 430));
+    this.page.add(text(this, x0 + 20, 220, `${cat.name} towers`, 22, COLORS.text, { fontStyle: 'bold' }));
+    this.page.add(text(this, x0 + w - 20, 226, cat.blurb, 14, COLORS.muted).setOrigin(1, 0));
+    cat.towers.forEach((id, i) => {
       const def = TOWERS[id];
-      const col = i % 3, row = Math.floor(i / 3);
-      const x = x0 + 20 + col * 375, y = 214 + row * 70;
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = x0 + 20 + col * 565, y = 262 + row * 118;
       const owned = isUnlocked(id), price = TOWER_PRICES[id], gems = GEM_PRICES[id];
-      this.page.add(this.add.image(x + 26, y + 30, 'base-0-0').setScale(0.62).setAlpha(owned ? 1 : 0.5));
-      this.page.add(this.add.image(x + 26, y + 29, `head-${id}-0`).setScale(0.62).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.5));
-      this.page.add(text(this, x + 60, y + 10, def.name, 17, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold' }));
-      this.page.add(text(this, x + 60, y + 33, owned ? def.role : rankReady(id) ? 'Rank reached: buy to unlock' : `Needs rank ${towerRank(id)}`, 13, owned ? COLORS.muted : rankReady(id) ? COLORS.good : COLORS.gold));
-      if (owned) this.page.add(text(this, x + 340, y + 30, price === undefined && gems === undefined ? 'Starter' : 'Unlocked', 14, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      this.page.add(panel(this, x, y, 545, 106));
+      this.page.add(this.add.image(x + 44, y + 52, 'base-0-0').setScale(0.9).setAlpha(owned ? 1 : 0.5));
+      this.page.add(this.add.image(x + 44, y + 51, `head-${id}-0`).setScale(0.9).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.5));
+      this.page.add(text(this, x + 90, y + 12, def.name, 19, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold' }));
+      this.page.add(text(this, x + 90, y + 38, `${def.role}  •  $${def.cost} in battle`, 13, COLORS.muted));
+      this.page.add(text(this, x + 90, y + 58, `Good vs: ${def.strong}`, 12, '#9fd8a8', { wordWrap: { width: 300 } }));
+      this.page.add(text(this, x + 90, y + 82, owned ? '' : rankReady(id) ? 'Rank reached: buy to unlock' : `Needs rank ${towerRank(id)}`, 13, rankReady(id) ? COLORS.good : COLORS.gold));
+      if (owned) this.page.add(text(this, x + 525, y + 53, price === undefined && gems === undefined ? 'Starter' : 'Unlocked', 15, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0.5));
       else {
         const b = gems !== undefined
-          ? new Button(this, x + 290, y + 30, `${gems} gems`, () => this.buy(() => buyTower(id)), { width: 110, height: 40, fontSize: 15, color: 0x6a3a9a })
-          : new Button(this, x + 290, y + 30, `${price} coins`, () => this.buy(() => buyTower(id)), { width: 110, height: 40, fontSize: 15, color: 0x7a5a2a });
+          ? new Button(this, x + 465, y + 53, `${gems} gems`, () => this.buy(() => buyTower(id)), { width: 120, height: 42, fontSize: 16, color: 0x6a3a9a })
+          : new Button(this, x + 465, y + 53, `${price} coins`, () => this.buy(() => buyTower(id)), { width: 120, height: 42, fontSize: 16, color: 0x7a5a2a });
         b.setEnabled(rankReady(id) && (gems !== undefined ? meta.gems >= gems : meta.coins >= (price ?? 0)));
         this.page.add(b);
       }
     });
 
-    this.page.add(new Button(this, cx, 670, 'Back', () => this.scene.start('Menu'), { width: 200, height: 46 }));
+    this.page.add(new Button(this, cx, 672, 'Back', () => this.scene.start('Menu'), { width: 200, height: 46 }));
   }
 
   private buy(fn: () => boolean): void {

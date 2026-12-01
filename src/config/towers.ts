@@ -4,7 +4,7 @@
  * has no per-tower upgrade code. Path rule: only ONE path may go past tier 2
  * (so a tower ends at 4/2, 2/4 or anything below), see src/sim/upgrades.ts.
  */
-export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun' | 'depot' | 'garage' | 'heli' | 'inferno' | 'howitzer' | 'pulse';
+export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun' | 'depot' | 'garage' | 'heli' | 'inferno' | 'howitzer' | 'pulse' | 'hospital' | 'aegisgen' | 'missile' | 'sonic';
 /** income = makes cash (Supply Depot); summon = sends units down the road (Motor Pool); air = a helicopter you can move (Chopper Pad). */
 export type TowerKind = 'projectile' | 'chain' | 'hitscan' | 'pellets' | 'support' | 'rail' | 'income' | 'summon' | 'air';
 export type DamageType = 'bullet' | 'explosive' | 'energy' | 'cold' | 'fire';
@@ -80,6 +80,8 @@ export interface TowerStats {
   auraRepair: number;
   auraArmor: number;
   auraEmpImmune: boolean;
+  /** Shield given to each tower in the aura (Aegis Generator), and its recharge per second. */
+  auraShield: number; auraShieldRegen: number;
   /** Cash paid to the owner when each wave is cleared (Supply Depot). */
   income: number;
   /** Extra share of the kill reward for enemies that die within range (Supply Depot). */
@@ -130,13 +132,89 @@ export const DEFAULT_STATS: TowerStats = {
   lineWidth: 0, armorPierce: 0, multishot: 1, hitsAir: false, hitsGround: true, detect: false, burn: 0, burnDuration: 0,
   stunChance: 0, stunDuration: 0, mark: 0, markDuration: 0, shred: 0, shredMax: 0, knockback: 0, disarm: 0,
   bossBonus: 0, airBonus: 0, debuffBonus: 0, intercept: 0, armor: 0, taunt: false, thorns: 0, selfRepair: 0,
-  auraRadius: 0, auraDamage: 0, auraRate: 0, auraRange: 0, auraDetect: false, auraRepair: 0, auraArmor: 0, auraEmpImmune: false,
+  auraRadius: 0, auraDamage: 0, auraRate: 0, auraRange: 0, auraDetect: false, auraRepair: 0, auraArmor: 0, auraEmpImmune: false, auraShield: 0, auraShieldRegen: 0,
   income: 0, bounty: 0, unitHp: 0, unitSpeed: 0, unitEvery: 0, unitMax: 0, unitRam: 0, unitRange: 0,
 };
 
 const up = (name: string, cost: number, desc: string, m: Omit<UpgradeDef, 'name' | 'cost' | 'desc'>): UpgradeDef => ({ name, cost, desc, ...m });
 
 export const TOWERS: Record<TowerId, TowerDef> = {
+  hospital: {
+    id: 'hospital', name: 'Field Hospital', role: 'Healer', strong: 'Keeps towers alive under fire', weak: 'No attack, no buffs',
+    kind: 'support', color: 0xd8d8d8, accent: 0xff4d5d, cost: 200, defaultTargeting: 'first', limit: 2,
+    base: { hp: 220, range: 140, auraRadius: 140, auraRepair: 10 },
+    paths: [
+      { name: 'Triage', blurb: 'Faster healing', tiers: [
+        up('More Medics', 90, 'Heals 8 more HP/s.', { add: { auraRepair: 8 } }),
+        up('Ambulances', 160, 'Heal range +30.', { add: { auraRadius: 30, range: 30 } }),
+        up('Trauma Team', 420, 'Heals 14 more HP/s.', { add: { auraRepair: 14 } }),
+        up('Rebuild Crews', 900, 'Heals 30 more HP/s.', { add: { auraRepair: 30 } }),
+      ] },
+      { name: 'Fortification', blurb: 'Harder to hurt', tiers: [
+        up('Sandbags', 80, 'Towers in range take 10% less damage.', { add: { auraArmor: 0.1 } }),
+        up('Field Kits', 150, 'Heals 6 more HP/s.', { add: { auraRepair: 6 } }),
+        up('Reinforced Posts', 380, 'Towers in range take 15% less damage more.', { add: { auraArmor: 0.15 } }),
+        up('Bunker Network', 800, 'Towers in range take 10% less damage more and heal 10 HP/s more.', { add: { auraArmor: 0.1, auraRepair: 10 } }),
+      ] },
+    ],
+  },
+  aegisgen: {
+    id: 'aegisgen', name: 'Aegis Generator', role: 'Tower shields (Gem tower)', strong: 'Boss rockets, artillery, sappers', weak: 'No attack, shields need time to recharge',
+    kind: 'support', color: 0x2a4a7a, accent: 0x5ec8ff, cost: 500, defaultTargeting: 'first', limit: 2,
+    base: { hp: 240, range: 130, auraRadius: 130, auraShield: 70, auraShieldRegen: 6 },
+    paths: [
+      { name: 'Capacitors', blurb: 'Bigger shields', tiers: [
+        up('Cell Bank', 200, 'Shields +50.', { add: { auraShield: 50 } }),
+        up('Hard Light', 400, 'Shields +80.', { add: { auraShield: 80 } }),
+        up('Fortress Field', 900, 'Shields +120, recharge +6/s.', { add: { auraShield: 120, auraShieldRegen: 6 } }),
+        up('Bulwark Matrix', 1800, 'Shields x2.', { mul: { auraShield: 2 } }),
+      ] },
+      { name: 'Projectors', blurb: 'Wider, faster shields', tiers: [
+        up('Wide Emitters', 180, 'Range +30.', { add: { auraRadius: 30, range: 30 } }),
+        up('Fast Charge', 380, 'Recharge +10/s.', { add: { auraShieldRegen: 10 } }),
+        up('Stasis Lock', 850, 'Towers in range can’t be stunned.', { set: { auraEmpImmune: true } }),
+        up('Overshield', 1700, 'Recharge x2, range +30.', { mul: { auraShieldRegen: 2 }, add: { auraRadius: 30, range: 30 } }),
+      ] },
+    ],
+  },
+  missile: {
+    id: 'missile', name: 'Missile Battery', role: 'Guided missiles (Expert)', strong: 'Air and ground groups, long range', weak: 'Expensive, slow reload',
+    kind: 'projectile', color: 0x5a5f4a, accent: 0xff6a3d, cost: 700, projectileSpeed: 520, defaultTargeting: 'first', limit: 3,
+    base: { hp: 200, damage: 48, range: 230, fireRate: 0.7, splash: 45, multishot: 2, damageType: 'explosive', hitsAir: true },
+    paths: [
+      { name: 'Warheads', blurb: 'Bigger explosions', tiers: [
+        up('HE Warheads', 260, '+25 damage, +10 splash.', { add: { damage: 25, splash: 10 } }),
+        up('Thermobaric', 520, 'Sets enemies on fire (12/s).', { add: { burn: 12, burnDuration: 3 } }),
+        up('MIRV', 1100, 'Fires 2 more missiles per salvo.', { add: { multishot: 2 } }),
+        up('Tactical Payload', 2400, 'x1.8 damage, +25 splash.', { mul: { damage: 1.8 }, add: { splash: 25 } }),
+      ] },
+      { name: 'Guidance', blurb: 'Find anything', tiers: [
+        up('Thermal Seekers', 220, 'Detects stealth enemies.', { set: { detect: true } }),
+        up('Long-Range Motors', 420, '+50 range.', { add: { range: 50 } }),
+        up('Penetrators', 900, 'Ignores 40% armor, +50% vs flying.', { add: { armorPierce: 0.4, airBonus: 0.5 } }),
+        up('Swarm Launcher', 2200, 'Fires twice as fast.', { mul: { fireRate: 2 } }),
+      ] },
+    ],
+  },
+  sonic: {
+    id: 'sonic', name: 'Sonic Emitter', role: 'Crowd control (Expert)', strong: 'Rushes, crowds, enemies that attack towers', weak: 'Low damage, short range, ground only',
+    kind: 'pellets', color: 0x4a5a6a, accent: 0x9ae8ff, cost: 450, defaultTargeting: 'first', limit: 3,
+    base: { hp: 220, damage: 8, range: 120, fireRate: 1.2, pellets: 6, spread: 0.9, damageType: 'energy', slow: 0.7, slowDuration: 1, knockback: 10 },
+    paths: [
+      { name: 'Resonance', blurb: 'Shake them apart', tiers: [
+        up('Amplifier', 200, '+6 damage.', { add: { damage: 6 } }),
+        up('Shatter Tone', 420, '+50% damage to slowed or stunned enemies.', { add: { debuffBonus: 0.5 } }),
+        up('Concussion Wave', 900, '15% chance to stun for 0.8s, +6 damage.', { add: { stunChance: 0.15, stunDuration: 0.8, damage: 6 } }),
+        up('Sonic Boom', 2000, 'x2 damage, stronger knockback.', { mul: { damage: 2 }, add: { knockback: 12 } }),
+      ] },
+      { name: 'Dampening', blurb: 'Shut them down', tiers: [
+        up('Jamming Hum', 180, 'Enemies hit can’t attack towers for 1.2s.', { add: { disarm: 1.2 } }),
+        up('Deep Bass', 380, 'Slows 45% instead of 30%.', { set: { slow: 0.55 } }),
+        up('Wide Array', 800, 'Wider cone, +25 range, +2 pulses.', { add: { spread: 0.4, range: 25, pellets: 2 } }),
+        up('Null Field', 1800, 'Disarm 3s, slows 60%, marks for +20% damage.', { set: { slow: 0.4 }, add: { disarm: 1.8, mark: 0.2, markDuration: 2 } }),
+      ] },
+    ],
+  },
   // ---- Gem towers (rank + Gems from Nightmare) ----
   inferno: {
     id: 'inferno', name: 'Inferno Projector', role: 'Flamethrower (Gem tower)', strong: 'Crowds, Revenants, armor (burn ignores it)', weak: 'Short range, ground only, shields soak flames',
@@ -444,4 +522,15 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
 };
 
-export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun', 'depot', 'garage', 'heli', 'inferno', 'howitzer', 'pulse'];
+/** Tower categories for the Armory and Loadout, from first unlocks to Gem towers. */
+export interface TowerCategory { id: string; name: string; blurb: string; color: number; towers: TowerId[] }
+export const TOWER_CATEGORIES: TowerCategory[] = [
+  { id: 'beginner', name: 'Beginner', blurb: 'Ranks 1-6. Cheap basics that answer air, stealth and armor.', color: 0x3c7a4a, towers: ['rifle', 'mortar', 'flak', 'marksman', 'cryo'] },
+  { id: 'intermediate', name: 'Intermediate', blurb: 'Ranks 8-12. Specialists, income and healing.', color: 0x3d4a78, towers: ['depot', 'gatling', 'breacher', 'hospital', 'tesla'] },
+  { id: 'advanced', name: 'Advanced', blurb: 'Ranks 14-20. Units, buffs, air support and the Railgun.', color: 0x7a3c46, towers: ['garage', 'relay', 'heli', 'railgun'] },
+  { id: 'expert', name: 'Expert', blurb: 'Ranks 24-26. Expensive late-game towers.', color: 0x8a5a1a, towers: ['missile', 'sonic'] },
+  { id: 'gem', name: 'Hardcore (Gem)', blurb: 'Ranks 15-22, bought with Gems from Nightmare.', color: 0x6a3a9a, towers: ['inferno', 'howitzer', 'aegisgen', 'pulse'] },
+];
+export const categoryOf = (id: TowerId): TowerCategory => TOWER_CATEGORIES.find((c) => c.towers.includes(id))!;
+
+export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun', 'depot', 'garage', 'heli', 'inferno', 'howitzer', 'pulse', 'hospital', 'aegisgen', 'missile', 'sonic'];

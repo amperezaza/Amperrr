@@ -46,12 +46,18 @@ describe('balance (simulated players)', () => {
     }
   });
 
-  it('no single tower can carry Hard: a Rifle opener plus one tower type always loses', () => {
-    for (const id of TOWER_ORDER) for (const p of ['a', 'b']) {
-      const plan = ['rifle:a', 'rifle:b', 'rifle:a', ...Array(40).fill(`${id}:${p}`)] as PlanItem[];
-      expect(playBot(MAPS[0], plan, true, 20, 'veteran').status, `${id}:${p}`).toBe('defeat');
-    }
-  });
+  // Every mode except Easy: three Rifles, then only one other tower type (fully upgraded) always loses.
+  // Endless never ends, so there it must not even clear the 30 campaign waves.
+  for (const diff of ['regular', 'veteran', 'hardcore', 'nightmare', 'endless'] as const) {
+    it(`no single tower can carry ${diff}: a Rifle opener plus one tower type always loses`, () => {
+      for (const id of TOWER_ORDER) for (const p of ['a', 'b']) {
+        const plan = ['rifle:a', 'rifle:b', 'rifle:a', ...Array(40).fill(`${id}:${p}`)] as PlanItem[];
+        const r = playBot(MAPS[0], plan, true, 20, diff);
+        expect(r.status, `${id}:${p} on ${diff}`).toBe('defeat');
+        expect(r.wave, `${id}:${p} on ${diff}`).toBeLessThan(30);
+      }
+    }, 120000);
+  }
 
   it('no two-tower combination wins every map (no dominant pair)', () => {
     const ids = TOWER_ORDER.filter((t) => t !== 'relay');

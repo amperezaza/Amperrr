@@ -309,6 +309,25 @@ function drawHeadBase(g: G, def: TowerDef, lvl: number): void {
       turret(12);
       g.fillStyle(a); g.fillCircle(cx, cy, 6); g.fillStyle(0xffffff, 0.7); g.fillCircle(cx - 2, cy - 2, 2);
       break;
+    case 'hospital':
+      g.fillStyle(0x000000, 0.3); g.fillRoundedRect(cx - 13, cy - 12, 28, 26, 4);
+      g.fillStyle(0xe8e8e8); g.fillRoundedRect(cx - 14, cy - 13, 28, 26, 4);
+      g.fillStyle(a); g.fillRect(cx - 3, cy - 9, 6, 18); g.fillRect(cx - 9, cy - 3, 18, 6);
+      break;
+    case 'aegisgen':
+      turret(13);
+      g.lineStyle(2, a, 0.9); g.strokeCircle(cx, cy, 8 + lvl); g.fillStyle(a, 0.8); g.fillCircle(cx, cy, 5);
+      break;
+    case 'missile':
+      g.fillStyle(0x000000, 0.3); g.fillRoundedRect(cx - 13, cy - 12, 28, 26, 4);
+      g.fillStyle(c); g.fillRoundedRect(cx - 14, cy - 13, 28, 26, 4);
+      g.fillStyle(0x3a3f46); for (const y of [-7, 1]) g.fillRect(cx - 4, cy + y, 20 + lvl, 6);
+      g.fillStyle(a); g.fillCircle(cx + 16 + lvl, cy - 4, 2.5); g.fillCircle(cx + 16 + lvl, cy + 4, 2.5);
+      break;
+    case 'sonic':
+      turret(12);
+      g.fillStyle(a); g.fillTriangle(cx + 4, cy, cx + 22 + lvl, cy - 10, cx + 22 + lvl, cy + 10);
+      break;
     case 'railgun':
       g.fillStyle(0x23262b); g.fillRect(cx, cy - 7, 30, 4); g.fillRect(cx, cy + 3, 30, 4);
       g.fillStyle(a); g.fillRect(cx + 2, cy - 2, 26 + lvl, 4);

@@ -13,7 +13,9 @@ export type AbilityKind =
   | 'skyburst'   // big hit on every flying enemy in range
   | 'rally'      // boosts and heals towers in the aura
   | 'airdrop'    // instant cash
-  | 'convoy';    // deploys extra units right away
+  | 'convoy'     // deploys extra units right away
+  | 'mend'       // heals towers in the aura by `power` of their max HP
+  | 'barrier';   // fills shields in the aura to `power` x their size
 
 export interface AbilityDef {
   name: string;
@@ -42,6 +44,10 @@ export const ABILITIES: Partial<Record<TowerId, AbilityDef>> = {
   inferno: { name: 'Firestorm', desc: 'Engulfs every enemy in range: 4x damage and a 1s stun.', kind: 'overload', cooldown: 40, duration: 1, power: 4, top: 1.5 },
   howitzer: { name: 'Bombardment', desc: 'Fires three times as fast for 5s.', kind: 'boost', cooldown: 45, duration: 5, power: 3, top: 1.3 },
   pulse: { name: 'Overdrive', desc: 'Fires twice as fast for 6s.', kind: 'boost', cooldown: 40, duration: 6, power: 2, top: 1.3 },
+  hospital: { name: 'Emergency Surgery', desc: 'Heals every tower in range by 50% of its health at once.', kind: 'mend', cooldown: 40, power: 0.5, top: 1.6 },
+  aegisgen: { name: 'Barrier Pulse', desc: 'Fills every shield in range to double strength.', kind: 'barrier', cooldown: 45, power: 2, top: 1.5 },
+  missile: { name: 'Salvo', desc: 'Fires three times as fast for 4s.', kind: 'boost', cooldown: 40, duration: 4, power: 3, top: 1.3 },
+  sonic: { name: 'Shockwave', desc: 'Blasts everything in range back down the road, 3x damage.', kind: 'blast', cooldown: 35, power: 3, top: 1.5 },
   garage: { name: 'Convoy', desc: 'Sends 2 extra units right now, over the limit.', kind: 'convoy', cooldown: 40, power: 2, top: 1.5 },
 };
 

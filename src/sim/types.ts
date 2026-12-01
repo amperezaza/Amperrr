@@ -129,6 +129,10 @@ export interface Tower {
   heli: Heli | null;
   /** Damage multiplier from a nearby Hexer (1 = none), recomputed every frame. */
   hex: number;
+  /** Shield from an Aegis Generator: soaks damage before HP. Cap and recharge are recomputed every frame. */
+  shield: number;
+  shieldCap: number;
+  shieldRegen: number;
 }
 
 /** A vehicle sent by a Motor Pool. It drives from near its garage back up the road toward the enemy spawn. */

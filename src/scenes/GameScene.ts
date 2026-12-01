@@ -23,10 +23,10 @@ import { TARGET_MODES } from '../sim/types';
 import { text } from '../ui/theme';
 
 const ABILITY_SOUND: Record<AbilityKind, SfxName> = {
-  boost: 'abBoost', blast: 'abBlast', snipe: 'abSnipe', freeze: 'abFreeze', overload: 'abOverload', skyburst: 'abBlast', rally: 'abRally', airdrop: 'abAirdrop', convoy: 'deploy',
+  boost: 'abBoost', blast: 'abBlast', snipe: 'abSnipe', freeze: 'abFreeze', overload: 'abOverload', skyburst: 'abBlast', rally: 'abRally', airdrop: 'abAirdrop', convoy: 'deploy', mend: 'heal', barrier: 'shieldUp',
 };
 const FIRE_SOUND: Record<string, SfxName> = {
-  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'flak', heli: 'heli', inferno: 'breacher', howitzer: 'mortar', pulse: 'tesla',
+  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'flak', heli: 'heli', inferno: 'breacher', howitzer: 'mortar', pulse: 'tesla', missile: 'rocket', sonic: 'cryo',
 };
 
 /** Range drawn for a tower type before it is built (aura radius for support). */
@@ -622,6 +622,9 @@ export class GameScene extends Phaser.Scene {
           fx.scorch(e.x, e.y, e.splash / 50);
           if (e.splash >= 70) fx.shake(0.003, 90);
           sfx.play('shell');
+        } else if (e.tower.type === 'missile') {
+          fx.blast(e.x, e.y, e.splash, 0xff6a3d);
+          sfx.play('rocketHit');
         } else if (e.tower.type === 'flak') {
           fx.blast(e.x, e.y, e.splash * 0.7, 0xffd27a);
           sfx.play('flakPop');
@@ -668,6 +671,7 @@ export class GameScene extends Phaser.Scene {
         if (e.crit) fx.floatText(e.x, e.y - 20, 'CRIT!', '#ffd34d', 14);
         break;
       case 'blast':
+        if (e.tower.type === 'sonic') { fx.cone(e.tower.x, e.tower.y, e.angle, e.range, e.spread, 0x9ae8ff); break; }
         if (e.tower.type === 'inferno') { fx.cone(e.tower.x, e.tower.y, e.angle, e.range, e.spread, 0xff6a2a); fx.sparks(e.tower.x + Math.cos(e.angle) * 40, e.tower.y + Math.sin(e.angle) * 40, 0xffb14a, 8); break; }
         fx.cone(e.tower.x, e.tower.y, e.angle, e.range, e.spread, 0xffc98a);
         fx.sparks(e.tower.x + Math.cos(e.angle) * 22, e.tower.y + Math.sin(e.angle) * 22, 0xffc98a, 6);
@@ -759,7 +763,7 @@ export class GameScene extends Phaser.Scene {
         const t = e.tower;
         sfx.play(ABILITY_SOUND[e.kind]);
         fx.floatText(t.x, t.y - 34, e.name.toUpperCase() + '!', '#ffd34d', 16);
-        const color = e.kind === 'freeze' ? 0x9fe6ff : e.kind === 'overload' ? 0x8c7bff : e.kind === 'rally' ? 0x5ec8ff : e.kind === 'airdrop' ? 0x7ee08a : 0xffb347;
+        const color = e.kind === 'freeze' ? 0x9fe6ff : e.kind === 'overload' ? 0x8c7bff : e.kind === 'rally' || e.kind === 'barrier' ? 0x5ec8ff : e.kind === 'airdrop' || e.kind === 'mend' ? 0x7ee08a : 0xffb347;
         if (e.kind === 'boost' || e.kind === 'airdrop' || e.kind === 'convoy') fx.ring(t.x, t.y, 44, color, 450);
         else fx.ring(t.x, t.y, e.radius, color, 550, 0.1);
         if (e.kind === 'blast' || e.kind === 'skyburst') { fx.explosion(t.x, t.y, 50, color); fx.shake(0.006, 200); }

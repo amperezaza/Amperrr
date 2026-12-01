@@ -30,15 +30,15 @@ export interface Meta {
 export const STARTER_TOWERS: TowerId[] = ['rifle'];
 /** Coin price of each locked tower. It can only be bought once you reach its rank. */
 export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
-  mortar: 500, flak: 600, marksman: 750, cryo: 750, depot: 1200, gatling: 1100, breacher: 1100, tesla: 1600, garage: 2000, relay: 1800, heli: 2500, railgun: 4000,
+  mortar: 500, flak: 600, marksman: 750, cryo: 750, depot: 1200, gatling: 1100, breacher: 1100, hospital: 1400, tesla: 1600, garage: 2000, relay: 1800, heli: 2500, railgun: 4000, missile: 5000, sonic: 5500,
 };
 /** Rank needed before a tower can be bought. */
 export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
-  mortar: 3, flak: 4, marksman: 5, cryo: 6, depot: 8, gatling: 9, breacher: 10, tesla: 12, garage: 14, relay: 16, heli: 18, railgun: 20,
+  mortar: 3, flak: 4, marksman: 5, cryo: 6, depot: 8, gatling: 9, breacher: 10, hospital: 11, tesla: 12, garage: 14, relay: 16, heli: 18, railgun: 20, missile: 24, sonic: 26,
 };
 /** Gem towers: bought with Gems (Nightmare only) once their rank is reached. */
-export const GEM_PRICES: Partial<Record<TowerId, number>> = { inferno: 40, howitzer: 70, pulse: 110 };
-export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 18, pulse: 22 };
+export const GEM_PRICES: Partial<Record<TowerId, number>> = { inferno: 40, howitzer: 70, aegisgen: 90, pulse: 110 };
+export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 18, aegisgen: 20, pulse: 22 };
 export const isGemTower = (id: TowerId): boolean => GEM_PRICES[id] !== undefined;
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;
@@ -60,10 +60,10 @@ export function perkRefund(perks: unknown): number {
   return n;
 }
 
-/** Coins for a finished match: per wave survived, more on harder modes, a win bonus and stars. */
+/** Coins for a finished match: per wave survived, a win bonus and stars. Easy pays very little; each harder mode pays much more, so harder modes are the best grind. */
 export const COIN_RULES = {
-  perWave: { recruit: 2, regular: 4, veteran: 6, hardcore: 8, endless: 6, nightmare: 10 } as Record<DifficultyId, number>,
-  win: { recruit: 40, regular: 100, veteran: 200, hardcore: 320, endless: 0, nightmare: 400 } as Record<DifficultyId, number>,
+  perWave: { recruit: 1, regular: 4, veteran: 8, hardcore: 13, endless: 9, nightmare: 18 } as Record<DifficultyId, number>,
+  win: { recruit: 10, regular: 100, veteran: 260, hardcore: 480, endless: 0, nightmare: 700 } as Record<DifficultyId, number>,
   perStar: 10,
   /** Online co-op pays a little more for playing together. */
   coopMul: 1.2,
@@ -95,8 +95,11 @@ export const rank = (): number => rankInfo(meta.xp).rank;
 /** Coins paid when reaching a rank. */
 export const rankReward = (r: number): number => 40 + 10 * r;
 
+/** XP multiplier per mode: Easy is a poor grind, the hardest modes the best. */
+export const XP_MUL: Record<DifficultyId, number> = { recruit: 0.4, regular: 1, veteran: 1.8, hardcore: 2.6, endless: 2, nightmare: 3.4 };
+
 export function xpFor(diff: DifficultyId, waves: number, won: boolean, online: boolean): number {
-  const mul = diff === 'nightmare' ? 2.4 : diff === 'hardcore' ? 2 : diff === 'veteran' || diff === 'endless' ? 1.6 : diff === 'regular' ? 1.25 : 1;
+  const mul = XP_MUL[diff];
   return Math.round((waves * 8 + (won ? 60 : 0)) * mul * (online ? 1.2 : 1));
 }
 

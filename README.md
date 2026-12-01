@@ -32,7 +32,7 @@ Two players on two devices defend one base together. It works two ways:
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
 - New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests 12 upgraded Rifles win Recruit on every map (they do not win Regular).
-- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Mortar (rank 3 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (6 / 750), Supply Depot (8 / 1,200), Gatling (9 / 1,100), Breacher (10 / 1,100), Tesla (12 / 1,600), Motor Pool (14 / 2,000), Command Relay (16 / 1,800), Chopper Pad (18 / 2,500), Railgun (20 / 4,000). A Recruit win pays about 110 coins and a Regular win about 230, plus coins for each new rank and daily quests, so the first new tower takes a few matches and the Railgun takes many. Saves from before keep the towers they already had.
+- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Mortar (rank 3 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (6 / 750), Supply Depot (8 / 1,200), Gatling (9 / 1,100), Breacher (10 / 1,100), Tesla (12 / 1,600), Motor Pool (14 / 2,000), Command Relay (16 / 1,800), Chopper Pad (18 / 2,500), Railgun (20 / 4,000). Rewards rise steeply with difficulty (see "Rewards by mode"), plus coins for each new rank and daily quests. Saves from before keep the towers they already had.
 - Perks are gone. Coins spent on perks were refunded once, at the old prices.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 
@@ -124,6 +124,37 @@ Skills come 40% less often on Recruit and 20% less often on Regular. The next-wa
 
 Bot check: the bot ignores warnings, so bosses are harder for it now. On Regular the counter-aware bot went from 2/9 wins to 1/9, and on average it lost about one wave earlier. Recruit is still 9/9 and Veteran is still 0/9. Players who interrupt skills should do better than the bot.
 
+## Rewards by mode (v2.1.0)
+
+Easy is for learning, not grinding. Each harder mode pays much more:
+
+| Mode | Coins per wave | Win bonus | XP multiplier | Gems |
+|---|---|---|---|---|
+| Easy | 1 | 10 | x0.4 | - |
+| Medium | 4 | 100 | x1 | - |
+| Hard | 8 | 260 | x1.8 | - |
+| Hardcore | 13 | 480 | x2.6 | - |
+| Endless | 9 | (no win) | x2 | - |
+| Nightmare | 18 | 700 | x3.4 | yes |
+
+A full Easy win (about 60 coins) now pays less than losing Medium at wave 10.
+
+## Tower categories (v2.1.0)
+
+The Armory and Loadout show towers in five tabs:
+
+- **Beginner** (ranks 1-6): Rifle, Mortar, Flak, Marksman, Cryo
+- **Intermediate** (ranks 8-12): Supply Depot, Gatling, Breacher, **Field Hospital**, Tesla
+- **Advanced** (ranks 14-20): Motor Pool, Command Relay, Chopper Pad, Railgun
+- **Expert** (ranks 24-26, coins): **Missile Battery** (rank 24, 5,000 coins), **Sonic Emitter** (rank 26, 5,500 coins)
+- **Hardcore (Gem)** (ranks 15-22, Gems): Inferno Projector, Siege Howitzer, **Aegis Generator**, Pulse Laser
+
+New towers in v2.1.0:
+- **Field Hospital** (rank 11, 1,400 coins; $200 in battle, limit 2): a dedicated healer. Heals towers nearby 10 HP/s (up to 62 HP/s), and its Fortification path makes them take up to 35% less damage. Ability **Emergency Surgery** heals every tower in range by 50% at once. The Command Relay still heals a little (3 HP/s), but it is mainly a buff tower.
+- **Aegis Generator** (rank 20, 90 Gems; $500 in battle, limit 2): puts a recharging energy shield (light-blue bar) on every tower nearby. Shields soak all damage, including boss rockets and percentage hits, before health. Paths: bigger shields, or faster recharge, wider range and stun immunity. Ability **Barrier Pulse** fills every shield in range to double.
+- **Missile Battery** (Expert): fires two guided missiles per salvo at air or ground, with splash. Paths add fire, extra missiles and bigger payloads, or detection, range, armor piercing and double fire rate. Ability **Salvo**.
+- **Sonic Emitter** (Expert): a wide cone that slows, knocks back and (with upgrades) disarms and stuns crowds. Low damage. Ability **Shockwave** blasts everything in range back down the road.
+
 ## Gem towers (v2.0.0)
 
 Three premium towers. Each needs a rank **and** Gems (coins can't buy them); buy them in the Armory (purple buttons). Each has an ability at tier 3.
@@ -138,7 +169,7 @@ They are strong late but slow to pay off: a Gem tower costs far more than a mid-
 
 ## Solo-tower check (v2.0.0)
 
-`tests/balance.test.ts` now checks that **no single tower type can carry Hard**: three Rifles plus only one other tower type (every tower, both paths, fully upgraded) always loses on Hard. With the current numbers the best such run gets to wave 11 of 30 (Mortar or Marksman); Gem towers get to wave 6 at most. Hard needs detection, anti-air and armor answers from different towers.
+`tests/balance.test.ts` checks that **no single tower type can carry any mode except Easy**: three Rifles plus only one other tower type (every tower, both paths, fully upgraded) always loses on Medium, Hard, Hardcore and Nightmare, and never clears the 30 campaign waves of Endless. Best such runs in v2.1.0: Medium wave 24 of 25 (Railgun, Targeting path), Hard 11, Hardcore 10, Nightmare 9, Endless 11. The new towers get to wave 10 at most on their own.
 
 ## Mortar (v1.9.1)
 
@@ -226,7 +257,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.0.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.1.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

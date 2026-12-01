@@ -88,7 +88,7 @@ export function encodeSnapshot(w: World, n: number, speedIndex: number, events: 
     g: w.wallets.map((x) => x.gold), kl: w.kills, tl: w.towersLost, te: w.wallets.map((x) => x.totalEarned), l: w.wallets[0].lives, w: w.wave, cs: w.canStartWave() ? 1 : 0, eb: w.earlyBonusNow(), st: w.status, sp: speedIndex,
     ws: w.waves.active.length,
     T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
-      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned, Math.ceil(t.abilityCd * 10), t.boost > 0 ? Math.ceil(t.boost * 10) : 0,
+      TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned, Math.ceil(t.abilityCd * 10), t.boost > 0 ? Math.ceil(t.boost * 10) : 0, Math.ceil(t.shield),
       ...(t.heli ? [ri(t.heli.x), ri(t.heli.y), ri(t.heli.gx), ri(t.heli.gy)] : [])]),
     E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), Math.round(e.shred * 100),
       (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0) | (e.cloak > 0 ? 32 : 0) | (e.haste > 0 ? 64 : 0) | (e.hidden ? 128 : 0) | (e.elite ? 256 : 0),
@@ -159,7 +159,7 @@ export class Mirror {
     const w = this.w, seen = new Set<number>();
     const towerAt = (w as unknown as { towerAt: Map<string, Tower> }).towerAt;
     for (const r of rows) {
-      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0, abilityCd = 0, boost = 0, hx, hy, hgx, hgy] = r;
+      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0, abilityCd = 0, boost = 0, shield = 0, hx, hy, hgx, hgy] = r;
       seen.add(id);
       let t = this.towerById(id);
       const type = TOWER_ORDER[ti];
@@ -170,14 +170,14 @@ export class Mirror {
           id, def, type, owner, tiers: [a, b], stats: computeStats(def, [a, b]), col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE, alive: true,
           hp, maxHp, cooldown: 0, retarget: 0, target: null, mode: def.defaultTargeting, invested, fresh: !!fresh, angle: angle / 100,
           kills, damageDealt: dmg, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0, empImmune: false, detects: false, interceptCd: 0, stunGuard: 0, earned, home: -1, deployCd: 0, abilityCd: 0, boost: 0, boostMul: 1, jam: 0,
-          heli: hx === undefined ? null : { x: hx, y: hy, gx: hgx, gy: hgy, heading: -Math.PI / 2 }, hex: 1,
+          heli: hx === undefined ? null : { x: hx, y: hy, gx: hgx, gy: hgy, heading: -Math.PI / 2 }, hex: 1, shield: 0, shieldCap: 0, shieldRegen: 0,
         };
         w.towers.push(t);
         towerAt.set(`${col},${row}`, t);
       }
       if (t.tiers[0] !== a || t.tiers[1] !== b) { t.tiers = [a, b] as Tiers; t.stats = computeStats(t.def, t.tiers); }
       t.owner = owner; t.hp = hp; t.maxHp = maxHp; t.mode = TARGET_MODES[mode] as TargetMode; t.angle = angle / 100;
-      t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh; t.earned = earned; t.abilityCd = abilityCd / 10; t.boost = boost / 10;
+      t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh; t.earned = earned; t.abilityCd = abilityCd / 10; t.boost = boost / 10; t.shield = shield;
       if (hit) t.lastHit = 0;
       if (t.heli && hx !== undefined) { this.goals.set(t.heli, { x: hx, y: hy }); t.heli.gx = hgx; t.heli.gy = hgy; }
     }

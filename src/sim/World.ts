@@ -211,7 +211,7 @@ export class World {
       angle: -Math.PI / 2, kills: 0, damageDealt: 0, stun: 0, spin: 0, lastHit: 99, buffDamage: 0, buffRate: 0, buffRange: 0, buffArmor: 0,
       empImmune: false, detects: stats.detect, interceptCd: 0, stunGuard: 0, earned: 0,
       home: def.kind === 'summon' ? this.roadPoint((col + 0.5) * TILE, (row + 0.5) * TILE, stats.range) : -1, deployCd: 1,
-      abilityCd: 0, boost: 0, boostMul: 1, jam: 0, heli: null, hex: 1,
+      abilityCd: 0, boost: 0, boostMul: 1, jam: 0, heli: null, hex: 1, shield: 0, shieldCap: 0, shieldRegen: 0,
     };
     if (def.kind === 'air') t.heli = this.newHeli(t);
     this.towers.push(t);
@@ -354,9 +354,19 @@ export class World {
       case 'convoy':
         for (let k = 0; k < Math.round(mul); k++) this.spawnUnit(t, t.home + k * 26);
         break;
+      case 'mend':
+      case 'barrier': {
+        const r2 = s.auraRadius ** 2;
+        for (const o of this.towers) {
+          if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 > r2) continue;
+          if (a.kind === 'mend') o.hp = Math.min(o.maxHp, o.hp + o.maxHp * mul);
+          else o.shield = Math.max(o.shield, s.auraShield * mul);
+        }
+        break;
+      }
     }
     t.abilityCd = a.cooldown;
-    this.events.push({ type: 'ability', tower: t, name: a.name, kind: a.kind, radius: a.kind === 'rally' ? s.auraRadius : range, points });
+    this.events.push({ type: 'ability', tower: t, name: a.name, kind: a.kind, radius: a.kind === 'rally' || a.kind === 'mend' || a.kind === 'barrier' ? s.auraRadius : range, points });
     return true;
   }
 
@@ -814,6 +824,13 @@ export class World {
     dmg += pct * t.maxHp;
     if (dmg <= 0) return;
     dmg *= 1 - Math.min(0.6, t.stats.armor + t.buffArmor);
+    if (t.shield > 0) {
+      const soak = Math.min(t.shield, dmg);
+      t.shield -= soak;
+      dmg -= soak;
+      t.lastHit = 0;
+      if (dmg <= 0.01) return;
+    }
     this.towerDamageBy[src] = (this.towerDamageBy[src] ?? 0) + Math.min(dmg, t.hp);
     t.hp -= dmg;
     t.lastHit = 0;
@@ -853,6 +870,8 @@ export class World {
       t.empImmune = false;
       t.detects = t.stats.detect;
       t.hex = 1;
+      t.shieldCap = 0;
+      t.shieldRegen = 0;
       if (t.stats.selfRepair > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + t.stats.selfRepair * dt);
     }
     for (const r of this.towers) {
@@ -869,7 +888,14 @@ export class World {
         if (a.auraArmor > t.buffArmor) t.buffArmor = a.auraArmor;
         if (a.auraEmpImmune) t.empImmune = true;
         if (a.auraRepair > 0 && t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + a.auraRepair * dt);
+        if (a.auraShield > t.shieldCap) t.shieldCap = a.auraShield;
+        if (a.auraShieldRegen > t.shieldRegen) t.shieldRegen = a.auraShieldRegen;
       }
+    }
+    // Aegis shields recharge up to their size; a Barrier Pulse can overfill them, which drains back slowly.
+    for (const t of this.towers) {
+      if (t.shield < t.shieldCap) t.shield = Math.min(t.shieldCap, t.shield + t.shieldRegen * dt);
+      else if (t.shield > t.shieldCap) t.shield = Math.max(t.shieldCap, t.shield - Math.max(5, t.shieldCap * 0.05) * dt);
     }
     // Hexers weaken towers around them.
     for (const e of this.enemies) {

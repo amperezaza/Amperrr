@@ -127,6 +127,22 @@ function buildTurret(type: TowerId, color: number, accent: number): THREE.Group 
       g.add(mesh(cyl(0.2, 0.26, 0.24, 8), mat(color), 0, 0.12, 0), barrel(0.5, 0.05, 0x23262b, 0.1, 0.3));
       g.add(mesh(sphere(0.13), new THREE.MeshLambertMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.7 }), 0, 0.34, 0));
       break;
+    case 'hospital':
+      g.add(mesh(box(0.5, 0.26, 0.42), mat(0xe8e8e8), 0, 0.13, 0));
+      g.add(mesh(box(0.3, 0.03, 0.08), mat(accent), 0, 0.28, 0), mesh(box(0.08, 0.03, 0.3), mat(accent), 0, 0.28, 0));
+      break;
+    case 'aegisgen':
+      g.add(mesh(cyl(0.22, 0.28, 0.24, 10), mat(color), 0, 0.12, 0), mesh(cyl(0.04, 0.04, 0.3, 6), mat(0x3a3f46), 0, 0.4, 0));
+      g.add(mesh(sphere(0.15), new THREE.MeshLambertMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 }), 0, 0.62, 0));
+      break;
+    case 'missile':
+      g.add(mesh(box(0.42, 0.22, 0.4), mat(color), 0, 0.11, 0));
+      for (const z of [-0.1, 0.1]) for (const y of [0.28, 0.4]) g.add(barrel(0.3, 0.05, 0x3a3f46, 0.05, y, z));
+      break;
+    case 'sonic':
+      g.add(mesh(cyl(0.2, 0.24, 0.22, 10), mat(color), 0, 0.11, 0));
+      { const dish = mesh(cyl(0.2, 0.06, 0.12, 14), mat(accent), 0.18, 0.3, 0); dish.rotation.z = Math.PI / 2; g.add(dish); }
+      break;
     case 'depot':
       g.add(mesh(box(0.28, 0.24, 0.28), mat(0x6b5a34), -0.14, 0.12, -0.14), mesh(box(0.28, 0.24, 0.28), mat(0x6b5a34), 0.14, 0.12, -0.14));
       g.add(mesh(box(0.3, 0.26, 0.28), mat(0x7a6a40), 0, 0.13, 0.16), mesh(cyl(0.08, 0.08, 0.04, 10), mat(accent), 0, 0.28, 0.16));
