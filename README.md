@@ -56,7 +56,7 @@ In bot tests the timer didn't change results (Recruit 9/9 wins either way, Regul
 
 Only towers whose role suits a big moment have an ability, unlocked when either path reaches tier 3. Select the tower and press the ability button (or **R**). Each has a cooldown, a gold ring shows it is ready, and it gets stronger at tier 4.
 
-Mortar **Barrage** (4x rate, 3s) • Marksman **Called Shot** (6x on the strongest) • Cryo **Flash Freeze** (freezes everything in range) • Tesla **Overload** (lightning on everything in range, 1s stun) • Relay **Rally** (+50% rate and 30% heal in the aura) • Motor Pool **Convoy** (2 extra units now). Rifle, Gatling, Breacher, Flak, Railgun and Supply Depot have none.
+Mortar **Barrage** (3x rate, 3s) • Marksman **Called Shot** (6x on the strongest) • Cryo **Flash Freeze** (freezes everything in range) • Tesla **Overload** (lightning on everything in range, 1s stun) • Relay **Rally** (+50% rate and 30% heal in the aura) • Motor Pool **Convoy** (2 extra units now). Rifle, Gatling, Breacher, Flak, Railgun and Supply Depot have none.
 
 ## Upgrade menu
 
@@ -123,6 +123,10 @@ Every boss and mini-boss has its own skills on a cooldown. Before a skill fires,
 Skills come 40% less often on Recruit and 20% less often on Regular. The next-wave panel lists each boss's skills. In co-op the host runs the skills and the guest sees the same warnings.
 
 Bot check: the bot ignores warnings, so bosses are harder for it now. On Regular the counter-aware bot went from 2/9 wins to 1/9, and on average it lost about one wave earlier. Recruit is still 9/9 and Veteran is still 0/9. Players who interrupt skills should do better than the bot.
+
+## Mortar (v1.9.1)
+
+The Mortar is now a slow, heavy gun: one shell every 1.7 seconds (was 1.25) for 40 damage (was 26) in a slightly wider blast. HE Shells give +28 damage instead of a fire-rate boost, Fire Mission gives +50% fire rate and +20 damage (was double rate), and Barrage is 3x for 3s (was 4x). A fully upgraded Artillery Mortar fires about half as often as before.
 
 ## Nightmare
 
@@ -200,13 +204,13 @@ Veteran adds elite squads to every wave (new enemy types and tower attackers, no
 
 ## Balance testing
 
-`npm test` includes simulated players (`tests/bot.ts`). All tower and unit damage runs through one dial, `TOWER_COMBAT.damageMul` in `src/config/game.ts` (now 0.85, a 15% cut). Current results with the counter-aware bot (3 builds x 3 maps): Recruit 9 of 9 wins over 20 waves, and 12 upgraded Rifles alone still win Recruit on every map; Regular 0 of 9 wins over 25 waves (best run reaches wave 24, most fall between 10 and 16); Veteran 0 of 9. The bot ignores boss warnings and plays greedily, so a person should do better. No single tower type and no two-tower combination wins every map. Run `EXPLORE=1 npx vitest run tests/explore.test.ts --reporter=verbose` for per-strategy tables.
+`npm test` includes simulated players (`tests/bot.ts`). All tower and unit damage runs through one dial, `TOWER_COMBAT.damageMul` in `src/config/game.ts` (now 0.85, a 15% cut). Current results with the counter-aware bot (3 builds x 3 maps): Recruit 9 of 9 wins over 20 waves, and 12 upgraded Rifles alone still win Recruit on every map; Regular 0 of 9 wins over 25 waves (best run reaches wave 19 after the v1.9.1 Mortar slowdown, most fall between 10 and 16); Veteran 0 of 9. The bot ignores boss warnings and plays greedily, so a person should do better. No single tower type and no two-tower combination wins every map. Run `EXPLORE=1 npx vitest run tests/explore.test.ts --reporter=verbose` for per-strategy tables.
 
 Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pass (snow).
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v1.9.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v1.9.1 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

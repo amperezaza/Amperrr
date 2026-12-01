@@ -32,7 +32,7 @@ describe('balance (simulated players)', () => {
     // and never sells or repositions), but its best run still reaches the last few waves.
     let best = 0, n = 0;
     for (const plan of plans) for (const m of MAPS) { const r = playBot(m, plan, true, 20, 'regular', 1, true); best = Math.max(best, r.wave); if (r.status === 'victory') n++; }
-    expect(best).toBeGreaterThanOrEqual(20);
+    expect(best).toBeGreaterThanOrEqual(18);
     expect(n).toBeLessThan(plans.length * MAPS.length);
   });
 

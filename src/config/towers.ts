@@ -197,11 +197,11 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   mortar: {
     id: 'mortar', name: 'Mortar Pit', role: 'Splash damage', strong: 'Groups of ground units', weak: 'Air, fast units, slow shells',
     kind: 'projectile', color: 0x5d6b45, accent: 0xff9a4d, cost: 100, projectileSpeed: 360, defaultTargeting: 'first', limit: 6,
-    base: { hp: 120, damage: 26, range: 150, fireRate: 0.8, splash: 55, damageType: 'explosive' },
+    base: { hp: 120, damage: 40, range: 150, fireRate: 0.6, splash: 60, damageType: 'explosive' },
     paths: [
       { name: 'Heavy Shells', blurb: 'Bigger booms', tiers: [
         up('Bigger Charge', 70, '+12 damage, +10 splash radius.', { add: { damage: 12, splash: 10 } }),
-        up('HE Shells', 130, '+20 damage, fires 15% faster.', { add: { damage: 20 }, mul: { fireRate: 1.15 } }),
+        up('HE Shells', 130, '+28 damage.', { add: { damage: 28 } }),
         up('Cluster Shells', 380, 'Fires 3 shells per volley.', { add: { multishot: 2 } }),
         up('Earthshaker', 850, '+60% damage, 35% chance to stun.', { mul: { damage: 1.6 }, add: { stunChance: 0.35, stunDuration: 0.8 } }),
       ] },
@@ -209,7 +209,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
         up('Range Tables', 60, '+40 range, +6 damage.', { add: { range: 40, damage: 6 } }),
         up('Airburst Fuze', 135, 'Shells can hit flying enemies (60% damage to them). +6 damage.', { set: { hitsAir: true }, add: { damage: 6, airBonus: -0.4 } }),
         up('Shrapnel', 300, 'Each hit strips 20% armor (up to 60%).', { add: { shred: 0.2, shredMax: 0.6 } }),
-        up('Fire Mission', 800, 'Fires twice as fast, +40 range.', { mul: { fireRate: 2 }, add: { range: 40 } }),
+        up('Fire Mission', 800, 'Fires 50% faster, +40 range, +20 damage.', { mul: { fireRate: 1.5 }, add: { range: 40, damage: 20 } }),
       ] },
     ],
   },

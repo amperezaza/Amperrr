@@ -34,7 +34,7 @@ export interface AbilityDef {
  * and the Supply Depot have none.
  */
 export const ABILITIES: Partial<Record<TowerId, AbilityDef>> = {
-  mortar: { name: 'Barrage', desc: 'Fires four times as fast for 3s.', kind: 'boost', cooldown: 40, duration: 3, power: 4, top: 1.25 },
+  mortar: { name: 'Barrage', desc: 'Fires three times as fast for 3s.', kind: 'boost', cooldown: 40, duration: 3, power: 3, top: 1.25 },
   marksman: { name: 'Called Shot', desc: 'A 6x shot on the strongest enemy in range.', kind: 'snipe', cooldown: 25, power: 6, top: 1.5 },
   cryo: { name: 'Flash Freeze', desc: 'Freezes every enemy in range for 2.5s (bosses less).', kind: 'freeze', cooldown: 40, duration: 2.5, power: 1, top: 1.4 },
   tesla: { name: 'Overload', desc: 'Lightning hits every enemy in range for 3x damage and stuns them for 1s.', kind: 'overload', cooldown: 35, duration: 1, power: 3, top: 1.5 },
