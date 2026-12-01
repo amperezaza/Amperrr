@@ -1,4 +1,4 @@
-import type { DifficultyId } from '../config/game';
+import { DIFFICULTIES, type DifficultyId } from '../config/game';
 import { ENEMIES, type EnemyId } from '../config/enemies';
 import { TOWERS, TOWER_ORDER, type TowerId } from '../config/towers';
 
@@ -56,8 +56,8 @@ export function perkRefund(perks: unknown): number {
 
 /** Coins for a finished match: per wave survived, more on harder modes, a win bonus and stars. */
 export const COIN_RULES = {
-  perWave: { recruit: 2, regular: 4, veteran: 6 } as Record<DifficultyId, number>,
-  win: { recruit: 40, regular: 100, veteran: 200 } as Record<DifficultyId, number>,
+  perWave: { recruit: 2, regular: 4, veteran: 6, hardcore: 8, endless: 6 } as Record<DifficultyId, number>,
+  win: { recruit: 40, regular: 100, veteran: 200, hardcore: 320, endless: 0 } as Record<DifficultyId, number>,
   perStar: 10,
   /** Online co-op pays a little more for playing together. */
   coopMul: 1.2,
@@ -83,7 +83,7 @@ export const rank = (): number => rankInfo(meta.xp).rank;
 export const rankReward = (r: number): number => 40 + 10 * r;
 
 export function xpFor(diff: DifficultyId, waves: number, won: boolean, online: boolean): number {
-  const mul = diff === 'veteran' ? 1.6 : diff === 'regular' ? 1.25 : 1;
+  const mul = diff === 'hardcore' ? 2 : diff === 'veteran' || diff === 'endless' ? 1.6 : diff === 'regular' ? 1.25 : 1;
   return Math.round((waves * 8 + (won ? 60 : 0)) * mul * (online ? 1.2 : 1));
 }
 
@@ -290,7 +290,7 @@ export function importSave(code: string): boolean {
   return true;
 }
 
-/** Veteran opens at a rank; the others are always open. */
-export function modeOpen(id: DifficultyId): boolean { return id !== 'veteran' || rank() >= VETERAN_RANK; }
-/** The saved difficulty if it is open, otherwise Regular. */
-export function openDifficulty(id: string): DifficultyId { return (id === 'recruit' || id === 'regular' || (id === 'veteran' && modeOpen('veteran'))) ? id as DifficultyId : 'regular'; }
+/** Hard, Hardcore and Endless open at a rank; Easy and Medium are always open. */
+export function modeOpen(id: DifficultyId): boolean { return rank() >= (DIFFICULTIES[id]?.rank ?? 1); }
+/** The saved difficulty if it exists and is open, otherwise Medium. */
+export function openDifficulty(id: string): DifficultyId { return id in DIFFICULTIES && modeOpen(id as DifficultyId) ? id as DifficultyId : 'regular'; }

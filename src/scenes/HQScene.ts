@@ -1,7 +1,8 @@
+import { DIFFICULTIES, DIFFICULTY_ORDER } from '../config/game';
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/game';
 import { TOWERS, TOWER_ORDER } from '../config/towers';
-import { EXTRA_SLOT_RANK, meta, questText, rankInfo, rankReward, refreshQuests, TOWER_RANKS, VETERAN_RANK } from '../core/meta';
+import { EXTRA_SLOT_RANK, meta, questText, rankInfo, rankReward, refreshQuests, TOWER_RANKS } from '../core/meta';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
 
@@ -28,7 +29,7 @@ export class HQScene extends Phaser.Scene {
     for (let r = info.rank + 1; r <= Math.min(30, info.rank + 12) && rewards.length < 8; r++) {
       const parts = [`${rankReward(r)} coins`];
       for (const id of TOWER_ORDER) if (TOWER_RANKS[id] === r && !meta.unlocked.includes(id)) parts.push(`${TOWERS[id].name} for sale`);
-      if (r === VETERAN_RANK) parts.push('Veteran mode');
+      for (const d of DIFFICULTY_ORDER) if (DIFFICULTIES[d].rank === r) parts.push(`${DIFFICULTIES[d].name} mode`);
       if (r === EXTRA_SLOT_RANK) parts.push('6th loadout slot');
       rewards.push([r, parts.join(', ')]);
     }

@@ -363,12 +363,12 @@ export class UIScene extends Phaser.Scene {
     } else {
       this.infoBody.setY(INFO_Y + 22);
       const n = w.wave + 1;
-      if (n > w.totalWaves) {
+      if (n > w.totalWaves && !w.endless) {
         this.infoTitle.setText('Final wave!');
         this.infoBody.setText(['Destroy every enemy on the field to win.', '', `${w.enemies.length} enemies remaining`].join('\n'));
       } else {
         // No preview of what is coming: you find out when the wave arrives.
-        this.infoTitle.setText(`Next: wave ${n}/${w.totalWaves}`);
+        this.infoTitle.setText(w.endless ? `Next: wave ${n} (Endless)` : `Next: wave ${n}/${w.totalWaves}`);
         this.infoBody.setText([w.wave === 0 ? 'Pick a tower and place it near the road,\nthen press Start Wave (Space).' : 'Unknown enemies incoming. Be ready for anything.'].join('\n'));
       }
     }
@@ -387,7 +387,7 @@ export class UIScene extends Phaser.Scene {
       this.livesText.setText(`${lives}`).setColor(lives <= 5 ? COLORS.bad : COLORS.text);
       if (l.lives >= 0) this.tweens.add({ targets: this.livesText, scale: 1.3, duration: 90, yoyo: true });
     }
-    if (wave !== l.wave) this.waveText.setText(`${Math.min(wave, w.totalWaves)}/${w.totalWaves}`);
+    if (wave !== l.wave) this.waveText.setText(w.endless ? `${wave}/∞` : `${Math.min(wave, w.totalWaves)}/${w.totalWaves}`);
     const timer = w.waveTimer >= 0 ? Math.ceil(w.waveTimer) : -1;
     if (canStart !== l.canStart || wave !== l.wave || (enemies > 0) !== (l.enemies > 0) || timer !== this.lastTimer) {
       if (timer !== this.lastTimer && timer >= 1 && timer <= 3) sfx.play('tick');
@@ -399,7 +399,7 @@ export class UIScene extends Phaser.Scene {
         if (timer >= 0) this.waveBtn.setLabel(bonus > 0 ? `Skip ${timer}s  +$${bonus}` : `Skip  ${timer}s`);
         else this.waveBtn.setLabel(bonus > 0 ? `Next Wave +$${bonus}` : `Start Wave ${wave + 1}`);
       } else if (timer >= 0) this.waveBtn.setLabel(`Next wave in ${timer}s`);
-      else this.waveBtn.setLabel(wave >= w.totalWaves ? 'Final wave' : 'Wave incoming');
+      else this.waveBtn.setLabel(wave >= w.totalWaves && !w.endless ? 'Final wave' : 'Wave incoming');
       this.waveBtn.setEnabled(canStart).setActiveState(canStart && enemies === 0);
     }
     if (wave !== l.wave && !this.session.selected && !this.session.buildType) this.refreshInfo();

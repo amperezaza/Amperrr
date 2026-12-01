@@ -4,7 +4,7 @@ import { ENEMIES } from '../config/enemies';
 import { DIFFICULTIES, DIFFICULTY_ORDER, GAME_HEIGHT, GAME_WIDTH, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
 import { getProgress, saveSettings, settings } from '../core/storage';
-import { loadout, meta, modeOpen, openDifficulty, rankInfo, refreshQuests, VETERAN_RANK } from '../core/meta';
+import { loadout, meta, modeOpen, openDifficulty, rankInfo, refreshQuests } from '../core/meta';
 import { Button } from '../ui/Button';
 import { VERSION_LABEL } from '../version';
 import { COLORS, panel, text } from '../ui/theme';
@@ -70,8 +70,9 @@ export class MenuScene extends Phaser.Scene {
     this.page.add(text(this, GAME_WIDTH / 2, diffY - 34, 'Difficulty', 16, COLORS.muted).setOrigin(0.5));
     const diffBtns = DIFFICULTY_ORDER.map((id, i) => {
       const open = modeOpen(id);
-      const b = new Button(this, GAME_WIDTH / 2 + (i - 1) * 170, diffY, open ? DIFFICULTIES[id].name : `${DIFFICULTIES[id].name} (rank ${VETERAN_RANK})`, () => { settings.difficulty = id; saveSettings(); this.showMaps(); },
-        { width: 156, height: 42, fontSize: open ? 18 : 14, color: id === 'veteran' ? 0x7a3c46 : id === 'recruit' ? 0x3c7a4a : 0x3d4a78 });
+      const d = DIFFICULTIES[id];
+      const b = new Button(this, GAME_WIDTH / 2 + (i - (DIFFICULTY_ORDER.length - 1) / 2) * 156 + (id === 'endless' ? 16 : 0), diffY, open ? d.name : `${d.name} (rank ${d.rank})`, () => { settings.difficulty = id; saveSettings(); this.showMaps(); },
+        { width: 144, height: 42, fontSize: open ? 18 : 13, color: d.color });
       b.setActiveState(openDifficulty(settings.difficulty) === id);
       b.setEnabled(open);
       return b;

@@ -31,7 +31,7 @@ export class StatsScene extends Phaser.Scene {
       ['Enemies defeated', fmt(st.kills)],
       ['Bosses defeated', `${st.bosses}`],
       ['Coins earned', fmt(meta.earned)],
-      ...DIFFICULTY_ORDER.map((d): [string, string] => [`Best wave, ${DIFFICULTIES[d].name}`, st.best[d] ? `${st.best[d]} / ${DIFFICULTIES[d].waves}` : '-']),
+      ...DIFFICULTY_ORDER.map((d): [string, string] => [`Best wave, ${DIFFICULTIES[d].name}`, st.best[d] ? (DIFFICULTIES[d].endless ? `${st.best[d]}` : `${st.best[d]} / ${DIFFICULTIES[d].waves}`) : '-']),
     ];
     rows.forEach(([k, v], i) => {
       text(this, 90, 172 + i * 34, k, 15, COLORS.muted);

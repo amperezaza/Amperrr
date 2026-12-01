@@ -67,6 +67,25 @@ export const WAVES: WaveDef[] = [
   w([g('juggernaut', 1, 1, 0, 1.5), g('warlord', 1, 1, 10, 1.3), g('walker', 2, 8, 20, 1.3), m(['elite'], 'bulwark', 8, 1, 4), m(['elite', 'hidden'], 'ghost', 10, 0.6, 8), m(['elite', 'shielded'], 'gunship', 6, 1.4, 12)], 'Iron Tide', 'Final wave. Every boss and every elite. Hold the line.'),
 ];
 
+/**
+ * Endless mode, wave n (after the 30-wave campaign): the late-game waves 21-30 come round again,
+ * with health still climbing by wave number and more elite, shielded and armored squads as it goes on.
+ */
+export function endlessWave(n: number): WaveDef {
+  const base = WAVES[20 + ((n - 31) % 10 + 10) % 10];
+  const extra = n - 30;
+  const groups = base.groups.map((grp, i) => {
+    if (ENEMIES[grp.enemy].boss || ENEMIES[grp.enemy].miniBoss) return { ...grp };
+    const mods = new Set(grp.mods ?? []);
+    if (extra >= 5 && i % 2 === 0) mods.add('elite');
+    if (extra >= 10 && i % 3 === 1) mods.add('shielded');
+    if (extra >= 15) mods.add('armored');
+    if (extra >= 20 && i % 2 === 1) mods.add('hidden');
+    return { ...grp, count: Math.round(grp.count * (1 + Math.min(1, extra * 0.03))), mods: [...mods] };
+  });
+  return { title: `Endless ${n}: ${base.title ?? ''}`.trim(), groups };
+}
+
 /** The waves a mode plays: the first `count` of the campaign. */
 export function campaign(count: number): WaveDef[] { return WAVES.slice(0, count); }
 

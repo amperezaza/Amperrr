@@ -18,13 +18,15 @@ export class GameOverScene extends Phaser.Scene {
   create(): void {
     sfx.setMusic('menu');
     const r = this.r, cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
-    const stars = starsFor(r.won, r.lives, r.startLives);
+    const endless = !!DIFFICULTIES[r.difficulty].endless;
+    // Endless has no win: stars for reaching waves 30, 40 and 50.
+    const stars = endless ? (r.wave >= 50 ? 3 : r.wave >= 40 ? 2 : r.wave >= 30 ? 1 : 0) : starsFor(r.won, r.lives, r.startLives);
     if (!r.online) recordResult(r.mapId, r.difficulty, r.won, r.wave, stars);
     const rw = recordMatch({ difficulty: r.difficulty, won: r.won, waves: r.wave, stars, online: !!r.online, kills: r.kills, killsBy: r.killsBy ?? {}, builtBy: r.builtBy ?? {}, damageBy: r.damageBy ?? {} });
 
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.72).setOrigin(0).setInteractive();
     panel(this, cx - 260, cy - 280, 520, 616);
-    const title = text(this, cx, cy - 175, r.won ? 'Mission Complete' : 'Base Overrun', 46, r.won ? COLORS.gold : COLORS.bad, { fontStyle: 'bold' }).setOrigin(0.5);
+    const title = text(this, cx, cy - 175, endless ? `Endless: wave ${r.wave}` : r.won ? 'Mission Complete' : 'Base Overrun', 46, r.won || endless ? COLORS.gold : COLORS.bad, { fontStyle: 'bold' }).setOrigin(0.5);
     title.setScale(0.6);
     this.tweens.add({ targets: title, scale: 1, duration: 400, ease: 'Back.Out' });
 
@@ -33,7 +35,7 @@ export class GameOverScene extends Phaser.Scene {
       this.tweens.add({ targets: s, scale: 1.1, duration: 300, delay: 300 + i * 180, ease: 'Back.Out' });
     }
     const lines = [
-      `Waves survived   ${r.wave} / ${r.total}`,
+      endless ? `Waves survived   ${r.wave}` : `Waves survived   ${r.wave} / ${r.total}`,
       `Lives left           ${r.lives}`,
       `Enemies defeated  ${r.kills}`,
       `Towers lost         ${r.towersLost}`,

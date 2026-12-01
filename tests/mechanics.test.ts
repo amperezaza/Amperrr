@@ -342,6 +342,24 @@ describe('shields, enrage and mode length', () => {
   });
 });
 
+describe('modes: Easy, Medium, Hard, Hardcore and Endless', () => {
+  it('Hardcore is 30 waves with 8 lives and tougher enemies than Hard', () => {
+    const hc = new World(map, { difficulty: 'hardcore' }), hard = new World(map, { difficulty: 'veteran' });
+    expect(hc.totalWaves).toBe(30);
+    expect(hc.economy.lives).toBe(8);
+    expect(hc.difficulty.enemyHp).toBeGreaterThan(hard.difficulty.enemyHp);
+  });
+  it('Endless keeps adding waves past 30 and never runs out', () => {
+    const w = new World(map, { difficulty: 'endless' });
+    expect(w.endless).toBe(true);
+    for (let i = 0; i < 40; i++) { (w.waves as unknown as { started: number }).started = i; (w as unknown as { extendEndless(): void }).extendEndless(); }
+    expect(w.totalWaves).toBeGreaterThanOrEqual(41);
+    const late = w.waves.waves[39];
+    expect(late.title).toContain('Endless 40');
+    expect(late.groups.some((g) => g.mods?.includes('elite'))).toBe(true);
+  });
+});
+
 describe('wave trait mods (hidden, armored, shielded, elite)', () => {
   const spawnWith = (mods: EnemyMod[], id: EnemyId = 'trooper') => {
     const w = new World(map, { difficulty: 'regular', waves: [{ groups: [{ enemy: id, count: 1, interval: 1, delay: 0, mods }] }] });

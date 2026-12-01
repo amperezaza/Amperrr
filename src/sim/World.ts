@@ -3,7 +3,7 @@ import { ABILITIES, ABILITY_TIER } from '../config/abilities';
 import { ENEMIES, type BossSkill, type EnemyAttack, type EnemyId, type EnemyMod } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
-import { campaign, type WaveDef } from '../config/waves';
+import { campaign, endlessWave, type WaveDef } from '../config/waves';
 import { canTarget, inRange, mitigate, pickTarget, slowFactor, type TargetFilter } from './combat';
 import { Economy } from './economy';
 import { Path, type Point } from './path';
@@ -82,6 +82,7 @@ export class World {
     this.towerHpMul = TOWER_COMBAT.towerHpMul;
     this.waves = new WaveScheduler(wavesFor(opts.waves ?? campaign(this.difficulty.waves), this.difficulty));
     this.rng = createRng(opts.seed ?? 1);
+    this.extendEndless();
     this.autoWaves = !!opts.autoWaves;
     for (const [c, r] of map.blocked) this.blocked.add(`${c},${r}`);
   }
@@ -101,6 +102,16 @@ export class World {
 
   get wave(): number { return this.waves.started; }
   get totalWaves(): number { return this.waves.total; }
+  /** Endless mode: the wave list never runs out. */
+  get endless(): boolean { return !!this.difficulty.endless; }
+  /** Endless: keeps two waves queued past the current one. */
+  private extendEndless(): void {
+    if (!this.difficulty.endless) return;
+    while (this.waves.waves.length < this.waves.started + 2) {
+      const n = this.waves.waves.length + 1;
+      this.waves.waves.push(...wavesFor([endlessWave(n)], this.difficulty));
+    }
+  }
   get startLives(): number { return this.difficulty.lives; }
 
   isBuildable(col: number, row: number): boolean {
@@ -351,6 +362,7 @@ export class World {
     const early = this.earlyBonusNow();
     const w = this.waves.start(this.autoWaves);
     if (!w) return false;
+    this.extendEndless();
     if (early > 0) this.payAll(early);
     this.beginWave(w.wave);
     this.events.push({ type: 'waveStart', wave: w.wave, early, title: this.waves.waves[w.wave - 1].title });
@@ -420,6 +432,7 @@ export class World {
     if (this.waveTimer > 0) return;
     const w = this.waves.start(true);
     if (!w) { this.waveTimer = -1; return; }
+    this.extendEndless();
     this.beginWave(w.wave);
     this.events.push({ type: 'waveStart', wave: w.wave, early: 0, title: this.waves.waves[w.wave - 1].title });
   }

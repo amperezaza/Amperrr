@@ -10,7 +10,9 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 - Start each wave with Space. Calling the next wave while enemies are still on the field earns bonus cash.
 - F changes game speed (1x or 2x; 2x is the fastest). Esc or P pauses.
 - **Tutorial:** a brand-new player's first match is guided step by step (pick the Rifle, build on the glowing tile, start the wave, select the tower, buy an upgrade). Skip ends it; **Tutorial** on the main menu replays it on Dustline Outpost (Recruit).
-- Modes: **Recruit** is 20 waves and towers can't be destroyed; **Regular** is 25 waves; **Veteran** is 30 waves with elite squads, harder hits and 10 lives.
+- Modes: **Easy** is 20 waves and towers can't be destroyed; **Medium** is 25 waves; **Hard** (rank 5) is 30 waves with elite squads, harder hits and 10 lives; **Hardcore** (rank 10) is 30 waves with elite squads, 8 lives, 20% more enemy health, harder hits and less cash.
+- **Endless** (rank 8): Hard rules, but after wave 30 the late-game waves come round again with health still climbing and more elite, shielded, armored and hidden squads. Your best wave is saved; stars for reaching waves 30, 40 and 50.
+- Older saves: Recruit, Regular and Veteran progress shows up as Easy, Medium and Hard (the save ids are unchanged; tests and code still call them recruit, regular and veteran).
 
 ## Online co-op
 
@@ -39,7 +41,7 @@ Two players on two devices defend one base together. It works two ways:
 
 ## Rank, loadout and daily quests
 
-- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins and puts new towers up for sale (see above). XP to the next rank is 120 + 60 per rank. **Veteran opens at rank 5.**
+- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins and puts new towers up for sale (see above). XP to the next rank is 120 + 60 per rank. **Hard opens at rank 5, Endless at 8 and Hardcore at 10.**
 - **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 12 adds a 6th slot.
 - **Daily quests:** three a day, the same all day and new at your local midnight. They count solo and co-op matches, and pay coins and XP. See them on **HQ: Rank & Quests**.
 
@@ -174,7 +176,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v1.7.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v1.8.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 
