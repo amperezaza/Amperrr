@@ -32,7 +32,7 @@ Two players on two devices defend one base together. It works two ways:
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
 - New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests 12 upgraded Rifles win Recruit on every map (they do not win Regular).
-- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Mortar (rank 3 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (6 / 750), Supply Depot (8 / 1,200), Gatling (9 / 1,100), Breacher (10 / 1,100), Tesla (12 / 1,600), Motor Pool (14 / 2,000), Command Relay (16 / 1,800), Chopper Pad (18 / 2,500), Railgun (20 / 4,000). Rewards rise steeply with difficulty (see "Rewards by mode"), plus coins for each new rank and daily quests. Saves from before keep the towers they already had.
+- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Unlock ranks are spaced by power, not evenly (v2.2.0): Mortar (rank 2 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (7 / 750), Breacher (8 / 1,100), Supply Depot (9 / 1,200), Gatling (11 / 1,100), Tesla (13 / 1,600), Field Hospital (14 / 1,400), Motor Pool (16 / 2,000), Command Relay (17 / 1,800), Chopper Pad (21 / 2,500), Railgun (23 / 4,000), Missile Battery (26 / 5,000), Sonic Emitter (28 / 5,500). Gem towers: Inferno (15 / 40 gems), Howitzer (19 / 70), Aegis Generator (20 / 90), Pulse Laser (25 / 110). The early towers come quickly, then the gaps grow. Rewards rise steeply with difficulty (see "Rewards by mode"), plus coins for each new rank and daily quests. Saves from before keep the towers they already had.
 - Perks are gone. Coins spent on perks were refunded once, at the old prices.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 
@@ -124,6 +124,22 @@ Skills come 40% less often on Recruit and 20% less often on Regular. The next-wa
 
 Bot check: the bot ignores warnings, so bosses are harder for it now. On Regular the counter-aware bot went from 2/9 wins to 1/9, and on average it lost about one wave earlier. Recruit is still 9/9 and Veteran is still 0/9. Players who interrupt skills should do better than the bot.
 
+## How the balance is checked (v2.2.0)
+
+Methods taken from tower defense design write-ups (Goal Defense's turret/creep formulas, the Crush Link TD balance spreadsheets, and Defender's Quest's design notes), applied in `tests/audit.test.ts` (run `AUDIT=1 npx vitest run tests/audit.test.ts --reporter=verbose`):
+
+1. **Towers: damage per second x road coverage per cash.** Range counts as much as damage, because a longer-range tower shoots each enemy for longer. Outliers get nerfed or buffed.
+2. **Enemies: danger vs bounty.** Each enemy gets a danger score (health and speed weighted 2, attacks on towers 1, adjusted for armor, shields, stealth, flying and revives) compared with the Trooper, and its bounty should be in proportion.
+3. **Waves: "live mass" vs cash.** Total effective health of each wave against the cash the player has earned by then. A wave with more than 2.2x the health of the one before is flagged as a spike (boss waves after a light wave are expected).
+4. **Counters: no lock-and-key.** Every threat (air, stealth, armor, shields, tower attackers, bosses) should have several answers, at least one of them early.
+5. **Bots:** the simulated players in `tests/bot.ts`, plus the solo-tower test for every mode except Easy.
+
+Changes from the v2.2.0 audit:
+- Bounties: Raider 5 -> 6, Scout Drone 2 -> 3, Kamikaze 4 -> 8 (were underpaid for the danger); Ghost 9 -> 7, Grenadier 12 -> 10, Hexer 16 -> 12 (were overpaid).
+- Towers: Mortar Cluster Shells fires 2 shells (was 3) plus 6 damage; Siege Howitzer Earthbreaker +50% damage (was +80%); Pulse Laser base damage 24 (was 16); Sonic Emitter base damage 12 (was 8) and Sonic Boom x2.5 (was x2).
+- Wave spikes smoothed: Armored Column (wave 12: 6 APCs, fewer elite extras on Hard), Last Push (wave 24: weaker Warlord, fewer escorts), and Nightmare's Hex Line, Cursed Ground, Elite Column and Hex Storm.
+- Bot results after the pass (3 builds x 3 maps): Easy 9/9 wins; Medium best wave 19 (most now reach 15 to 18); Hard 10 to 15; Hardcore 7 to 10; Nightmare 8 to 13.
+
 ## Rewards by mode (v2.1.0)
 
 Easy is for learning, not grinding. Each harder mode pays much more:
@@ -143,14 +159,14 @@ A full Easy win (about 60 coins) now pays less than losing Medium at wave 10.
 
 The Armory and Loadout show towers in five tabs:
 
-- **Beginner** (ranks 1-6): Rifle, Mortar, Flak, Marksman, Cryo
-- **Intermediate** (ranks 8-12): Supply Depot, Gatling, Breacher, **Field Hospital**, Tesla
-- **Advanced** (ranks 14-20): Motor Pool, Command Relay, Chopper Pad, Railgun
-- **Expert** (ranks 24-26, coins): **Missile Battery** (rank 24, 5,000 coins), **Sonic Emitter** (rank 26, 5,500 coins)
-- **Hardcore (Gem)** (ranks 15-22, Gems): Inferno Projector, Siege Howitzer, **Aegis Generator**, Pulse Laser
+- **Beginner** (ranks 1-7): Rifle, Mortar, Flak, Marksman, Cryo
+- **Intermediate** (ranks 8-14): Breacher, Supply Depot, Gatling, Tesla, **Field Hospital**
+- **Advanced** (ranks 16-23): Motor Pool, Command Relay, Chopper Pad, Railgun
+- **Expert** (ranks 26-28, coins): **Missile Battery** (rank 26, 5,000 coins), **Sonic Emitter** (rank 28, 5,500 coins)
+- **Hardcore (Gem)** (ranks 15-25, Gems): Inferno Projector, Siege Howitzer, **Aegis Generator**, Pulse Laser
 
 New towers in v2.1.0:
-- **Field Hospital** (rank 11, 1,400 coins; $200 in battle, limit 2): a dedicated healer. Heals towers nearby 10 HP/s (up to 62 HP/s), and its Fortification path makes them take up to 35% less damage. Ability **Emergency Surgery** heals every tower in range by 50% at once. The Command Relay still heals a little (3 HP/s), but it is mainly a buff tower.
+- **Field Hospital** (rank 14, 1,400 coins; $200 in battle, limit 2): a dedicated healer. Heals towers nearby 10 HP/s (up to 62 HP/s), and its Fortification path makes them take up to 35% less damage. Ability **Emergency Surgery** heals every tower in range by 50% at once. The Command Relay still heals a little (3 HP/s), but it is mainly a buff tower.
 - **Aegis Generator** (rank 20, 90 Gems; $500 in battle, limit 2): puts a recharging energy shield (light-blue bar) on every tower nearby. Shields soak all damage, including boss rockets and percentage hits, before health. Paths: bigger shields, or faster recharge, wider range and stun immunity. Ability **Barrier Pulse** fills every shield in range to double.
 - **Missile Battery** (Expert): fires two guided missiles per salvo at air or ground, with splash. Paths add fire, extra missiles and bigger payloads, or detection, range, armor piercing and double fire rate. Ability **Salvo**.
 - **Sonic Emitter** (Expert): a wide cone that slows, knocks back and (with upgrades) disarms and stuns crowds. Low damage. Ability **Shockwave** blasts everything in range back down the road.
@@ -162,8 +178,8 @@ Three premium towers. Each needs a rank **and** Gems (coins can't buy them); buy
 | Tower | Rank / Gems | Cost in battle | What it does | Paths |
 |---|---|---|---|---|
 | Inferno Projector | 15 / 40 | $350, limit 4 | Short-range flamethrower cone; sets enemies on fire (burn ignores armor and keeps Revenants from walking off). Ability **Firestorm**: 4x damage to everything in range and a 1s stun | Napalm (wider cone, hotter fire, Hellfire) / White Phosphorus (detection, armor melt, hits air, Thermite) |
-| Siege Howitzer | 18 / 70 | $650, limit 2 | Huge range (300), slow 170-damage shells with an 80 px blast that ignore 25% armor. Ability **Bombardment**: 3x fire rate for 5s | Heavy Ordnance (stuns, 3-shell volleys, Earthbreaker) / Bunker Buster (detection, armor pierce, shred, x2 vs bosses) |
-| Pulse Laser | 22 / 110 | $900, limit 2 | Fast energy beam: hits air, sees stealth, breaks shields twice as fast. Ability **Overdrive**: 2x fire rate for 6s | Focus Lens (raw damage, burning beam, Annihilation Beam) / Prism (split and bouncing beams, marking, Prism Array) |
+| Siege Howitzer | 19 / 70 | $650, limit 2 | Huge range (300), slow 170-damage shells with an 80 px blast that ignore 25% armor. Ability **Bombardment**: 3x fire rate for 5s | Heavy Ordnance (stuns, 3-shell volleys, Earthbreaker) / Bunker Buster (detection, armor pierce, shred, x2 vs bosses) |
+| Pulse Laser | 25 / 110 | $900, limit 2 | Fast energy beam: hits air, sees stealth, breaks shields twice as fast. Ability **Overdrive**: 2x fire rate for 6s | Focus Lens (raw damage, burning beam, Annihilation Beam) / Prism (split and bouncing beams, marking, Prism Array) |
 
 They are strong late but slow to pay off: a Gem tower costs far more than a mid-tier tower, and none of them wins a mode on its own.
 
@@ -257,7 +273,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.1.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.2.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

@@ -199,13 +199,13 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   sonic: {
     id: 'sonic', name: 'Sonic Emitter', role: 'Crowd control (Expert)', strong: 'Rushes, crowds, enemies that attack towers', weak: 'Low damage, short range, ground only',
     kind: 'pellets', color: 0x4a5a6a, accent: 0x9ae8ff, cost: 450, defaultTargeting: 'first', limit: 3,
-    base: { hp: 220, damage: 8, range: 120, fireRate: 1.2, pellets: 6, spread: 0.9, damageType: 'energy', slow: 0.7, slowDuration: 1, knockback: 10 },
+    base: { hp: 220, damage: 12, range: 120, fireRate: 1.2, pellets: 6, spread: 0.9, damageType: 'energy', slow: 0.7, slowDuration: 1, knockback: 10 },
     paths: [
       { name: 'Resonance', blurb: 'Shake them apart', tiers: [
         up('Amplifier', 200, '+6 damage.', { add: { damage: 6 } }),
         up('Shatter Tone', 420, '+50% damage to slowed or stunned enemies.', { add: { debuffBonus: 0.5 } }),
         up('Concussion Wave', 900, '15% chance to stun for 0.8s, +6 damage.', { add: { stunChance: 0.15, stunDuration: 0.8, damage: 6 } }),
-        up('Sonic Boom', 2000, 'x2 damage, stronger knockback.', { mul: { damage: 2 }, add: { knockback: 12 } }),
+        up('Sonic Boom', 2000, 'x2.5 damage, stronger knockback.', { mul: { damage: 2.5 }, add: { knockback: 12 } }),
       ] },
       { name: 'Dampening', blurb: 'Shut them down', tiers: [
         up('Jamming Hum', 180, 'Enemies hit can’t attack towers for 1.2s.', { add: { disarm: 1.2 } }),
@@ -244,7 +244,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
         up('Big Shells', 220, '+60 damage, +10 splash.', { add: { damage: 60, splash: 10 } }),
         up('Concussion', 420, '30% chance to stun for 1s.', { add: { stunChance: 0.3, stunDuration: 1 } }),
         up('Battery Fire', 900, 'Fires 3 shells per volley.', { add: { multishot: 2 } }),
-        up('Earthbreaker', 2000, '+80% damage, +20 splash.', { mul: { damage: 1.8 }, add: { splash: 20 } }),
+        up('Earthbreaker', 2000, '+50% damage, +15 splash.', { mul: { damage: 1.5 }, add: { splash: 15 } }),
       ] },
       { name: 'Bunker Buster', blurb: 'Crack bosses open', tiers: [
         up('Spotter Drone', 180, 'Detects stealth, +40 range.', { set: { detect: true }, add: { range: 40 } }),
@@ -257,7 +257,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   pulse: {
     id: 'pulse', name: 'Pulse Laser', role: 'Energy beam (Gem tower)', strong: 'Shields, air, stealth', weak: 'Very expensive, limit 2',
     kind: 'hitscan', color: 0x3a2a5a, accent: 0xff5ad8, cost: 900, defaultTargeting: 'first', limit: 2,
-    base: { hp: 220, damage: 16, range: 190, fireRate: 3, damageType: 'energy', hitsAir: true, detect: true, armorPierce: 0.2 },
+    base: { hp: 220, damage: 24, range: 190, fireRate: 3, damageType: 'energy', hitsAir: true, detect: true, armorPierce: 0.2 },
     paths: [
       { name: 'Focus Lens', blurb: 'One beam, all the power', tiers: [
         up('Lens Polish', 250, '+8 damage.', { add: { damage: 8 } }),
@@ -338,7 +338,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
       { name: 'Heavy Shells', blurb: 'Bigger booms', tiers: [
         up('Bigger Charge', 70, '+12 damage, +10 splash radius.', { add: { damage: 12, splash: 10 } }),
         up('HE Shells', 130, '+28 damage.', { add: { damage: 28 } }),
-        up('Cluster Shells', 380, 'Fires 3 shells per volley.', { add: { multishot: 2 } }),
+        up('Cluster Shells', 380, 'Fires 2 shells per volley, +6 damage.', { add: { multishot: 1, damage: 6 } }),
         up('Earthshaker', 850, '+60% damage, 35% chance to stun.', { mul: { damage: 1.6 }, add: { stunChance: 0.35, stunDuration: 0.8 } }),
       ] },
       { name: 'Artillery', blurb: 'Range, air bursts and armor shred', tiers: [
@@ -525,11 +525,11 @@ export const TOWERS: Record<TowerId, TowerDef> = {
 /** Tower categories for the Armory and Loadout, from first unlocks to Gem towers. */
 export interface TowerCategory { id: string; name: string; blurb: string; color: number; towers: TowerId[] }
 export const TOWER_CATEGORIES: TowerCategory[] = [
-  { id: 'beginner', name: 'Beginner', blurb: 'Ranks 1-6. Cheap basics that answer air, stealth and armor.', color: 0x3c7a4a, towers: ['rifle', 'mortar', 'flak', 'marksman', 'cryo'] },
-  { id: 'intermediate', name: 'Intermediate', blurb: 'Ranks 8-12. Specialists, income and healing.', color: 0x3d4a78, towers: ['depot', 'gatling', 'breacher', 'hospital', 'tesla'] },
-  { id: 'advanced', name: 'Advanced', blurb: 'Ranks 14-20. Units, buffs, air support and the Railgun.', color: 0x7a3c46, towers: ['garage', 'relay', 'heli', 'railgun'] },
-  { id: 'expert', name: 'Expert', blurb: 'Ranks 24-26. Expensive late-game towers.', color: 0x8a5a1a, towers: ['missile', 'sonic'] },
-  { id: 'gem', name: 'Hardcore (Gem)', blurb: 'Ranks 15-22, bought with Gems from Nightmare.', color: 0x6a3a9a, towers: ['inferno', 'howitzer', 'aegisgen', 'pulse'] },
+  { id: 'beginner', name: 'Beginner', blurb: 'Ranks 1-7. Cheap basics that answer air, stealth and armor.', color: 0x3c7a4a, towers: ['rifle', 'mortar', 'flak', 'marksman', 'cryo'] },
+  { id: 'intermediate', name: 'Intermediate', blurb: 'Ranks 8-14. Specialists, income and healing.', color: 0x3d4a78, towers: ['breacher', 'depot', 'gatling', 'tesla', 'hospital'] },
+  { id: 'advanced', name: 'Advanced', blurb: 'Ranks 16-23. Units, buffs, air support and the Railgun.', color: 0x7a3c46, towers: ['garage', 'relay', 'heli', 'railgun'] },
+  { id: 'expert', name: 'Expert', blurb: 'Ranks 26-28. Expensive late-game towers.', color: 0x8a5a1a, towers: ['missile', 'sonic'] },
+  { id: 'gem', name: 'Hardcore (Gem)', blurb: 'Ranks 15-25, bought with Gems from Nightmare.', color: 0x6a3a9a, towers: ['inferno', 'howitzer', 'aegisgen', 'pulse'] },
 ];
 export const categoryOf = (id: TowerId): TowerCategory => TOWER_CATEGORIES.find((c) => c.towers.includes(id))!;
 

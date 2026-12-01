@@ -111,7 +111,7 @@ describe('rank, quests and loadout', () => {
     for (const id of ['mortar', 'flak', 'marksman'] as const) { expect(rankReady(id)).toBe(true); expect(isUnlocked(id)).toBe(false); }
     expect(rankReady('cryo')).toBe(false);
     expect(modeOpen('veteran')).toBe(true);
-    for (let r = VETERAN_RANK; r < 8; r++) xp += xpToNext(r);
+    for (let r = VETERAN_RANK; r < 9; r++) xp += xpToNext(r);
     meta.xp = xp;
     meta.coins = 1e6;
     for (const id of ['mortar', 'flak', 'marksman', 'cryo', 'depot'] as const) expect(buyTower(id)).toBe(true);
@@ -122,7 +122,7 @@ describe('rank, quests and loadout', () => {
     expect(toggleLoadout('flak')).toBe(true);
     expect(toggleLoadout('depot')).toBe(true);
     expect(loadout()).toHaveLength(LOADOUT_SLOTS);
-    for (let r = 8; r < EXTRA_SLOT_RANK; r++) xp += xpToNext(r);
+    for (let r = 9; r < EXTRA_SLOT_RANK; r++) xp += xpToNext(r);
     meta.xp = xp;
     expect(loadoutSlots()).toBe(6);
     expect(toggleLoadout('flak')).toBe(true);

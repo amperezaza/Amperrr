@@ -109,11 +109,11 @@ export interface EnemyDef {
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
   trooper: { id: 'trooper', name: 'Trooper', hp: 55, speed: 58, armor: 0, reward: 5, leakDamage: 1, radius: 12, color: 0x6b8f4e, shape: 'soldier' },
-  raider: { id: 'raider', name: 'Raider', hp: 36, speed: 120, armor: 0, reward: 5, leakDamage: 1, radius: 12, color: 0xc9a14a, shape: 'bike', tag: 'fast' },
+  raider: { id: 'raider', name: 'Raider', hp: 36, speed: 120, armor: 0, reward: 6, leakDamage: 1, radius: 12, color: 0xc9a14a, shape: 'bike', tag: 'fast' },
   bulwark: { id: 'bulwark', name: 'Bulwark APC', hp: 170, speed: 40, armor: 0.3, reward: 12, leakDamage: 2, radius: 17, color: 0x7a8065, shape: 'apc', tag: 'armored' },
   brute: { id: 'brute', name: 'Brute', hp: 380, speed: 36, armor: 0.1, reward: 16, leakDamage: 3, radius: 16, color: 0x8a5a44, shape: 'brute', tag: 'high HP, resists cold', slowResist: 0.4, resist: { cold: 0.5 } },
-  drone: { id: 'drone', name: 'Scout Drone', hp: 16, speed: 90, armor: 0, reward: 2, leakDamage: 1, radius: 9, color: 0x9aa4b0, shape: 'drone', tag: 'FLYING swarm', flying: true },
-  ghost: { id: 'ghost', name: 'Ghost', hp: 30, speed: 70, armor: 0, reward: 9, leakDamage: 1, radius: 11, color: 0x5ad1c8, shape: 'ghost', stealth: true, tag: 'STEALTH' },
+  drone: { id: 'drone', name: 'Scout Drone', hp: 16, speed: 90, armor: 0, reward: 3, leakDamage: 1, radius: 9, color: 0x9aa4b0, shape: 'drone', tag: 'FLYING swarm', flying: true },
+  ghost: { id: 'ghost', name: 'Ghost', hp: 30, speed: 70, armor: 0, reward: 7, leakDamage: 1, radius: 11, color: 0x5ad1c8, shape: 'ghost', stealth: true, tag: 'STEALTH' },
   medic: {
     id: 'medic', name: 'Field Medic', hp: 85, speed: 52, armor: 0.05, reward: 10, leakDamage: 1, radius: 12, color: 0xe8e8e8, shape: 'medic', tag: 'heals',
     heal: { interval: 3, radius: 100, fraction: 0.07 },
@@ -131,11 +131,11 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     attack: { style: 'ranged', damage: 18, range: 150, rate: 0.2, projectileSpeed: 280, target: 'valuable' },
   },
   grenadier: {
-    id: 'grenadier', name: 'Grenadier', hp: 95, speed: 48, armor: 0.05, reward: 12, leakDamage: 1, radius: 12, color: 0x4f6b8a, shape: 'grenadier', tag: 'flashbangs stun towers',
+    id: 'grenadier', name: 'Grenadier', hp: 95, speed: 48, armor: 0.05, reward: 10, leakDamage: 1, radius: 12, color: 0x4f6b8a, shape: 'grenadier', tag: 'flashbangs stun towers',
     attack: { style: 'area', damage: 0, stun: 1.5, range: 140, rate: 0.25, radius: 55, projectileSpeed: 230, target: 'nearest' },
   },
   kamikaze: {
-    id: 'kamikaze', name: 'Kamikaze Drone', hp: 30, speed: 105, armor: 0, reward: 4, leakDamage: 1, radius: 9, color: 0xd94a3b, shape: 'kamikaze', tag: 'FLYING, explodes on towers', flying: true,
+    id: 'kamikaze', name: 'Kamikaze Drone', hp: 30, speed: 105, armor: 0, reward: 8, leakDamage: 1, radius: 9, color: 0xd94a3b, shape: 'kamikaze', tag: 'FLYING, explodes on towers', flying: true,
     attack: { style: 'suicide', damage: 25, range: 80, rate: 1, radius: 45, target: 'nearest' },
   },
   shock: {
@@ -188,7 +188,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     revive: 0.5, tag: 'gets back up once at half health',
   },
   hexer: {
-    id: 'hexer', name: 'Hexer', hp: 120, speed: 46, armor: 0.1, reward: 16, leakDamage: 1, radius: 13, color: 0x5a2a6a, shape: 'medic',
+    id: 'hexer', name: 'Hexer', hp: 120, speed: 46, armor: 0.1, reward: 12, leakDamage: 1, radius: 13, color: 0x5a2a6a, shape: 'medic',
     hex: { radius: 120, mul: 0.7 }, tag: 'towers near it deal 30% less damage',
   },
   phantom: {

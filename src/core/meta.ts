@@ -34,11 +34,11 @@ export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
 };
 /** Rank needed before a tower can be bought. */
 export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
-  mortar: 3, flak: 4, marksman: 5, cryo: 6, depot: 8, gatling: 9, breacher: 10, hospital: 11, tesla: 12, garage: 14, relay: 16, heli: 18, railgun: 20, missile: 24, sonic: 26,
+  mortar: 2, flak: 4, marksman: 5, cryo: 7, breacher: 8, depot: 9, gatling: 11, tesla: 13, hospital: 14, garage: 16, relay: 17, heli: 21, railgun: 23, missile: 26, sonic: 28,
 };
 /** Gem towers: bought with Gems (Nightmare only) once their rank is reached. */
 export const GEM_PRICES: Partial<Record<TowerId, number>> = { inferno: 40, howitzer: 70, aegisgen: 90, pulse: 110 };
-export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 18, aegisgen: 20, pulse: 22 };
+export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 19, aegisgen: 20, pulse: 25 };
 export const isGemTower = (id: TowerId): boolean => GEM_PRICES[id] !== undefined;
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;
