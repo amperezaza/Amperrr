@@ -42,14 +42,14 @@ export class MenuScene extends Phaser.Scene {
     this.clear();
     const cx = GAME_WIDTH / 2;
     this.page.add([
-      new Button(this, cx, 350, 'Play', () => this.showMaps(), { width: 490, height: 62, fontSize: 28, color: 0xb5652b }),
-      new Button(this, cx - 125, 422, 'Online Co-op', () => this.scene.start('Coop'), { width: 240, height: 52, color: 0x2f5f7f }),
-      new Button(this, cx + 125, 422, 'Loadout', () => this.scene.start('Loadout'), { width: 240, height: 52, color: 0x3c7a4a }),
-      new Button(this, cx - 125, 482, 'Armory', () => this.scene.start('Armory'), { width: 240, height: 52, color: 0x7a5a2a }),
-      new Button(this, cx + 125, 482, 'HQ: Rank & Quests', () => this.scene.start('HQ'), { width: 240, height: 52, fontSize: 18, color: 0x5a3b7a }),
-      new Button(this, cx - 125, 542, 'Tutorial', () => { settings.tutorialDone = false; saveSettings(); this.startMap(MAPS[0].id, 'recruit'); }, { width: 240, height: 52 }),
-      new Button(this, cx + 125, 542, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 240, height: 52 }),
-      new Button(this, cx, 602, 'Stats & Save Backup', () => this.scene.start('Stats'), { width: 490, height: 46, fontSize: 18, color: 0x34405f }),
+      new Button(this, cx, 350, 'Play', () => this.showMaps(), { width: 490, height: 62, fontSize: 28, color: 0xb5652b, icon: 'icon-play', iconScale: 1.2 }),
+      new Button(this, cx - 125, 422, 'Co-op', () => this.scene.start('Coop'), { width: 240, height: 52, color: 0x2f5f7f, icon: 'icon-coop' }),
+      new Button(this, cx + 125, 422, 'Loadout', () => this.scene.start('Loadout'), { width: 240, height: 52, color: 0x3c7a4a, icon: 'icon-loadout' }),
+      new Button(this, cx - 125, 482, 'Armory', () => this.scene.start('Armory'), { width: 240, height: 52, color: 0x7a5a2a, icon: 'icon-armory' }),
+      new Button(this, cx + 125, 482, 'HQ', () => this.scene.start('HQ'), { width: 240, height: 52, color: 0x5a3b7a, icon: 'icon-hq' }),
+      new Button(this, cx - 125, 542, 'Tutorial', () => { settings.tutorialDone = false; saveSettings(); this.startMap(MAPS[0].id, 'recruit'); }, { width: 240, height: 52, icon: 'icon-book' }),
+      new Button(this, cx + 125, 542, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 240, height: 52, icon: 'icon-gear' }),
+      new Button(this, cx, 602, 'Stats & Backup', () => this.scene.start('Stats'), { width: 490, height: 46, fontSize: 18, color: 0x34405f, icon: 'icon-stats' }),
     ]);
     const info = rankInfo(meta.xp), quests = refreshQuests(), open = quests.filter((q) => !q.done).length;
     this.page.add(text(this, 24, 18, `Rank ${info.rank}`, 22, COLORS.text, { fontStyle: 'bold' }));
@@ -58,10 +58,11 @@ export class MenuScene extends Phaser.Scene {
     bar.fillStyle(0xffd34d); bar.fillRoundedRect(24, 50, Math.max(6, 200 * (info.need ? info.into / info.need : 1)), 10, 4);
     this.page.add(bar);
     this.page.add(text(this, 24, 64, info.need ? `${info.into}/${info.need} XP` : 'Top rank', 12, COLORS.muted));
-    this.page.add(text(this, GAME_WIDTH - 24, 18, `${meta.coins} coins  •  ${meta.gems} gems`, 22, COLORS.gold, { fontStyle: 'bold' }).setOrigin(1, 0));
+    this.page.add(text(this, GAME_WIDTH - 24, 18, `${meta.coins}      ${meta.gems}`, 22, COLORS.gold, { fontStyle: 'bold' }).setOrigin(1, 0));
+    { const t = this.page.list[this.page.list.length - 1] as Phaser.GameObjects.Text; const gx = t.x - t.width + String(meta.coins).length * 12.5 + 22; this.page.add(this.add.image(t.x - t.width - 16, 31, 'icon-coin')); this.page.add(this.add.image(gx, 31, 'icon-gem')); }
     this.page.add(text(this, GAME_WIDTH - 24, 48, open ? `${open} daily quest${open > 1 ? 's' : ''} open` : 'Daily quests done', 13, open ? '#5ec8ff' : COLORS.good).setOrigin(1, 0));
     this.page.add(text(this, GAME_WIDTH - 14, GAME_HEIGHT - 10, VERSION_LABEL, 14, '#7d86a8', { fontStyle: 'bold' }).setOrigin(1, 1));
-    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-6 loadout towers • Space wave • F speed • Q/E upgrade path A/B • T target • R ability • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
+    this.page.add(text(this, cx, GAME_HEIGHT - 28, 'Keys: 1-6 loadout towers • Space wave • F speed • Q/E upgrade path A/B • T target • R ability • V all abilities • Del sell • Esc pause', 14, '#5d6788').setOrigin(0.5));
   }
 
   private showMaps(): void {
@@ -71,8 +72,8 @@ export class MenuScene extends Phaser.Scene {
     const diffBtns = DIFFICULTY_ORDER.map((id, i) => {
       const open = modeOpen(id);
       const d = DIFFICULTIES[id];
-      const b = new Button(this, GAME_WIDTH / 2 + (i - (DIFFICULTY_ORDER.length - 1) / 2) * 150 + (i >= CAMPAIGN_MODES.length ? 12 : -12), diffY, open ? d.name : `${d.name} (rank ${d.rank})`, () => { settings.difficulty = id; saveSettings(); this.showMaps(); },
-        { width: 138, height: 42, fontSize: open ? 18 : 13, color: d.color });
+      const b = new Button(this, GAME_WIDTH / 2 + (i - (DIFFICULTY_ORDER.length - 1) / 2) * 150 + (i >= CAMPAIGN_MODES.length ? 12 : -12), diffY, open ? d.name : `Rank ${d.rank}`, () => { settings.difficulty = id; saveSettings(); this.showMaps(); },
+        { width: 138, height: 42, fontSize: open ? 16 : 12, color: d.color, icon: `icon-mode-${id}`, iconScale: 0.85 });
       b.setActiveState(openDifficulty(settings.difficulty) === id);
       b.setEnabled(open);
       return b;
@@ -99,10 +100,10 @@ export class MenuScene extends Phaser.Scene {
       for (let st = 0; st < 3; st++) this.page.add(this.add.image(x + 30 + st * 34, y + 132, st < p.stars ? 'star' : 'star-empty').setScale(0.7));
       this.page.add(text(this, x + 130, y + 124, p.won ? 'Completed' : p.bestWave > 0 ? `Best: wave ${p.bestWave}` : 'Not played', 14, p.won ? COLORS.good : COLORS.muted));
       this.page.add(text(this, x + cardW - 14, y + 124, m.difficulty > 1.15 ? 'Hard map' : m.difficulty > 1 ? 'Medium map' : 'Easy map', 14, m.difficulty > 1.15 ? COLORS.bad : COLORS.muted).setOrigin(1, 0));
-      this.page.add(new Button(this, x + cardW / 2, y + cardH - 40, 'Deploy', () => this.startMap(m.id, diff), { width: cardW - 28, height: 50, fontSize: 21, color: 0xb5652b }));
+      this.page.add(new Button(this, x + cardW / 2, y + cardH - 40, 'Deploy', () => this.startMap(m.id, diff), { width: cardW - 28, height: 50, fontSize: 21, color: 0xb5652b, icon: 'icon-play' }));
     });
-    this.page.add(new Button(this, GAME_WIDTH / 2 - 110, 672, 'Back', () => this.showMain(), { width: 200, height: 46 }));
-    this.page.add(new Button(this, GAME_WIDTH / 2 + 110, 672, `Loadout (${loadout().length})`, () => this.scene.start('Loadout', { back: 'Menu' }), { width: 200, height: 46, color: 0x3c7a4a }));
+    this.page.add(new Button(this, GAME_WIDTH / 2 - 110, 672, 'Back', () => this.showMain(), { width: 200, height: 46, icon: 'icon-back' }));
+    this.page.add(new Button(this, GAME_WIDTH / 2 + 110, 672, `Loadout (${loadout().length})`, () => this.scene.start('Loadout', { back: 'Menu' }), { width: 200, height: 46, color: 0x3c7a4a, icon: 'icon-loadout' }));
   }
 
   private startMap(id: string, difficulty: DifficultyId): void {

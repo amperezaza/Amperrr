@@ -67,6 +67,6 @@ export class LoadoutScene extends Phaser.Scene {
       this.page.add(b);
     });
     this.page.add(text(this, cx, 626, `Rank ${rank()}. Unlock more towers by ranking up or in the Armory.`, 14, '#7d86a8').setOrigin(0.5));
-    this.page.add(new Button(this, cx, 676, 'Done', () => this.scene.start(this.back), { width: 200, height: 46, color: 0xb5652b }));
+    this.page.add(new Button(this, cx, 676, 'Done', () => this.scene.start(this.back), { width: 200, height: 46, color: 0xb5652b, icon: 'icon-back', iconScale: 0.7 }));
   }
 }

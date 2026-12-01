@@ -55,10 +55,10 @@ export class GameOverScene extends Phaser.Scene {
     const idx = MAPS.findIndex((m) => m.id === r.mapId);
     const next = MAPS[idx + 1];
     let y = cy + 178;
-    if (r.online) { new Button(this, cx, y + 30, 'Main Menu', () => this.go('Menu'), { width: 300, color: 0xc7902a }); return; }
-    if (r.won && next) { new Button(this, cx, y, `Next: ${next.name}`, () => this.go('Game', { mapId: next.id, difficulty: r.difficulty }), { width: 300, color: 0xc7902a }); y += 60; }
-    new Button(this, cx, y, r.won ? 'Play Again' : 'Try Again', () => this.go('Game', { mapId: r.mapId, difficulty: r.difficulty }), { width: 300, color: r.won && next ? 0x3d4a78 : 0xc7902a });
-    new Button(this, cx, y + 60, 'Main Menu', () => this.go('Menu'), { width: 300 });
+    if (r.online) { new Button(this, cx, y + 30, 'Main Menu', () => this.go('Menu'), { width: 300, color: 0xc7902a, icon: 'icon-home', iconScale: 0.7 }); return; }
+    if (r.won && next) { new Button(this, cx, y, `Next: ${next.name}`, () => this.go('Game', { mapId: next.id, difficulty: r.difficulty }), { width: 300, color: 0xc7902a, icon: 'icon-play', iconScale: 0.7 }); y += 60; }
+    new Button(this, cx, y, r.won ? 'Play Again' : 'Try Again', () => this.go('Game', { mapId: r.mapId, difficulty: r.difficulty }), { width: 300, color: r.won && next ? 0x3d4a78 : 0xc7902a, icon: 'icon-restart', iconScale: 0.7 });
+    new Button(this, cx, y + 60, 'Main Menu', () => this.go('Menu'), { width: 300, icon: 'icon-home', iconScale: 0.7 });
   }
 
   private go(key: string, data?: object): void {

@@ -16,10 +16,10 @@ export class PauseScene extends Phaser.Scene {
     panel(this, cx - 170, cy - 190, 340, 380);
     text(this, cx, cy - 150, this.online ? 'Menu' : 'Paused', 38, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
     if (this.online) text(this, cx, cy - 116, 'Online co-op keeps running while this is open.', 14, COLORS.muted).setOrigin(0.5);
-    new Button(this, cx, cy - 70, 'Resume', () => this.resume(), { width: 260, color: 0xc7902a });
-    new Button(this, cx, cy - 6, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Pause' }); }, { width: 260 });
-    if (!this.online) new Button(this, cx, cy + 58, 'Restart', () => this.restart(), { width: 260 });
-    new Button(this, cx, cy + 122, this.online ? 'Leave Game' : 'Main Menu', () => this.toMenu(), { width: 260, color: 0x7a3c46 });
+    new Button(this, cx, cy - 70, 'Resume', () => this.resume(), { width: 260, color: 0xc7902a, icon: 'icon-play', iconScale: 0.7 });
+    new Button(this, cx, cy - 6, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Pause' }); }, { width: 260, icon: 'icon-gear', iconScale: 0.7 });
+    if (!this.online) new Button(this, cx, cy + 58, 'Restart', () => this.restart(), { width: 260, icon: 'icon-restart', iconScale: 0.7 });
+    new Button(this, cx, cy + 122, this.online ? 'Leave Game' : 'Main Menu', () => this.toMenu(), { width: 260, color: 0x7a3c46, icon: 'icon-home', iconScale: 0.7 });
     const kb = this.input.keyboard!;
     kb.on('keydown-ESC', () => this.resume());
     kb.on('keydown-P', () => this.resume());

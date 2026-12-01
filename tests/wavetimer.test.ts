@@ -27,8 +27,12 @@ describe('wave timer (each wave has its own timer)', () => {
     const w = new World(map, { waves, autoWaves: true });
     expect(w.waveTimerFor(1)).toBe(50);
     expect(w.waveTimerFor(2)).toBe(65); // last spawn at 39s + 25
-    expect(w.waveTimerFor(3)).toBe(70); // boss: +20
+    expect(w.waveTimerFor(3)).toBe(75); // base 50 + 1.5 x 2 waves, boss +20, rounded up to 5s
     expect(new World(map, { waves, autoWaves: true, difficulty: 'recruit' }).waveTimerFor(1)).toBe(60);
+  });
+  it('later waves get longer timers even without a boss', () => {
+    const w = new World(map, { autoWaves: true });
+    expect(w.waveTimerFor(20)).toBeGreaterThanOrEqual(w.waveTimerFor(2) + 25);
   });
   it('starts the next wave when the timer ends, even with enemies still alive', () => {
     const w = new World(map, { waves, autoWaves: true });

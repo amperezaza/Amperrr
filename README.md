@@ -48,15 +48,26 @@ Two players on two devices defend one base together. It works two ways:
 
 ## Wave timer and skip
 
-Wave 1 waits for you. From then on every wave runs on its own timer, which starts with the wave: 50s on Regular (60s Recruit, 45s Veteran), longer for waves that take a while to arrive (25s after their last enemy) and +20s for boss waves. When it runs out the next wave comes even if enemies are still on the road, so waves can overlap. **Skip** opens 10 seconds into a wave (at 40s on a 50s timer): it calls the next wave now and pays the early-call bonus, the full amount if you skip right away and less as the timer runs down. The wave button shows the timer. In co-op the host's timer runs for both and either player can skip. Settings > Wave timer turns it off.
+Wave 1 waits for you. From then on every wave runs on its own timer, which starts with the wave: 50s for wave 1 on Medium (60s Easy, 45s Hard, 40s Hardcore), then 1.5s more for every wave after that, at least 25s after a wave's last enemy, +10s for mini-boss waves and +20s for boss waves, rounded up to 5s (v2.3.0). On Medium that is 50s at wave 1, about 65s around wave 10, 80s around wave 20 and 110s for the final boss. When it runs out the next wave comes even if enemies are still on the road, so waves can overlap. **Skip** opens 10 seconds into a wave (at 40s on a 50s timer): it calls the next wave now and pays the early-call bonus, the full amount if you skip right away and less as the timer runs down. The wave button shows the timer. In co-op the host's timer runs for both and either player can skip. Settings > Wave timer turns it off.
 
 In bot tests the timer didn't change results (Recruit 9/9 wins either way, Regular 2/9, Veteran 0/9): the bots clear most waves inside the timer and skip as soon as the road is clear.
 
 ## Tower abilities
 
-Only towers whose role suits a big moment have an ability, unlocked when either path reaches tier 3. Select the tower and press the ability button (or **R**). Each has a cooldown, a gold ring shows it is ready, and it gets stronger at tier 4.
+Abilities belong to an upgrade **path**, not the tower (v2.3.0). A path's ability unlocks at tier 3 of that path and gets stronger at tier 4. The upgrade card says which ability a path gives, or "No ability on this path". Select the tower and press the ability button (or **R**). Each has a cooldown and a gold ring shows it is ready.
 
-Mortar **Barrage** (3x rate, 3s) • Marksman **Called Shot** (6x on the strongest) • Cryo **Flash Freeze** (freezes everything in range) • Tesla **Overload** (lightning on everything in range, 1s stun) • Relay **Rally** (+50% rate and 30% heal in the aura) • Motor Pool **Convoy** (2 extra units now). Rifle, Gatling, Breacher, Flak, Railgun and Supply Depot have none.
+**All** (lightning button next to the wave button, or **V**) fires every ability of yours that is ready and has a target. It lights up when at least one is ready. In co-op it only fires your own towers.
+
+| Kind | Towers |
+|---|---|
+| No ability | Rifle, Railgun, Chopper Pad |
+| Different ability on each path | Mortar: Barrage / Fire Mission • Relay: Rally / Emergency Repair • Inferno: Firestorm / Blinding Flare • Howitzer: Bombardment / Bunker Strike • Missile Battery: Salvo / Lock-On • Sonic Emitter: Shockwave / Silence |
+| Path A only | Gatling (Bullet Storm), Marksman (Called Shot), Cryo (Flash Freeze), Tesla (Overload), Flak (Skyburst), Supply Depot (Supply Drop), Pulse Laser, Field Hospital, Aegis Generator |
+| Path B only | Breacher (Hold the Line), Motor Pool (Convoy) |
+
+## Icon UI (v2.3.0)
+
+Buttons now carry pictures so they read at a glance on an iPad: play, lightning (abilities), speed and pause in battle; target, sell and ability on the tower panel; icons for every main-menu button and each mode (Easy to Nightmare); coin and gem icons on Armory prices; play, gear, restart and home icons on the pause and game-over screens. Labels are kept short next to the icons.
 
 ## Upgrade menu
 
@@ -273,7 +284,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.2.1 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.3.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

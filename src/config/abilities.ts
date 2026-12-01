@@ -31,25 +31,42 @@ export interface AbilityDef {
 }
 
 /**
- * Only towers whose role suits a big moment have one: artillery, sniper, crowd control,
- * support and the Motor Pool. Plain damage dealers (Rifle, Gatling, Breacher, Flak, Railgun)
- * and the Supply Depot have none.
+ * Abilities belong to an upgrade path: [path A, path B]. Each unlocks at tier 3 of its path.
+ * Some towers have a different ability on each path, some only on one path, and plain damage
+ * dealers (Rifle, Railgun, Chopper Pad) have none.
  */
-export const ABILITIES: Partial<Record<TowerId, AbilityDef>> = {
-  mortar: { name: 'Barrage', desc: 'Fires three times as fast for 3s.', kind: 'boost', cooldown: 40, duration: 3, power: 3, top: 1.25 },
-  marksman: { name: 'Called Shot', desc: 'A 6x shot on the strongest enemy in range.', kind: 'snipe', cooldown: 25, power: 6, top: 1.5 },
-  cryo: { name: 'Flash Freeze', desc: 'Freezes every enemy in range for 2.5s (bosses less).', kind: 'freeze', cooldown: 40, duration: 2.5, power: 1, top: 1.4 },
-  tesla: { name: 'Overload', desc: 'Lightning hits every enemy in range for 3x damage and stuns them for 1s.', kind: 'overload', cooldown: 35, duration: 1, power: 3, top: 1.5 },
-  relay: { name: 'Rally', desc: 'Towers in the aura fire 50% faster for 8s and are healed 30%.', kind: 'rally', cooldown: 45, duration: 8, power: 1.5, top: 1.2 },
-  inferno: { name: 'Firestorm', desc: 'Engulfs every enemy in range: 4x damage and a 1s stun.', kind: 'overload', cooldown: 40, duration: 1, power: 4, top: 1.5 },
-  howitzer: { name: 'Bombardment', desc: 'Fires three times as fast for 5s.', kind: 'boost', cooldown: 45, duration: 5, power: 3, top: 1.3 },
-  pulse: { name: 'Overdrive', desc: 'Fires twice as fast for 6s.', kind: 'boost', cooldown: 40, duration: 6, power: 2, top: 1.3 },
-  hospital: { name: 'Emergency Surgery', desc: 'Heals every tower in range by 50% of its health at once.', kind: 'mend', cooldown: 40, power: 0.5, top: 1.6 },
-  aegisgen: { name: 'Barrier Pulse', desc: 'Fills every shield in range to double strength.', kind: 'barrier', cooldown: 45, power: 2, top: 1.5 },
-  missile: { name: 'Salvo', desc: 'Fires three times as fast for 4s.', kind: 'boost', cooldown: 40, duration: 4, power: 3, top: 1.3 },
-  sonic: { name: 'Shockwave', desc: 'Blasts everything in range back down the road, 3x damage.', kind: 'blast', cooldown: 35, power: 3, top: 1.5 },
-  garage: { name: 'Convoy', desc: 'Sends 2 extra units right now, over the limit.', kind: 'convoy', cooldown: 40, power: 2, top: 1.5 },
+type Pair = [AbilityDef | null, AbilityDef | null];
+const ab = (name: string, desc: string, kind: AbilityKind, cooldown: number, power: number, top: number, duration?: number): AbilityDef => ({ name, desc, kind, cooldown, power, top, duration });
+
+export const ABILITIES: Partial<Record<TowerId, Pair>> = {
+  // Different ability on each path
+  mortar: [ab('Barrage', 'Fires three times as fast for 3s.', 'boost', 40, 3, 1.25, 3), ab('Fire Mission', 'Shells everything in range for 3x damage and pushes it back.', 'blast', 40, 3, 1.4)],
+  relay: [ab('Rally', 'Towers in the aura fire 50% faster for 8s and are healed 30%.', 'rally', 45, 1.5, 1.2, 8), ab('Emergency Repair', 'Heals every tower in the aura by 35% at once.', 'mend', 40, 0.35, 1.5)],
+  inferno: [ab('Firestorm', 'Engulfs every enemy in range: 4x damage and a 1s stun.', 'overload', 40, 4, 1.5, 1), ab('Blinding Flare', 'Freezes every enemy in range for 1.5s.', 'freeze', 40, 1, 1.4, 1.5)],
+  howitzer: [ab('Bombardment', 'Fires three times as fast for 5s.', 'boost', 45, 3, 1.3, 5), ab('Bunker Strike', 'One 8x shell on the strongest enemy in range.', 'snipe', 30, 8, 1.5)],
+  missile: [ab('Salvo', 'Fires three times as fast for 4s.', 'boost', 40, 3, 1.3, 4), ab('Lock-On', 'A 6x missile on the strongest enemy in range.', 'snipe', 25, 6, 1.5)],
+  sonic: [ab('Shockwave', 'Blasts everything in range back down the road, 3x damage.', 'blast', 35, 3, 1.5), ab('Silence', 'Freezes every enemy in range for 2s.', 'freeze', 40, 1, 1.4, 2)],
+  // Only one path
+  gatling: [ab('Bullet Storm', 'Fires twice as fast for 5s.', 'boost', 40, 2, 1.3, 5), null],
+  breacher: [null, ab('Hold the Line', 'Blasts everything in range back, 2x damage.', 'blast', 35, 2, 1.5)],
+  marksman: [ab('Called Shot', 'A 6x shot on the strongest enemy in range.', 'snipe', 25, 6, 1.5), null],
+  cryo: [ab('Flash Freeze', 'Freezes every enemy in range for 2.5s (bosses less).', 'freeze', 40, 1, 1.4, 2.5), null],
+  tesla: [ab('Overload', 'Lightning hits every enemy in range for 3x damage and stuns them for 1s.', 'overload', 35, 3, 1.5, 1), null],
+  flak: [ab('Skyburst', 'A 4x burst on every flying enemy in range.', 'skyburst', 35, 4, 1.4), null],
+  depot: [ab('Supply Drop', 'Pays out 1.5x its wave income right now.', 'airdrop', 60, 1.5, 1.3), null],
+  garage: [null, ab('Convoy', 'Sends 2 extra units right now, over the limit.', 'convoy', 40, 2, 1.5)],
+  pulse: [ab('Overdrive', 'Fires twice as fast for 6s.', 'boost', 40, 2, 1.3, 6), null],
+  hospital: [ab('Emergency Surgery', 'Heals every tower in range by 50% of its health at once.', 'mend', 40, 0.5, 1.6), null],
+  aegisgen: [ab('Barrier Pulse', 'Fills every shield in range to double strength.', 'barrier', 45, 2, 1.5), null],
 };
+
+/** The ability a tower has with these tiers: the one on whichever path reached tier 3 (only one path can). */
+export function abilityFor(type: TowerId, tiers: readonly number[]): { def: AbilityDef; path: 0 | 1 } | null {
+  const pair = ABILITIES[type];
+  if (!pair) return null;
+  for (const p of [0, 1] as const) if (pair[p] && tiers[p] >= ABILITY_TIER) return { def: pair[p]!, path: p };
+  return null;
+}
 
 /** Tier on either path that unlocks a tower's ability. */
 export const ABILITY_TIER = 3;

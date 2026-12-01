@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABILITIES } from '../src/config/abilities';
+import { ABILITIES, abilityFor } from '../src/config/abilities';
 import { MAPS } from '../src/config/maps';
 import { TOWER_ORDER, type TowerId } from '../src/config/towers';
 import type { WaveDef } from '../src/config/waves';
@@ -22,16 +22,35 @@ function setup(id: TowerId, tiers: [number, number], enemy: 'trooper' | 'drone' 
 }
 
 describe('tower abilities', () => {
-  it('only some towers have one, unlocked at tier 3 on either path', () => {
-    const withAbility = TOWER_ORDER.filter((id) => ABILITIES[id]);
-    expect(withAbility).toEqual(['mortar', 'marksman', 'cryo', 'tesla', 'relay', 'garage', 'inferno', 'howitzer', 'pulse', 'hospital', 'aegisgen', 'missile', 'sonic']);
-    for (const id of TOWER_ORDER) {
+  it('abilities belong to a path: some towers have two, some one, some none', () => {
+    expect(TOWER_ORDER.filter((id) => !ABILITIES[id])).toEqual(['rifle', 'railgun', 'heli']);
+    const both = TOWER_ORDER.filter((id) => ABILITIES[id]?.[0] && ABILITIES[id]?.[1]);
+    expect(both.length).toBeGreaterThanOrEqual(5);
+    const one = TOWER_ORDER.filter((id) => ABILITIES[id] && (!ABILITIES[id]![0] || !ABILITIES[id]![1]));
+    expect(one.length).toBeGreaterThanOrEqual(8);
+    for (const id of both) expect(ABILITIES[id]![0]!.name).not.toBe(ABILITIES[id]![1]!.name);
+    for (const id of TOWER_ORDER) for (const p of [0, 1] as const) {
       const { w, t } = setup(id, [2, 2]);
       expect(w.hasAbility(t)).toBe(false);
       expect(w.canUseAbility(t)).toBe('locked');
-      w.upgradeTower(t, 0);
-      expect(w.hasAbility(t)).toBe(!!ABILITIES[id]);
+      w.upgradeTower(t, p);
+      expect(w.hasAbility(t), `${id} path ${p}`).toBe(!!ABILITIES[id]?.[p]);
     }
+  });
+  it('each path gives its own ability', () => {
+    const a = setup('mortar', [3, 0]), b = setup('mortar', [0, 3]);
+    expect(abilityFor('mortar', a.t.tiers)!.def.name).toBe('Barrage');
+    expect(abilityFor('mortar', b.t.tiers)!.def.name).toBe('Fire Mission');
+  });
+  it('Activate All fires every ready ability you own', () => {
+    const w = new World(map, { waves: wave('trooper'), difficulty: 'recruit' });
+    w.economy.gold = 1e6;
+    const ts = [w.placeTower('mortar', 4, 3) ?? w.placeTower('mortar', 2, 3)!, w.placeTower('gatling', 5, 3) ?? w.placeTower('gatling', 2, 4)!];
+    for (const t of ts) for (let i = 0; i < 3; i++) w.upgradeTower(t, 0);
+    w.startNextWave();
+    expect(w.useAllAbilities()).toBe(2);
+    expect(ts.every((t) => t.abilityCd > 0)).toBe(true);
+    expect(w.useAllAbilities()).toBe(0);
   });
   it('Barrage speeds up the mortar for its duration, then goes on cooldown', () => {
     const { w, t } = setup('mortar', [3, 0]);
@@ -44,7 +63,7 @@ describe('tower abilities', () => {
     if (base > 3) expect(boosted).toBeGreaterThan(base * 1.5);
     run(w, 0.2);
     expect(t.boost).toBe(0);
-    expect(t.abilityCd).toBeCloseTo(ABILITIES.mortar!.cooldown - 3.2, 0);
+    expect(t.abilityCd).toBeCloseTo(ABILITIES.mortar![0]!.cooldown - 3.2, 0);
   });
   it('area abilities need enemies in range and do not waste the cooldown', () => {
     const { w, t } = setup('cryo', [3, 0]);

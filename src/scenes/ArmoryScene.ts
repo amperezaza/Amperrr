@@ -48,14 +48,14 @@ export class ArmoryScene extends Phaser.Scene {
       if (owned) this.page.add(text(this, x + 525, y + 53, price === undefined && gems === undefined ? 'Starter' : 'Unlocked', 15, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0.5));
       else {
         const b = gems !== undefined
-          ? new Button(this, x + 465, y + 53, `${gems} gems`, () => this.buy(() => buyTower(id)), { width: 120, height: 42, fontSize: 16, color: 0x6a3a9a })
-          : new Button(this, x + 465, y + 53, `${price} coins`, () => this.buy(() => buyTower(id)), { width: 120, height: 42, fontSize: 16, color: 0x7a5a2a });
+          ? new Button(this, x + 465, y + 53, `${gems}`, () => this.buy(() => buyTower(id)), { width: 120, height: 42, fontSize: 16, color: 0x6a3a9a, icon: 'icon-gem', iconScale: 0.7 })
+          : new Button(this, x + 465, y + 53, `${price}`, () => this.buy(() => buyTower(id)), { width: 120, height: 42, fontSize: 16, color: 0x7a5a2a, icon: 'icon-coin', iconScale: 0.7 });
         b.setEnabled(rankReady(id) && (gems !== undefined ? meta.gems >= gems : meta.coins >= (price ?? 0)));
         this.page.add(b);
       }
     });
 
-    this.page.add(new Button(this, cx, 672, 'Back', () => this.scene.start('Menu'), { width: 200, height: 46 }));
+    this.page.add(new Button(this, cx, 672, 'Back', () => this.scene.start('Menu'), { width: 200, height: 46, icon: 'icon-back', iconScale: 0.7 }));
   }
 
   private buy(fn: () => boolean): void {

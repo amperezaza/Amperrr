@@ -147,6 +147,53 @@ export function generateTextures(scene: Phaser.Scene): void {
   bake('icon-wrench', 28, 28, () => {
     g.lineStyle(5, 0xd8dde6); g.lineBetween(8, 21, 19, 10); g.fillStyle(0xd8dde6); g.fillCircle(20, 9, 6); g.fillStyle(0x1d2335); g.fillCircle(22, 7, 3);
   });
+
+  // Button icons (v2.3.0): simple, bold shapes that read at a glance on a phone or iPad.
+  const W = 0xf2f4f8;
+  bake('icon-gem', 28, 28, () => {
+    g.fillStyle(0xb06bff); g.fillTriangle(4, 11, 24, 11, 14, 26); g.fillStyle(0xd7a8ff); g.fillTriangle(8, 4, 20, 4, 24, 11); g.fillTriangle(8, 4, 4, 11, 24, 11);
+    g.fillStyle(0xffffff, 0.6); g.fillTriangle(9, 6, 13, 6, 8, 11);
+  });
+  bake('icon-bolt', 28, 28, () => { g.fillStyle(0xffd34d); g.fillTriangle(16, 2, 6, 16, 14, 16); g.fillTriangle(12, 26, 22, 12, 14, 12); g.fillRect(12, 12, 4, 4); });
+  bake('icon-play', 28, 28, () => { g.fillStyle(W); g.fillTriangle(8, 4, 8, 24, 24, 14); });
+  bake('icon-pause', 28, 28, () => { g.fillStyle(W); g.fillRoundedRect(6, 5, 6, 18, 2); g.fillRoundedRect(16, 5, 6, 18, 2); });
+  bake('icon-speed', 28, 28, () => { g.fillStyle(W); g.fillTriangle(3, 6, 3, 22, 14, 14); g.fillTriangle(14, 6, 14, 22, 25, 14); });
+  bake('icon-target', 28, 28, () => { g.lineStyle(3, W); g.strokeCircle(14, 14, 9); g.lineBetween(14, 1, 14, 9); g.lineBetween(14, 19, 14, 27); g.lineBetween(1, 14, 9, 14); g.lineBetween(19, 14, 27, 14); });
+  bake('icon-sell', 28, 28, () => {
+    g.fillStyle(0x2f6b3a); g.fillRoundedRect(2, 8, 24, 16, 3); g.fillStyle(0x7ee08a); g.fillRoundedRect(4, 10, 20, 12, 2);
+    g.fillStyle(0xffd34d); g.fillTriangle(14, 1, 8, 8, 20, 8);
+  });
+  bake('icon-armory', 28, 28, () => {
+    g.fillStyle(0x8a6a3a); g.fillRoundedRect(3, 10, 22, 15, 3); g.fillStyle(0x5a4524); g.fillRect(3, 15, 22, 3);
+    g.fillStyle(0xd8dde6); g.fillRect(8, 3, 3, 9); g.fillRect(17, 3, 3, 9); g.fillStyle(0xffd34d); g.fillRect(12, 18, 4, 4);
+  });
+  bake('icon-loadout', 28, 28, () => { g.fillStyle(W); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) g.fillRoundedRect(3 + i * 12, 3 + j * 12, 10, 10, 2); g.fillStyle(0x7ee08a); g.fillRoundedRect(5, 5, 6, 6, 1); });
+  bake('icon-hq', 28, 28, () => { g.fillStyle(0xd94a3b); g.fillTriangle(8, 2, 14, 12, 2, 12); g.fillTriangle(20, 2, 26, 12, 14, 12); drawStar(g, 14, 18, 9, 4, 0xffd34d); });
+  bake('icon-coop', 28, 28, () => {
+    g.fillStyle(0x5ec8ff); g.fillCircle(9, 9, 5); g.fillRoundedRect(2, 15, 14, 11, 4);
+    g.fillStyle(0x7ee08a); g.fillCircle(20, 9, 5); g.fillRoundedRect(13, 15, 14, 11, 4);
+  });
+  bake('icon-gear', 28, 28, () => {
+    g.fillStyle(W); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.fillCircle(14 + Math.cos(a) * 10, 14 + Math.sin(a) * 10, 3.5); }
+    g.fillCircle(14, 14, 9); g.fillStyle(0x1d2335); g.fillCircle(14, 14, 4);
+  });
+  bake('icon-stats', 28, 28, () => { g.fillStyle(0x5ec8ff); g.fillRect(4, 14, 5, 11); g.fillStyle(0x7ee08a); g.fillRect(11, 8, 5, 17); g.fillStyle(0xffd34d); g.fillRect(18, 3, 5, 22); });
+  bake('icon-book', 28, 28, () => { g.fillStyle(0x5ec8ff); g.fillRoundedRect(3, 4, 11, 20, 2); g.fillStyle(0x7ee08a); g.fillRoundedRect(14, 4, 11, 20, 2); g.fillStyle(W); g.fillRect(13, 4, 2, 20); });
+  bake('icon-back', 28, 28, () => { g.fillStyle(W); g.fillTriangle(3, 14, 13, 5, 13, 23); g.fillRect(12, 11, 13, 6); });
+  bake('icon-home', 28, 28, () => { g.fillStyle(W); g.fillTriangle(14, 2, 2, 13, 26, 13); g.fillRect(6, 12, 16, 13); g.fillStyle(0x1d2335); g.fillRect(12, 17, 5, 8); });
+  bake('icon-restart', 28, 28, () => { g.lineStyle(4, W); g.beginPath(); g.arc(14, 15, 9, -2.2, 3.4); g.strokePath(); g.fillStyle(W); g.fillTriangle(1, 7, 11, 5, 7, 14); });
+  // Mode icons
+  bake('icon-mode-recruit', 28, 28, () => { g.fillStyle(0x7ee08a); g.fillTriangle(4, 4, 24, 4, 14, 26); g.fillRect(4, 4, 20, 8); g.fillStyle(0xffffff, 0.5); g.fillRect(8, 7, 4, 4); });
+  bake('icon-mode-regular', 28, 28, () => { g.fillStyle(0xd8dde6); g.fillTriangle(14, 2, 10, 18, 18, 18); g.fillStyle(0x8a6a3a); g.fillRect(8, 18, 12, 3); g.fillRect(12, 21, 4, 6); });
+  bake('icon-mode-veteran', 28, 28, () => { g.fillStyle(0xff8a8a); for (let k = 0; k < 2; k++) { g.fillTriangle(4 + k * 10, 4, 12 + k * 10, 4, 8 + k * 10, 24); } g.fillTriangle(24, 4, 26, 4, 25, 12); });
+  bake('icon-mode-hardcore', 28, 28, () => {
+    g.fillStyle(W); g.fillCircle(14, 12, 10); g.fillRect(8, 18, 12, 7);
+    g.fillStyle(0x1d2335); g.fillCircle(10, 12, 3); g.fillCircle(18, 12, 3); g.fillRect(11, 21, 2, 4); g.fillRect(15, 21, 2, 4);
+  });
+  bake('icon-mode-endless', 28, 28, () => { g.lineStyle(4, 0x5ec8ff); g.strokeCircle(9, 14, 6); g.strokeCircle(19, 14, 6); });
+  bake('icon-mode-nightmare', 28, 28, () => {
+    g.fillStyle(0xb06bff); g.fillEllipse(14, 14, 26, 14); g.fillStyle(0x1d2335); g.fillCircle(14, 14, 5); g.fillStyle(0xff4d6d); g.fillCircle(14, 14, 2.5);
+  });
   bake('star', 40, 40, () => drawStar(g, 20, 20, 18, 8, 0xffd34d));
   bake('star-empty', 40, 40, () => drawStar(g, 20, 20, 18, 8, 0x3a3f55));
 

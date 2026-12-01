@@ -261,6 +261,7 @@ export class GameScene extends Phaser.Scene {
         case 'target': if (tower && TARGET_MODES.includes(c.m as TargetMode)) w.setTargeting(tower, c.m as TargetMode); break;
         case 'wave': this.startWave(); break;
         case 'ab': if (tower) w.useAbility(tower); break;
+        case 'aball': w.useAllAbilities(); break;
         case 'heli': if (tower) w.moveHeli(tower, Number(c.x), Number(c.y)); break;
         case 'speed': s.setSpeedIndex(Number(c.v)); break;
       }
@@ -379,6 +380,7 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-BACKSPACE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-T', () => { if (s.selected) this.cycleTargeting(); });
     kb.on('keydown-R', () => { if (s.selected) this.useAbility(); });
+    kb.on('keydown-V', () => this.useAllAbilities());
     const pan = (dx: number, dy: number) => this.w3d?.panScreen(MAP_WIDTH / 2, 360, MAP_WIDTH / 2 - dx, 360 - dy);
     kb.on('keydown-LEFT', () => pan(-60, 0));
     kb.on('keydown-RIGHT', () => pan(60, 0));
@@ -470,6 +472,17 @@ export class GameScene extends Phaser.Scene {
     if (s.isGuest) this.sendCmd({ c: 'heli', id: t.id, x: Math.round(x), y: Math.round(y) });
     this.fx.ring(t.heli!.gx, t.heli!.gy, 22, 0x9fd8ff, 350);
     sfx.play('click');
+  }
+
+  /** Fires every ready ability you own (button or V key). */
+  useAllAbilities(): void {
+    const s = this.session;
+    const ready = s.world.towers.filter((t) => t.owner === s.me && s.world.canUseAbility(t) === 'ok');
+    if (ready.length === 0) { sfx.play('error'); this.fx.floatText(MAP_WIDTH / 2, 60, 'No abilities ready', '#ff6b7f', 16); return; }
+    if (s.isGuest) { this.sendCmd({ c: 'aball' }); for (const t of ready) t.abilityCd = 999; }
+    else s.world.useAllAbilities();
+    this.fx.floatText(MAP_WIDTH / 2, 60, `${ready.length} abilit${ready.length > 1 ? 'ies' : 'y'} fired!`, '#ffd34d', 18);
+    if (s.selected) s.emit('select', s.selected);
   }
 
   useAbility(): void {

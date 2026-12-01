@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X } from '../config/game';
 import { TOWERS, type TowerId } from '../config/towers';
-import { ABILITIES } from '../config/abilities';
+import { ABILITIES, abilityFor } from '../config/abilities';
 import type { Session } from '../core/session';
 import { PATH_COLORS } from '../render/textures';
 import type { Tower } from '../sim/types';
@@ -60,6 +60,7 @@ export class UIScene extends Phaser.Scene {
   private waveBtn!: Button;
   private lastTimer = -2;
   private speedBtn!: Button;
+  private allBtn!: Button;
   private hoverType: TowerId | null = null;
   /** Touch: first tap on a path card previews it, second tap buys. */
   private armed: 0 | 1 | null = null;
@@ -115,14 +116,16 @@ export class UIScene extends Phaser.Scene {
     this.closeBtn = new Button(this, X0 + INNER - 20, SEL_Y + 14, '✕', () => this.session.select(null), { width: 40, height: 30, fontSize: 16, color: 0x34405f });
 
     const by = BTN_Y;
-    this.targetBtn = new Button(this, X0 + 48, by, 'Target', () => this.game_.cycleTargeting(), { width: 96, height: 36, fontSize: 13, color: 0x34405f });
-    this.sellBtn = new Button(this, X0 + INNER - 48, by, 'Sell', () => this.game_.sellSelected(), { width: 96, height: 36, fontSize: 13, color: 0x7a3c46 });
-    this.abilityBtn = new Button(this, X0 + INNER / 2, by, 'Ability', () => this.game_.useAbility(), { width: INNER - 204, height: 36, fontSize: 12, color: 0x8a5a1a });
+    this.targetBtn = new Button(this, X0 + 48, by, 'Target', () => this.game_.cycleTargeting(), { width: 96, height: 36, fontSize: 13, color: 0x34405f, icon: 'icon-target', iconScale: 0.7 });
+    this.sellBtn = new Button(this, X0 + INNER - 48, by, 'Sell', () => this.game_.sellSelected(), { width: 96, height: 36, fontSize: 13, color: 0x7a3c46, icon: 'icon-sell', iconScale: 0.7 });
+    this.abilityBtn = new Button(this, X0 + INNER / 2, by, 'Ability', () => this.game_.useAbility(), { width: INNER - 204, height: 36, fontSize: 12, color: 0x8a5a1a, icon: 'icon-bolt', iconScale: 0.6 });
 
     const cy = 674;
-    this.waveBtn = new Button(this, X0 + 94, cy, 'Start Wave', () => this.game_.startWave(), { width: 188, height: 54, fontSize: 17, color: 0xb5652b });
-    this.speedBtn = new Button(this, X0 + 222, cy, '1x', () => this.session.cycleSpeed(), { width: 56, height: 54, fontSize: 18 });
-    new Button(this, X0 + 274, cy, 'II', () => this.game_.pauseGame(), { width: 40, height: 54, fontSize: 18 });
+    this.waveBtn = new Button(this, X0 + 68, cy, 'Start Wave', () => this.game_.startWave(), { width: 136, height: 54, fontSize: 14, color: 0xb5652b, icon: 'icon-play', iconScale: 0.7 });
+    // Fires every ready ability at once (V key).
+    this.allBtn = new Button(this, X0 + 172, cy, 'All', () => this.game_.useAllAbilities(), { width: 64, height: 54, fontSize: 13, color: 0x8a5a1a, icon: 'icon-bolt', iconScale: 0.75 });
+    this.speedBtn = new Button(this, X0 + 234, cy, '1x', () => this.session.cycleSpeed(), { width: 52, height: 54, fontSize: 15, icon: 'icon-speed', iconScale: 0.55 });
+    new Button(this, X0 + 281, cy, '', () => this.game_.pauseGame(), { width: 38, height: 54, icon: 'icon-pause', iconScale: 0.8 });
 
     this.session.on('build', this.refreshInfo, this);
     this.session.on('select', () => { this.armed = null; this.refreshInfo(); }, this);
@@ -133,7 +136,7 @@ export class UIScene extends Phaser.Scene {
       this.tutorial = new Tutorial({
         scene: this, session: this.session,
         shopSpot: () => ({ x: X0, y: SHOP_Y, w: CELL_W, h: CELL_H }),
-        waveSpot: () => ({ x: X0, y: cy - 27, w: 188, h: 54 }),
+        waveSpot: () => ({ x: X0, y: cy - 27, w: 136, h: 54 }),
         cardsSpot: () => ({ x: X0, y: CARD_Y, w: CARD_W, h: CARD_H * 2 + CARD_GAP }),
         screen: (x, y) => this.game_.screenOf(x, y),
       });
@@ -247,7 +250,7 @@ export class UIScene extends Phaser.Scene {
     }
     pg.lineStyle(2, 0xffffff, 0.35); pg.lineBetween(px0 + LOCK_TIER * 24 - 2, y + 8, px0 + LOCK_TIER * 24 - 2, y + 26);
 
-    const ability = ABILITIES[sel.type];
+    const ability = ABILITIES[sel.type]?.[c.p] ?? null;
     const up = nextUpgrade(def, sel.tiers, c.p);
     if (status === 'max' || !up) {
       c.next.setText('Path complete');
@@ -257,7 +260,7 @@ export class UIScene extends Phaser.Scene {
       return;
     }
     c.next.setText(`Tier ${tier + 1}: ${up.name}`);
-    const unlocks = ability && tier + 1 === 3 && sel.tiers[1 - c.p] < 3 ? `\nUnlocks ability ${ability.name}: ${ability.desc}` : '';
+    const unlocks = ability && tier + 1 === 3 && sel.tiers[1 - c.p] < 3 ? `\nUnlocks ability ${ability.name}: ${ability.desc}` : !ability && tier + 1 === 3 ? '\n(No ability on this path.)' : '';
     c.desc.setText(up.desc + unlocks);
     if (check === 'owner') { c.diff.setText(''); c.cost.setText('Partner’s tower').setColor(COLORS.muted); return; }
     if (status === 'locked') {
@@ -283,7 +286,7 @@ export class UIScene extends Phaser.Scene {
   private updateAbilityBtn(): void {
     const s = this.session, t = s.selected;
     if (!t || !t.alive || t.owner !== s.me || !s.world.hasAbility(t)) return;
-    const name = ABILITIES[t.type]?.name ?? '';
+    const name = abilityFor(t.type, t.tiers)?.def.name ?? '';
     const ready = t.abilityCd <= 0;
     this.abilityBtn.setLabel(ready ? `${name} (R)` : t.abilityCd > 900 ? '…' : `${name} ${Math.ceil(t.abilityCd)}s`);
     this.abilityBtn.setEnabled(ready);
@@ -392,15 +395,19 @@ export class UIScene extends Phaser.Scene {
     if (canStart !== l.canStart || wave !== l.wave || (enemies > 0) !== (l.enemies > 0) || timer !== this.lastTimer) {
       if (timer !== this.lastTimer && timer >= 1 && timer <= 3) sfx.play('tick');
       this.lastTimer = timer;
-      if (wave === 0 && canStart) this.waveBtn.setLabel('Start Wave');
+      if (wave === 0 && canStart) this.waveBtn.setLabel('Start');
       else if (canStart) {
         const bonus = w.earlyBonusNow();
         // With the wave timer on, the button skips the countdown.
-        if (timer >= 0) this.waveBtn.setLabel(bonus > 0 ? `Skip ${timer}s  +$${bonus}` : `Skip  ${timer}s`);
-        else this.waveBtn.setLabel(bonus > 0 ? `Next Wave +$${bonus}` : `Start Wave ${wave + 1}`);
-      } else if (timer >= 0) this.waveBtn.setLabel(`Next wave in ${timer}s`);
-      else this.waveBtn.setLabel(wave >= w.totalWaves && !w.endless ? 'Final wave' : 'Wave incoming');
+        if (timer >= 0) this.waveBtn.setLabel(bonus > 0 ? `${timer}s +$${bonus}` : `Skip ${timer}s`);
+        else this.waveBtn.setLabel(bonus > 0 ? `Next +$${bonus}` : `Wave ${wave + 1}`);
+      } else if (timer >= 0) this.waveBtn.setLabel(`Next ${timer}s`);
+      else this.waveBtn.setLabel(wave >= w.totalWaves && !w.endless ? 'Final' : 'Incoming');
       this.waveBtn.setEnabled(canStart).setActiveState(canStart && enemies === 0);
+    }
+    {
+      const ready = w.towers.some((t) => t.owner === this.session.me && w.canUseAbility(t) === 'ok');
+      this.allBtn.setEnabled(ready).setActiveState(ready);
     }
     if (wave !== l.wave && !this.session.selected && !this.session.buildType) this.refreshInfo();
     Object.assign(l, { gold, lives, wave, canStart, enemies });

@@ -1,5 +1,5 @@
 import { COLS, COMBAT, COOP, DIFFICULTIES, ECONOMY, MODS, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
-import { ABILITIES, ABILITY_TIER } from '../config/abilities';
+import { abilityFor } from '../config/abilities';
 import { ENEMIES, type BossSkill, type BossSkillId, type EnemyAttack, type EnemyId, type EnemyMod } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
@@ -191,8 +191,10 @@ export class World {
     if (!def) return this.difficulty.waveTimer;
     const spawns = WaveScheduler.expand(def);
     const last = spawns.length ? spawns[spawns.length - 1].t : 0;
-    const boss = def.groups.some((g) => ENEMIES[g.enemy].boss);
-    const t = Math.max(this.difficulty.waveTimer, last + 25) + (boss ? 20 : 0);
+    const boss = def.groups.some((g) => ENEMIES[g.enemy].boss), mini = def.groups.some((g) => ENEMIES[g.enemy].miniBoss);
+    // Later waves get longer: +1.5s per wave after the first (wave 25 of Medium: 86s before extras).
+    const base = this.difficulty.waveTimer + 1.5 * (wave - 1);
+    const t = Math.max(base, last + 25) + (boss ? 20 : mini ? 10 : 0);
     return Math.ceil(t / 5) * 5;
   }
 
@@ -271,7 +273,7 @@ export class World {
   setTargeting(t: Tower, mode: TargetMode): void { if (t.owner !== this.activePlayer) return; t.mode = mode; t.target = null; }
 
   /** True once either path reaches the ability tier. */
-  hasAbility(t: Tower): boolean { return !!ABILITIES[t.type] && Math.max(t.tiers[0], t.tiers[1]) >= ABILITY_TIER; }
+  hasAbility(t: Tower): boolean { return !!abilityFor(t.type, t.tiers); }
 
   canUseAbility(t: Tower): AbilityCheck {
     if (!t.alive || this.status !== 'playing') return 'dead';
@@ -279,7 +281,7 @@ export class World {
     if (t.owner !== this.activePlayer) return 'owner';
     if (t.abilityCd > 0) return 'cooldown';
     if (t.stun > 0) return 'stunned';
-    const a = ABILITIES[t.type]!, s = t.stats, range = this.range(t), f = this.filterFor(t);
+    const a = abilityFor(t.type, t.tiers)!.def, s = t.stats, range = this.range(t), f = this.filterFor(t);
     switch (a.kind) {
       case 'blast': case 'snipe': case 'freeze': case 'overload':
         return this.enemies.some((e) => canTarget(e, f) && inRange(e, t.x, t.y, range)) ? 'ok' : 'none';
@@ -291,11 +293,18 @@ export class World {
     }
   }
 
+  /** Every ability of the active player's towers that is ready and has targets. Returns how many fired. */
+  useAllAbilities(): number {
+    let n = 0;
+    for (const t of this.towers.slice()) if (t.owner === this.activePlayer && this.canUseAbility(t) === 'ok' && this.useAbility(t)) n++;
+    return n;
+  }
+
   /** Uses the tower's ability (see config/abilities.ts). */
   useAbility(t: Tower): boolean {
     if (this.canUseAbility(t) !== 'ok') return false;
-    const a = ABILITIES[t.type]!, s = t.stats;
-    const mul = a.power * (Math.max(t.tiers[0], t.tiers[1]) >= 4 ? a.top : 1);
+    const found = abilityFor(t.type, t.tiers)!, a = found.def, s = t.stats;
+    const mul = a.power * (t.tiers[found.path] >= 4 ? a.top : 1);
     const range = this.range(t), f = this.filterFor(t);
     const inside = () => this.enemies.filter((e) => canTarget(e, f) && inRange(e, t.x, t.y, range));
     const dmg = s.damage * (1 + t.buffDamage) * mul;
