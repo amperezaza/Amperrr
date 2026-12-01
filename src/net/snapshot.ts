@@ -90,9 +90,9 @@ export function encodeSnapshot(w: World, n: number, speedIndex: number, events: 
     T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
       TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned, Math.ceil(t.abilityCd * 10), t.boost > 0 ? Math.ceil(t.boost * 10) : 0,
       ...(t.heli ? [ri(t.heli.x), ri(t.heli.y), ri(t.heli.gx), ri(t.heli.gy)] : [])]),
-    E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), r1(e.shred),
-      (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0) | (e.cloak > 0 ? 32 : 0) | (e.haste > 0 ? 64 : 0),
-      e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, r1(e.armor), Math.ceil(e.shield), Math.round(e.maxShield), e.enraged ? 1 : 0]),
+    E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), Math.round(e.shred * 100),
+      (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0) | (e.cloak > 0 ? 32 : 0) | (e.haste > 0 ? 64 : 0) | (e.hidden ? 128 : 0) | (e.elite ? 256 : 0),
+      e.targetTower && e.attackAnim < 0.6 ? e.targetTower.id : 0, Math.round(e.armor * 100), Math.ceil(e.shield), Math.round(e.maxShield), e.enraged ? 1 : 0]),
     // Capped: these are cosmetic on the guest's screen and the room limits message size.
     P: w.projectiles.filter((p) => p.alive).slice(0, 40).map((p) => [p.id, p.tower.id, ri(p.x), ri(p.y), ri(p.tx), ri(p.ty)]),
     S: w.enemyShots.filter((s) => s.alive).slice(0, 20).map((s) => [s.id, SHOT_STYLES.indexOf(s.style), ri(s.x), ri(s.y), ri(s.sx), ri(s.sy), ri(s.tx), ri(s.ty)]),
@@ -197,12 +197,12 @@ export class Mirror {
       const [id, di, x, y, heading, hp, maxHp, shred, flags, target, armor, shield = 0, maxShield = 0, enraged = 0] = r;
       let e = byId.get(id);
       if (!e) {
-        e = { id, def: ENEMIES[ENEMY_IDS[di]], alive: true, hp, maxHp, armor, dist: 0, x, y, heading: heading / 100, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
+        e = { id, def: ENEMIES[ENEMY_IDS[di]], alive: true, hp, maxHp, armor: armor / 100, hidden: false, elite: false, dist: 0, x, y, heading: heading / 100, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
           specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
           stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield, maxShield, enraged: false, skillCd: [], windupSkill: -1, windup: 0, cloak: 0, haste: 0, hasteMul: 1 };
       }
       byId.delete(id);
-      e.hp = hp; e.maxHp = maxHp; e.shred = shred; e.armor = armor; e.heading = heading / 100; e.shield = shield; e.maxShield = maxShield; e.enraged = !!enraged;
+      e.hp = hp; e.maxHp = maxHp; e.shred = shred / 100; e.armor = armor / 100; e.hidden = !!(flags & 128); e.elite = !!(flags & 256); e.heading = heading / 100; e.shield = shield; e.maxShield = maxShield; e.enraged = !!enraged;
       e.speedMul = flags & 1 ? 0.6 : 1; e.slowTimer = flags & 1 ? 1 : 0;
       e.stunTimer = flags & 2 ? 1 : 0; e.burnTimer = flags & 4 ? 1 : 0; e.vulnTimer = flags & 8 ? 1 : 0;
       if (flags & 16 && e.hitFlash > 0.12) e.hitFlash = 0;
@@ -321,7 +321,7 @@ export class Mirror {
 }
 
 const ghostEnemy: Enemy = {
-  id: -1, def: ENEMIES.trooper, alive: false, hp: 0, maxHp: 1, armor: 0, dist: 0, x: 0, y: 0, heading: 0, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
+  id: -1, def: ENEMIES.trooper, alive: false, hp: 0, maxHp: 1, armor: 0, hidden: false, elite: false, dist: 0, x: 0, y: 0, heading: 0, speedMul: 1, slowTimer: 0, abilityTimer: 0, attackTimer: 0,
   specialTimer: 0, damageMul: 1, targetTower: null, wave: 0, hitFlash: 1, attackAnim: 1, shred: 0, vuln: 0, vulnTimer: 0, burn: 0, burnTimer: 0, burnSrc: null,
   stunTimer: 0, stunGuard: 0, disarmTimer: 0, shield: 0, maxShield: 0, enraged: false, skillCd: [], windupSkill: -1, windup: 0, cloak: 0, haste: 0, hasteMul: 1,
 };

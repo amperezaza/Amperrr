@@ -465,7 +465,8 @@ export class World3D {
       if (v.spin) v.spin.rotation.y += dt * 30;
       if (v.legs.length) v.legs.forEach((l, i) => { l.rotation.z = Math.sin(this.clock * 6 + i * Math.PI) * 0.35; });
       else if (!v.flying) v.body.position.y = Math.abs(Math.sin(this.clock * 10 + e.id)) * 0.03;
-      const cloaked = e.def.stealth || e.cloak > 0;
+      const cloaked = e.hidden || e.cloak > 0;
+      if (e.elite && !v.root.userData.elite) { v.root.userData.elite = true; v.root.scale.multiplyScalar(1.18); }
       const tint = e.hitFlash < 0.06 ? 0x555555 : e.stunTimer > 0 ? 0x2a6aa0 : e.burnTimer > 0 ? 0xa04010 : e.enraged ? 0x902010 : e.haste > 0 ? 0x806010 : e.vulnTimer > 0 ? 0x802030 : e.speedMul < 1 ? 0x205a80 : 0;
       for (const m of v.mats) {
         m.emissive.setHex(tint);

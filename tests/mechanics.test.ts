@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { EnemyId } from '../src/config/enemies';
+import type { EnemyId, EnemyMod } from '../src/config/enemies';
+import { MODS } from '../src/config/game';
+import { WAVES } from '../src/config/waves';
+import { canTarget } from '../src/sim/combat';
 import { MAPS } from '../src/config/maps';
 import type { TowerId } from '../src/config/towers';
 import type { WaveDef } from '../src/config/waves';
@@ -15,7 +18,7 @@ const one = (enemy: EnemyId, count = 1, interval = 1): WaveDef[] => [{ groups: [
 const run = (w: World, seconds: number, onEvent?: (e: SimEvent) => void) => {
   for (let t = 0; t < seconds; t += 1 / 60) { w.update(1 / 60); for (const e of w.drainEvents()) onEvent?.(e); }
 };
-interface Internals { hit(e: Enemy, raw: number, t: Tower, hits?: number): void; damageTower(t: Tower, d: number, src?: string): void; fireShot(x: number, y: number, t: Tower, style: string, speed: number, dmg: number, r: number, src: string): void }
+interface Internals { applyDamage(e: Enemy, d: number, t: Tower | null): void; hit(e: Enemy, raw: number, t: Tower, hits?: number): void; damageTower(t: Tower, d: number, src?: string): void; fireShot(x: number, y: number, t: Tower, style: string, speed: number, dmg: number, r: number, src: string): void }
 const internals = (w: World) => w as unknown as Internals;
 
 /** A world with one enemy of `id` already on the road, and plenty of cash. */
@@ -102,7 +105,7 @@ describe('armor, resistances and debuffs', () => {
   it('armor reduces weak hits; armor pierce restores them', () => {
     const plain = damageOf('bulwark', 'rifle', [0, 0], 10);
     const ap = damageOf('bulwark', 'rifle', [2, 0], 10);
-    expect(plain).toBeCloseTo(6); // armor 4
+    expect(plain).toBeCloseTo(7); // armor 30%
     expect(ap).toBeCloseTo(10);
     expect(damageOf('bulwark', 'marksman', [0, 0], 10)).toBeCloseTo(10);
   });
@@ -113,10 +116,10 @@ describe('armor, resistances and debuffs', () => {
     const mortar = tower(w, 'mortar', [0, 3], 13, 6);
     const rifle = tower(w, 'rifle', [0, 0], 14, 6);
     internals(w).hit(e, 1, mortar);
-    expect(e.shred).toBe(2);
+    expect(e.shred).toBeCloseTo(0.2);
     const hp = e.hp;
     internals(w).hit(e, 10, rifle);
-    expect(hp - e.hp).toBeCloseTo(8); // armor 4 - 2 shred
+    expect(hp - e.hp).toBeCloseTo(9); // armor 30% - 20% shred
   });
 
   it('marks (Spotter Laser) make the target take +20% from every tower', () => {
@@ -319,6 +322,7 @@ describe('shields, enrage and mode length', () => {
     const { w, e } = setup('warlord');
     const t = tower(w, 'rifle');
     let enraged = 0;
+    e.armor = 0; // whole-HP fractions below
     internals(w).hit(e, e.maxHp * 0.3, t);
     for (const ev of w.drainEvents()) if (ev.type === 'enrage') enraged++;
     expect(enraged).toBe(0);
@@ -331,9 +335,37 @@ describe('shields, enrage and mode length', () => {
     expect(fast).toBeGreaterThan(e.def.speed * 1.2 * e.speedMul);
   });
 
-  it('Recruit lasts 15 waves, Regular 20, Veteran 25', () => {
-    expect(new World(map, { difficulty: 'recruit' }).totalWaves).toBe(15);
-    expect(new World(map, { difficulty: 'regular' }).totalWaves).toBe(20);
-    expect(new World(map, { difficulty: 'veteran' }).totalWaves).toBe(25);
+  it('Recruit lasts 20 waves, Regular 25, Veteran 30', () => {
+    expect(new World(map, { difficulty: 'recruit' }).totalWaves).toBe(20);
+    expect(new World(map, { difficulty: 'regular' }).totalWaves).toBe(25);
+    expect(new World(map, { difficulty: 'veteran' }).totalWaves).toBe(30);
+  });
+});
+
+describe('wave trait mods (hidden, armored, shielded, elite)', () => {
+  const spawnWith = (mods: EnemyMod[], id: EnemyId = 'trooper') => {
+    const w = new World(map, { difficulty: 'regular', waves: [{ groups: [{ enemy: id, count: 1, interval: 1, delay: 0, mods }] }] });
+    w.startNextWave(); w.update(0.05);
+    return { w, e: w.enemies[0] };
+  };
+  it('hidden needs detection, armored adds armor, shielded adds a shield', () => {
+    const plain = spawnWith([]).e;
+    const { e } = spawnWith(['hidden', 'armored', 'shielded']);
+    expect(e.hidden).toBe(true);
+    expect(canTarget(e, { air: true, ground: true, detects: false })).toBe(false);
+    expect(canTarget(e, { air: true, ground: true, detects: true })).toBe(true);
+    expect(e.armor).toBeCloseTo(plain.armor + MODS.armored);
+    expect(e.shield).toBeGreaterThan(0);
+  });
+  it('elites have more health and pay double', () => {
+    const plain = spawnWith([]);
+    const elite = spawnWith(['elite']);
+    expect(elite.e.maxHp).toBeCloseTo(plain.e.maxHp * MODS.eliteHp, -1);
+    const pay = (r: { w: World; e: Enemy }) => { const g0 = r.w.economy.gold; internals(r.w).applyDamage(r.e, 1e6, null); return r.w.economy.gold - g0; };
+    expect(pay(elite)).toBe(pay(plain) * 2);
+  });
+  it('wave 14 mixes hidden and armored troopers; veteran adds elite-only waves', () => {
+    expect(WAVES[13].groups.some((grp) => grp.mods?.includes('hidden') && grp.mods.includes('armored'))).toBe(true);
+    expect(WAVES.slice(25).every((wv) => wv.groups.some((grp) => grp.mods?.length))).toBe(true);
   });
 });

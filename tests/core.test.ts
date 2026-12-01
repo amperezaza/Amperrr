@@ -34,10 +34,11 @@ describe('Path', () => {
 });
 
 describe('combat math', () => {
-  it('armor reduces damage with a floor', () => {
-    expect(mitigate(20, 5)).toBe(15);
-    expect(mitigate(4, 10)).toBe(1);
-    expect(mitigate(20, 5, true)).toBe(20);
+  it('armor blocks a share of every hit, capped at 80%', () => {
+    expect(mitigate(20, 0.25)).toBeCloseTo(15);
+    expect(mitigate(100, 0.25)).toBeCloseTo(75);
+    expect(mitigate(10, 2)).toBeCloseTo(2);
+    expect(mitigate(20, 0.25, true)).toBe(20);
   });
   it('slow resistance', () => {
     expect(slowFactor(0.5)).toBe(0.5);

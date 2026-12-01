@@ -35,7 +35,7 @@ export interface TowerStats {
   spinMin: number;
   /** Railgun beam width. */
   lineWidth: number;
-  /** Flat armor ignored per hit (99 = all). */
+  /** Share of enemy armor ignored per hit (1 = all). */
   armorPierce: number;
   /** Shots fired per attack; extra shots pick other targets, otherwise the main one. */
   multishot: number;
@@ -51,7 +51,7 @@ export interface TowerStats {
   /** Marked enemies take +mark extra damage from every source. */
   mark: number;
   markDuration: number;
-  /** Armor removed per hit, up to shredMax. */
+  /** Armor share removed per hit (0.1 = 10 points of armor), up to shredMax. */
   shred: number;
   shredMax: number;
   /** Pushes ground enemies back along the road (pixels). */
@@ -139,12 +139,12 @@ const up = (name: string, cost: number, desc: string, m: Omit<UpgradeDef, 'name'
 export const TOWERS: Record<TowerId, TowerDef> = {
   rifle: {
     id: 'rifle', name: 'Rifle Post', role: 'Cheap all-rounder', strong: 'Early waves, hits air', weak: 'Armor, big health pools',
-    kind: 'projectile', color: 0x8fa05a, accent: 0xe8e2b0, cost: 60, projectileSpeed: 900, defaultTargeting: 'first',
+    kind: 'projectile', color: 0x8fa05a, accent: 0xe8e2b0, cost: 60, projectileSpeed: 900, defaultTargeting: 'first', limit: 12,
     base: { hp: 100, damage: 10, range: 135, fireRate: 2, hitsAir: true },
     paths: [
       { name: 'Marksmanship', blurb: 'Hard-hitting rifle team', tiers: [
         up('Steady Aim', 45, '+5 damage, +15% rate.', { add: { damage: 5 }, mul: { fireRate: 1.15 } }),
-        up('AP Rounds', 100, 'Ignores 4 armor, +6 damage, +15% rate.', { add: { armorPierce: 4, damage: 6 }, mul: { fireRate: 1.15 } }),
+        up('AP Rounds', 100, 'Ignores 40% armor, +6 damage, +15% rate.', { add: { armorPierce: 0.4, damage: 6 }, mul: { fireRate: 1.15 } }),
         up('Double Tap', 280, 'Fires 60% faster.', { mul: { fireRate: 1.6 } }),
         up('Veteran Squad', 650, 'Huge damage and 15% x2 crits.', { mul: { damage: 1.8, fireRate: 1.2 }, add: { critChance: 0.15 } }),
       ] },
@@ -158,13 +158,13 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   gatling: {
     id: 'gatling', name: 'Gatling Nest', role: 'Sustained fire', strong: 'Swarms, fast units, air', weak: 'Armor, spin-up delay',
-    kind: 'projectile', color: 0x6f7a86, accent: 0xffd27a, cost: 170, projectileSpeed: 1000, defaultTargeting: 'first',
+    kind: 'projectile', color: 0x6f7a86, accent: 0xffd27a, cost: 170, projectileSpeed: 1000, defaultTargeting: 'first', limit: 6,
     base: { hp: 160, damage: 5, range: 125, fireRate: 10, spinUp: 2.5, spinMin: 0.3, hitsAir: true },
     paths: [
       { name: 'Overdrive', blurb: 'More bullets, faster', tiers: [
         up('Greased Bearings', 70, 'Spins up twice as fast, +1 damage.', { mul: { spinUp: 0.5 }, add: { spinMin: 0.2, damage: 1 } }),
         up('High-Cycle Motor', 135, '+35% fire rate, +1 damage.', { mul: { fireRate: 1.35 }, add: { damage: 1 } }),
-        up('Tungsten Rounds', 400, 'Ignores 5 armor, +3 damage.', { add: { armorPierce: 5, damage: 3 } }),
+        up('Tungsten Rounds', 400, 'Ignores 50% armor, +3 damage.', { add: { armorPierce: 0.5, damage: 3 } }),
         up('Twin Mount', 950, 'Second gun: fires at 2 targets, +20% rate.', { add: { multishot: 1 }, mul: { fireRate: 1.2 } }),
       ] },
       { name: 'Suppression', blurb: 'Control and anti-air', tiers: [
@@ -177,12 +177,12 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   breacher: {
     id: 'breacher', name: 'Breacher', role: 'Close-range brawler', strong: 'Crowds at corners, tanking', weak: 'Short range, ground only',
-    kind: 'pellets', color: 0xa0704a, accent: 0xffc98a, cost: 110, defaultTargeting: 'close',
+    kind: 'pellets', color: 0xa0704a, accent: 0xffc98a, cost: 110, defaultTargeting: 'close', limit: 6,
     base: { hp: 190, damage: 9, range: 95, fireRate: 1.1, pellets: 5, spread: 0.7 },
     paths: [
       { name: 'Slugger', blurb: 'Heavy shells that stop enemies', tiers: [
         up('Heavy Shot', 70, '+5 pellet damage.', { add: { damage: 5 } }),
-        up('Sabot Slugs', 130, 'Pellets ignore 4 armor, +3 damage.', { add: { armorPierce: 4, damage: 3 } }),
+        up('Sabot Slugs', 130, 'Pellets ignore 40% armor, +3 damage.', { add: { armorPierce: 0.4, damage: 3 } }),
         up('Concussion', 330, 'Knocks enemies back; 15% chance to stun.', { add: { knockback: 22, stunChance: 0.15, stunDuration: 0.5 } }),
         up("Dragon's Breath", 720, 'Incendiary shells burn 20/s, +2 pellets.', { add: { burn: 20, burnDuration: 3, pellets: 2 } }),
       ] },
@@ -196,7 +196,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   mortar: {
     id: 'mortar', name: 'Mortar Pit', role: 'Splash damage', strong: 'Groups of ground units', weak: 'Air, fast units, slow shells',
-    kind: 'projectile', color: 0x5d6b45, accent: 0xff9a4d, cost: 100, projectileSpeed: 360, defaultTargeting: 'first',
+    kind: 'projectile', color: 0x5d6b45, accent: 0xff9a4d, cost: 100, projectileSpeed: 360, defaultTargeting: 'first', limit: 6,
     base: { hp: 120, damage: 26, range: 150, fireRate: 0.8, splash: 55, damageType: 'explosive' },
     paths: [
       { name: 'Heavy Shells', blurb: 'Bigger booms', tiers: [
@@ -208,15 +208,15 @@ export const TOWERS: Record<TowerId, TowerDef> = {
       { name: 'Artillery', blurb: 'Range, air bursts and armor shred', tiers: [
         up('Range Tables', 60, '+40 range, +6 damage.', { add: { range: 40, damage: 6 } }),
         up('Airburst Fuze', 135, 'Shells can hit flying enemies (60% damage to them). +6 damage.', { set: { hitsAir: true }, add: { damage: 6, airBonus: -0.4 } }),
-        up('Shrapnel', 300, 'Each hit strips 2 armor (up to 6).', { add: { shred: 2, shredMax: 6 } }),
+        up('Shrapnel', 300, 'Each hit strips 20% armor (up to 60%).', { add: { shred: 0.2, shredMax: 0.6 } }),
         up('Fire Mission', 800, 'Fires twice as fast, +40 range.', { mul: { fireRate: 2 }, add: { range: 40 } }),
       ] },
     ],
   },
   marksman: {
     id: 'marksman', name: 'Marksman Nest', role: 'Sniper, sees stealth', strong: 'Armor, stealth, bosses', weak: 'Swarms, slow fire, air (base)',
-    kind: 'hitscan', color: 0x4f6b4a, accent: 0xd6ffd9, cost: 140, defaultTargeting: 'strong',
-    base: { hp: 80, damage: 65, range: 280, fireRate: 0.4, armorPierce: 99, detect: true },
+    kind: 'hitscan', color: 0x4f6b4a, accent: 0xd6ffd9, cost: 140, defaultTargeting: 'strong', limit: 5,
+    base: { hp: 80, damage: 65, range: 280, fireRate: 0.4, armorPierce: 1, detect: true },
     paths: [
       { name: 'Elite Sniper', blurb: 'One shot, one kill', tiers: [
         up('Match Grade', 70, '+40 damage.', { add: { damage: 40 } }),
@@ -234,7 +234,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   cryo: {
     id: 'cryo', name: 'Cryo Emitter', role: 'Slows enemies', strong: 'Fast units, setting up combos', weak: 'Low damage, ground only',
-    kind: 'projectile', color: 0x6fd8ff, accent: 0xd8f6ff, cost: 80, projectileSpeed: 520, defaultTargeting: 'first',
+    kind: 'projectile', color: 0x6fd8ff, accent: 0xd8f6ff, cost: 80, projectileSpeed: 520, defaultTargeting: 'first', limit: 5,
     base: { hp: 110, damage: 4, range: 125, fireRate: 1.2, slow: 0.55, slowDuration: 1.6, damageType: 'cold' },
     paths: [
       { name: 'Deep Freeze', blurb: 'Stops enemies cold', tiers: [
@@ -245,7 +245,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
       ] },
       { name: 'Brittle', blurb: 'Makes enemies easier to kill', tiers: [
         up('Wide Nozzle', 60, 'Shots splash in a 45 radius.', { add: { splash: 45 } }),
-        up('Brittle Frost', 120, 'Each hit strips 1 armor (up to 4).', { add: { shred: 1, shredMax: 4 } }),
+        up('Brittle Frost', 120, 'Each hit strips 10% armor (up to 40%).', { add: { shred: 0.1, shredMax: 0.4 } }),
         up('Shatter', 300, 'Frozen enemies take +25% damage from all towers.', { add: { mark: 0.25, markDuration: 2 } }),
         up('Cryo Flak', 520, 'Hits flying enemies, +12 damage, +20 range.', { set: { hitsAir: true }, add: { damage: 12, range: 20 } }),
       ] },
@@ -253,7 +253,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   tesla: {
     id: 'tesla', name: 'Tesla Coil', role: 'Chain lightning', strong: 'Swarms, groups, air', weak: 'Insulated troops, armor',
-    kind: 'chain', color: 0x8c7bff, accent: 0xeadcff, cost: 130, defaultTargeting: 'first',
+    kind: 'chain', color: 0x8c7bff, accent: 0xeadcff, cost: 130, defaultTargeting: 'first', limit: 5,
     base: { hp: 130, damage: 17, range: 130, fireRate: 0.9, chains: 3, chainRange: 95, chainFalloff: 0.78, damageType: 'energy', hitsAir: true },
     paths: [
       { name: 'Overcharge', blurb: 'Bigger, longer arcs', tiers: [
@@ -266,13 +266,13 @@ export const TOWERS: Record<TowerId, TowerDef> = {
         up('Capacitor', 75, '+12 damage.', { add: { damage: 12 } }),
         up('Disruptor', 130, 'Enemies hit can’t attack towers for 1.5s. +4 damage.', { add: { disarm: 1.5, damage: 4 } }),
         up('Conductive', 320, '+60% damage to slowed, frozen or marked enemies.', { add: { debuffBonus: 0.6 } }),
-        up('Ion Lance', 760, 'Single massive bolt: x4 damage, ignores 6 armor.', { set: { chains: 1 }, mul: { damage: 4, fireRate: 1.3 }, add: { armorPierce: 6 } }),
+        up('Ion Lance', 760, 'Single massive bolt: x4 damage, ignores 60% armor.', { set: { chains: 1 }, mul: { damage: 4, fireRate: 1.3 }, add: { armorPierce: 0.6 } }),
       ] },
     ],
   },
   flak: {
     id: 'flak', name: 'Flak Battery', role: 'Anti-air', strong: 'Drones, gunships, kamikazes', weak: 'Can’t hit ground (base)',
-    kind: 'projectile', color: 0x7a6a4a, accent: 0xffe08a, cost: 110, projectileSpeed: 750, defaultTargeting: 'first',
+    kind: 'projectile', color: 0x7a6a4a, accent: 0xffe08a, cost: 110, projectileSpeed: 750, defaultTargeting: 'first', limit: 6,
     base: { hp: 130, damage: 14, range: 155, fireRate: 1.3, splash: 40, damageType: 'explosive', hitsAir: true, hitsGround: false },
     paths: [
       { name: 'Flak Burst', blurb: 'Clear the skies', tiers: [
@@ -291,7 +291,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   relay: {
     id: 'relay', name: 'Command Relay', role: 'Support', strong: 'Boosts and heals nearby towers', weak: 'No attack of its own',
-    kind: 'support', color: 0x4a7fb5, accent: 0xbfe0ff, cost: 150, defaultTargeting: 'first',
+    kind: 'support', color: 0x4a7fb5, accent: 0xbfe0ff, cost: 150, defaultTargeting: 'first', limit: 3,
     base: { hp: 150, range: 130, auraRadius: 130, auraDamage: 0.15, auraRepair: 3 },
     paths: [
       { name: 'Logistics', blurb: 'Make every gun better', tiers: [
@@ -310,8 +310,8 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   railgun: {
     id: 'railgun', name: 'Railgun', role: 'Heavy line piercer', strong: 'Armor, bosses, lines of enemies', weak: 'Very expensive, slow, ground only',
-    kind: 'rail', color: 0x3d4a5c, accent: 0x7fe7ff, cost: 400, defaultTargeting: 'strong',
-    base: { hp: 260, damage: 260, range: 270, fireRate: 0.33, lineWidth: 18, armorPierce: 99, damageType: 'energy' },
+    kind: 'rail', color: 0x3d4a5c, accent: 0x7fe7ff, cost: 400, defaultTargeting: 'strong', limit: 3,
+    base: { hp: 260, damage: 260, range: 270, fireRate: 0.33, lineWidth: 18, armorPierce: 1, damageType: 'energy' },
     paths: [
       { name: 'Capacitor Bank', blurb: 'Raw power', tiers: [
         up('Coolant', 170, '+20% fire rate.', { mul: { fireRate: 1.2 } }),
@@ -348,12 +348,12 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   garage: {
     id: 'garage', name: 'Motor Pool', role: 'Sends units down the road', strong: 'Blocking crowds, fast units, buying time', weak: 'Bosses run units over',
-    kind: 'summon', color: 0x5a6a4a, accent: 0xffd27a, cost: 300, defaultTargeting: 'first',
+    kind: 'summon', color: 0x5a6a4a, accent: 0xffd27a, cost: 300, defaultTargeting: 'first', limit: 3,
     base: { hp: 180, range: 130, damage: 8, fireRate: 2, unitRange: 110, unitHp: 120, unitSpeed: 55, unitEvery: 7, unitMax: 2, unitRam: 15 },
     paths: [
       { name: 'Armor Column', blurb: 'Heavier vehicles', tiers: [
         up('Armored Jeeps', 140, 'Units +80 HP, +4 damage.', { add: { unitHp: 80, damage: 4 } }),
-        up('Halftracks', 260, 'Units +120 HP, ignore 3 armor, ram harder.', { add: { unitHp: 120, armorPierce: 3, unitRam: 15 } }),
+        up('Halftracks', 260, 'Units +120 HP, ignore 30% armor, ram harder.', { add: { unitHp: 120, armorPierce: 0.3, unitRam: 15 } }),
         up('Light Tanks', 650, 'Tank shells: +30 damage, splash, 500 HP.', { add: { unitHp: 300, damage: 30, splash: 40, unitRam: 20 }, mul: { fireRate: 0.5 }, set: { damageType: 'explosive' } }),
         up('Siege Tanks', 1400, 'Heavy tanks: 1100 HP, double damage, can stand up to bosses.', { add: { unitHp: 600, unitRam: 50 }, mul: { damage: 2 } }),
       ] },
@@ -371,7 +371,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     base: { hp: 220, range: 110, damage: 12, fireRate: 3, unitSpeed: 120 },
     paths: [
       { name: 'Gunship', blurb: 'More firepower', tiers: [
-        up('Heavy Guns', 200, '+5 damage, ignores 2 armor.', { add: { damage: 5, armorPierce: 2 } }),
+        up('Heavy Guns', 200, '+5 damage, ignores 20% armor.', { add: { damage: 5, armorPierce: 0.2 } }),
         up('Rocket Pods', 420, 'Rockets: +8 damage and small splash.', { add: { damage: 8, splash: 35 } }),
         up('Guided Missiles', 950, '+30 damage, +50% vs bosses, a bit slower.', { add: { damage: 30, bossBonus: 0.5 }, mul: { fireRate: 0.8 } }),
         up('Attack Gunship', 1900, 'Double damage and fires at two targets.', { mul: { damage: 2 }, add: { multishot: 1 } }),

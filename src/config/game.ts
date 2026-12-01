@@ -17,8 +17,8 @@ export const ECONOMY = {
   rewardMul: 1.6,
   /** Towers placed since the last wave started are refunded in full (misclick protection). */
   fullRefundBeforeWave: true,
-  waveBonusBase: 25,
-  waveBonusPerWave: 5,
+  waveBonusBase: 60,
+  waveBonusPerWave: 12,
   /** Bonus for calling the next wave while enemies are still on the field. */
   earlyCallBonusBase: 10,
   earlyCallBonusPerWave: 2,
@@ -32,11 +32,14 @@ export const COOP = {
 };
 
 export const COMBAT = {
-  /** Armor can never reduce a hit below this fraction of its raw damage. */
-  minDamageFraction: 0.25,
+  /** Armor blocks a share of every hit, never more than this. */
+  maxArmor: 0.8,
   /** Seconds between target re-acquisition checks for idle towers. */
   retargetInterval: 0.1,
 };
+
+/** Wave modifiers on single enemies (see EnemyMod). */
+export const MODS = { armored: 0.25, shield: 0.6, eliteHp: 1.8, eliteArmor: 0.1, eliteReward: 2 };
 
 export const GAME_SPEEDS = [1, 2, 3] as const;
 
@@ -66,9 +69,9 @@ export interface Difficulty {
 
 /** Difficulty modes. Each map remembers its best stars per difficulty. */
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
-  recruit: { id: 'recruit', name: 'Recruit', blurb: '15 waves. Smaller waves, more cash and lives. Towers can’t be destroyed.', towerDamage: false, waves: 15, enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false, waveTimer: 60, bossSkillCd: 1.4 },
-  regular: { id: 'regular', name: 'Regular', blurb: '20 waves. The intended challenge. Plan your counters.', towerDamage: true, waves: 20, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false, waveTimer: 50, bossSkillCd: 1.2 },
-  veteran: { id: 'veteran', name: 'Veteran', blurb: '25 waves with elite squads, harder hits, less cash and 10 lives.', towerDamage: true, waves: 25, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true, waveTimer: 45, bossSkillCd: 1 },
+  recruit: { id: 'recruit', name: 'Recruit', blurb: '20 waves. Smaller waves, more cash and lives. Towers can’t be destroyed.', towerDamage: false, waves: 20, enemyHp: 0.85, enemyDamage: 0.7, startCash: 1.3, lives: 30, countMul: 0.85, rewardMul: 1.15, elite: false, waveTimer: 60, bossSkillCd: 1.4 },
+  regular: { id: 'regular', name: 'Regular', blurb: '25 waves. The intended challenge. Plan your counters.', towerDamage: true, waves: 25, enemyHp: 1, enemyDamage: 1, startCash: 1, lives: 20, countMul: 1, rewardMul: 1, elite: false, waveTimer: 50, bossSkillCd: 1.2 },
+  veteran: { id: 'veteran', name: 'Veteran', blurb: '30 waves with elite squads, harder hits, less cash and 10 lives.', towerDamage: true, waves: 30, enemyHp: 1.05, enemyDamage: 1.25, startCash: 0.9, lives: 10, countMul: 1, rewardMul: 0.95, elite: true, waveTimer: 45, bossSkillCd: 1 },
 };
 export const DIFFICULTY_ORDER: DifficultyId[] = ['recruit', 'regular', 'veteran'];
 

@@ -1,7 +1,7 @@
-import type { EnemyId } from '../config/enemies';
+import type { EnemyId, EnemyMod } from '../config/enemies';
 import type { WaveDef } from '../config/waves';
 
-interface Spawn { t: number; enemy: EnemyId; hpMul: number }
+interface Spawn { t: number; enemy: EnemyId; hpMul: number; mods?: EnemyMod[] }
 
 export interface ActiveWave {
   wave: number; // 1-based
@@ -28,7 +28,7 @@ export class WaveScheduler {
 
   static expand(def: WaveDef): Spawn[] {
     const out: Spawn[] = [];
-    for (const g of def.groups) for (let i = 0; i < g.count; i++) out.push({ t: g.delay + i * g.interval, enemy: g.enemy, hpMul: g.hpMul ?? 1 });
+    for (const g of def.groups) for (let i = 0; i < g.count; i++) out.push({ t: g.delay + i * g.interval, enemy: g.enemy, hpMul: g.hpMul ?? 1, mods: g.mods });
     return out.sort((a, b) => a.t - b.t);
   }
 
@@ -44,11 +44,12 @@ export class WaveScheduler {
   }
 
   /** Advances time and calls `spawn` for each enemy due. */
-  update(dt: number, spawn: (enemy: EnemyId, wave: ActiveWave, hpMul: number) => void): void {
+  update(dt: number, spawn: (enemy: EnemyId, wave: ActiveWave, hpMul: number, mods?: EnemyMod[]) => void): void {
     for (const w of this.active) {
       w.time += dt;
       while (w.cursor < w.spawns.length && w.spawns[w.cursor].t <= w.time) {
-        spawn(w.spawns[w.cursor].enemy, w, w.spawns[w.cursor].hpMul);
+        const s = w.spawns[w.cursor];
+        spawn(s.enemy, w, s.hpMul, s.mods);
         w.cursor++;
       }
     }

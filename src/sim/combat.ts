@@ -1,10 +1,10 @@
 import { COMBAT } from '../config/game';
 import type { Enemy, TargetMode } from './types';
 
-/** Damage after flat armor reduction; never below minDamageFraction of the raw hit. */
+/** Damage after armor: armor is a share of each hit blocked (0.4 = 40%), capped at COMBAT.maxArmor. */
 export function mitigate(raw: number, armor: number, pierce = false): number {
   if (pierce || armor <= 0) return raw;
-  return Math.max(raw * COMBAT.minDamageFraction, raw - armor);
+  return raw * (1 - Math.min(COMBAT.maxArmor, armor));
 }
 
 /** Effective speed multiplier from a slow, accounting for resistance. */
@@ -17,7 +17,7 @@ export interface TargetFilter { detects: boolean; air: boolean; ground: boolean;
 const ANY: TargetFilter = { detects: true, air: true, ground: true };
 
 export function canTarget(e: Enemy, f: TargetFilter): boolean {
-  if (!e.alive || ((e.def.stealth || e.cloak > 0) && !f.detects)) return false;
+  if (!e.alive || ((e.hidden || e.cloak > 0) && !f.detects)) return false;
   if (e.def.flying ? !f.air : !f.ground) return false;
   return !f.exclude?.has(e);
 }

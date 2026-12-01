@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
-import { ENEMIES, type EnemyId } from '../config/enemies';
+import { ENEMIES, MOD_LABEL, type EnemyId, type EnemyMod } from '../config/enemies';
 import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X } from '../config/game';
 import { TOWERS, type TowerId } from '../config/towers';
 import { ABILITIES } from '../config/abilities';
@@ -335,7 +335,7 @@ export class UIScene extends Phaser.Scene {
       const paths = def.paths.map((p, i) => `${i === 0 ? 'A' : 'B'} ${p.name}: ${p.blurb}\n   ${p.tiers.map((t) => t.name).join(' › ')}`);
       this.infoBody.setY(INFO_Y + 22).setText([
         ...(isUnlocked(def.id) ? [] : ['Unlock it in the Armory from the main menu.', '']),
-        def.role,
+        `${def.role}${def.limit ? `  •  Limit ${w.countOwned(def.id)}/${def.limit}` : ''}`,
         `Strong vs: ${def.strong}`,
         `Weak vs: ${def.weak}`,
         '',
@@ -355,11 +355,20 @@ export class UIScene extends Phaser.Scene {
       } else {
         const wave = w.waves.waves[n - 1];
         this.infoTitle.setText(`Next: wave ${n}/${w.totalWaves}${wave.title ? ` • ${wave.title}` : ''}`);
-        const counts = new Map<EnemyId, number>();
-        for (const grp of wave.groups) counts.set(grp.enemy, (counts.get(grp.enemy) ?? 0) + grp.count);
-        const lines = [...counts].map(([id, c]) => { const e = ENEMIES[id]; return `${e.name} x${c}${e.tag ? `  • ${e.tag}` : ''}`; });
-        const ids = [...counts.keys()];
+        const counts = new Map<string, { id: EnemyId; mods: EnemyMod[]; n: number }>();
+        for (const grp of wave.groups) {
+          const key = grp.enemy + ':' + (grp.mods ?? []).join(',');
+          const c = counts.get(key) ?? { id: grp.enemy, mods: grp.mods ?? [], n: 0 };
+          c.n += grp.count; counts.set(key, c);
+        }
+        const lines = [...counts.values()].map(({ id, mods, n }) => { const e = ENEMIES[id]; return `${mods.map((k) => MOD_LABEL[k] + ' ').join('')}${e.name} x${n}${e.tag ? `  • ${e.tag}` : ''}`; });
+        const ids = [...new Set(wave.groups.map((grp) => grp.enemy))];
+        const mods = new Set(wave.groups.flatMap((grp) => grp.mods ?? []));
         const warn: string[] = [];
+        if (ids.some((id) => ENEMIES[id].boss || ENEMIES[id].miniBoss)) lines.unshift('!! BOSS WAVE !!');
+        if (mods.has('hidden')) warn.push('! Hidden: some normal enemies are invisible here. Bring detection.');
+        if (mods.has('elite')) warn.push('! Elite: almost double health and armor, double bounty.');
+        if (mods.has('shielded')) warn.push('! Shielded: a shield soaks hits first. Tesla breaks it fastest.');
         if (ids.some((id) => ENEMIES[id].stealth)) warn.push('! Stealth: needs detection (Marksman, Rifle Recon 2, Relay Sensor Mast).');
         if (ids.some((id) => ENEMIES[id].flying || ENEMIES[id].split)) warn.push('! Air: Mortar, Breacher and Cryo can’t hit flyers without upgrades.');
         for (const id of ids) {

@@ -229,7 +229,7 @@ export class Views {
       const face = e.targetTower && e.attackAnim < 0.6 ? Math.atan2(e.targetTower.y - e.y, e.targetTower.x - e.x) : e.heading;
       s.rotation = Phaser.Math.Angle.RotateTo(s.rotation, face, 0.25);
     } else s.rotation += 0.3;
-    if (e.def.stealth || e.cloak > 0) s.setAlpha(0.45 + 0.15 * Math.sin(this.clock * 4 + v.bob));
+    if (e.hidden || e.cloak > 0) s.setAlpha(0.45 + 0.15 * Math.sin(this.clock * 4 + v.bob));
     else if (s.alpha < 1) s.setAlpha(1);
     if (e.hitFlash < 0.06) s.setTintFill(0xffffff);
     else if (e.stunTimer > 0) s.setTint(0x7fc8ff);
@@ -243,7 +243,7 @@ export class Views {
 
   private drawEnemyBar(e: Enemy, cx = e.x, top = e.y - e.def.radius - 12 - (e.def.flying ? FLY_LIFT : 0)): void {
     const big = e.def.boss || e.def.miniBoss;
-    if (e.hp >= e.maxHp && !big && e.maxShield <= 0) return;
+    if (e.hp >= e.maxHp && !big && e.maxShield <= 0 && !e.elite) return;
     const w = big ? 60 : Math.max(22, e.def.radius * 2.2), h = big ? 6 : 4;
     const x = cx - w / 2, y = top;
     const pct = Math.max(0, e.hp / e.maxHp);
@@ -251,7 +251,8 @@ export class Views {
     b.fillStyle(0x000000, 0.6); b.fillRect(x - 1, y - 1, w + 2, h + 2);
     b.fillStyle(e.def.boss ? 0xd94a3b : pct > 0.5 ? 0x7ee08a : pct > 0.25 ? 0xffd34d : 0xff5d73); b.fillRect(x, y, w * pct, h);
     const armor = Math.max(0, e.armor - e.shred);
-    if (e.armor > 0) { b.fillStyle(0x6a7088); b.fillRect(x, y + h + 1, Math.min(w, e.armor * 3), 2); b.fillStyle(0xbfc6d8); b.fillRect(x, y + h + 1, Math.min(w, armor * 3), 2); }
+    if (e.armor > 0) { b.fillStyle(0x6a7088); b.fillRect(x, y + h + 1, w * Math.min(1, e.armor), 2); b.fillStyle(0xbfc6d8); b.fillRect(x, y + h + 1, w * Math.min(1, armor), 2); }
+    if (e.elite) { b.fillStyle(0x000000, 0.7); b.fillCircle(x - 6, y + h / 2, 5); b.fillStyle(0xffd34d); b.fillCircle(x - 6, y + h / 2, 3.5); }
     if (e.maxShield > 0) { b.fillStyle(0x000000, 0.6); b.fillRect(x - 1, y - 5, w + 2, 4); b.fillStyle(0x5ec8ff); b.fillRect(x, y - 4, w * Math.max(0, e.shield / e.maxShield), 2); }
     if (e.vulnTimer > 0) { b.fillStyle(0xff5d5d); b.fillTriangle(x - 6, y - 1, x - 2, y + 2, x - 6, y + 5); }
   }

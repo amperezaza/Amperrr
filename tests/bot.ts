@@ -75,9 +75,9 @@ export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowe
     let stealth = 0, air = 0, armored = 0, boss = false, bigBoss = false, attackers = 0;
     for (const wd of look) for (const g of wd.groups) {
       const e = ENEMIES[g.enemy];
-      if (e.stealth) stealth += g.count;
+      if (e.stealth || g.mods?.includes('hidden')) stealth += g.count;
       if (e.flying || e.split) air += g.count * (e.split ? e.split.count : 1);
-      if (e.armor >= 3) armored += g.count;
+      if (e.armor >= 0.3 || g.mods?.includes('armored') || g.mods?.includes('elite')) armored += g.count;
       if (e.boss || e.miniBoss) boss = true;
       if (e.attack) attackers += g.count;
       if (e.boss && e.hp >= 5000) bigBoss = true;
@@ -89,7 +89,7 @@ export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowe
       return build('marksman', 1);
     }
     if (air > 0 && coverage((t) => t.stats.hitsAir) < 0.45) return build("flak", 0);
-    if (armored > 0 && coverage((t) => t.stats.armorPierce >= 4) < 0.5) {
+    if (armored > 0 && coverage((t) => t.stats.armorPierce >= 0.3) < 0.5) {
       const r = buyUp(fighters.find((t) => t.type === 'rifle' && t.tiers[0] < 2), 0);
       if (r !== null) return r;
       return build('marksman', 0);

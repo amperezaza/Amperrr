@@ -14,6 +14,10 @@ export interface Enemy {
   hp: number;
   maxHp: number;
   armor: number;
+  /** Invisible without detection (the type is stealthy, or the wave made it hidden). */
+  hidden: boolean;
+  /** Elite spawn: tougher, pays double, drawn with a gold marker. */
+  elite: boolean;
   dist: number;
   x: number;
   y: number;

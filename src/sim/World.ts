@@ -1,6 +1,6 @@
-import { COLS, COOP, DIFFICULTIES, ECONOMY, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
+import { COLS, COMBAT, COOP, DIFFICULTIES, ECONOMY, MODS, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
 import { ABILITIES, ABILITY_TIER } from '../config/abilities';
-import { ENEMIES, type BossSkill, type EnemyAttack, type EnemyId } from '../config/enemies';
+import { ENEMIES, type BossSkill, type EnemyAttack, type EnemyId, type EnemyMod } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
 import { campaign, type WaveDef } from '../config/waves';
@@ -372,7 +372,7 @@ export class World {
 
   private step(dt: number): void {
     this.time += dt;
-    this.waves.update(dt, (id, w, hpMul) => this.spawnEnemy(id, w, 0, hpMul));
+    this.waves.update(dt, (id, w, hpMul, mods) => this.spawnEnemy(id, w, 0, hpMul, mods));
     this.updateEnemies(dt);
     this.updateUnits(dt);
     this.applySupport(dt);
@@ -424,17 +424,21 @@ export class World {
     this.events.push({ type: 'waveStart', wave: w.wave, early: 0, title: this.waves.waves[w.wave - 1].title });
   }
 
-  private spawnEnemy(id: EnemyId, wave: ActiveWave, dist: number, hpMul = 1): Enemy {
+  private spawnEnemy(id: EnemyId, wave: ActiveWave, dist: number, hpMul = 1, mods?: EnemyMod[]): Enemy {
     const def = ENEMIES[id];
     const e = this.enemyPool.pop() ?? ({} as Enemy);
     const big = def.boss || def.miniBoss;
+    const elite = !!mods?.includes('elite');
+    if (elite) hpMul *= MODS.eliteHp;
     const hp = Math.round(def.hp * (big ? 1 : waveHpScale(wave.wave)) * hpMul * this.map.difficulty * this.difficulty.enemyHp * (this.players > 1 ? COOP.enemyHp : 1));
     e.id = this.nextId++;
     e.def = def;
     e.alive = true;
     e.hp = hp;
     e.maxHp = hp;
-    e.armor = def.armor;
+    e.armor = Math.min(COMBAT.maxArmor, def.armor + (mods?.includes('armored') ? MODS.armored : 0) + (elite ? MODS.eliteArmor : 0));
+    e.hidden = !!def.stealth || !!mods?.includes('hidden');
+    e.elite = elite;
     e.dist = dist;
     e.speedMul = 1;
     e.slowTimer = 0;
@@ -455,7 +459,7 @@ export class World {
     e.stunTimer = 0;
     e.stunGuard = 0;
     e.disarmTimer = 0;
-    e.shield = def.shield ? Math.round(def.shield * hp / def.hp) : 0;
+    e.shield = (def.shield ? Math.round(def.shield * hp / def.hp) : 0) + (mods?.includes('shielded') ? Math.round(hp * MODS.shield) : 0);
     e.maxShield = e.shield;
     e.enraged = false;
     // First skill comes at 60% of its interval; phase 2 skills fire 2s after the phase change.
@@ -1101,7 +1105,7 @@ export class World {
   }
 
   private kill(e: Enemy): void {
-    let reward = Math.round(e.def.reward * ECONOMY.rewardMul * this.difficulty.rewardMul);
+    let reward = Math.round(e.def.reward * ECONOMY.rewardMul * this.difficulty.rewardMul * (e.elite ? MODS.eliteReward : 1));
     this.payAll(reward);
     // Supply Depot salvage: the best depot covering the spot pays its owner extra.
     let depot: Tower | null = null;

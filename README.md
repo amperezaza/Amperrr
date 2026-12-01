@@ -9,7 +9,7 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 - T changes targeting, Delete sells. Towers sold before the next wave starts are refunded in full.
 - Start each wave with Space. Calling the next wave while enemies are still on the field earns bonus cash.
 - F changes game speed (1x, 2x, 3x). Esc or P pauses.
-- Modes: **Recruit** is 15 waves and towers can't be destroyed; **Regular** is 20 waves; **Veteran** is 25 waves with elite squads, harder hits and 10 lives.
+- Modes: **Recruit** is 20 waves and towers can't be destroyed; **Regular** is 25 waves; **Veteran** is 30 waves with elite squads, harder hits and 10 lives.
 
 ## Online co-op
 
@@ -27,7 +27,7 @@ Two players on two devices defend one base together. It works two ways:
 ## Coins and the Armory
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
-- New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests it wins Recruit on every map by itself (it does not win Regular).
+- New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests 12 upgraded Rifles win Recruit on every map (they do not win Regular).
 - Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Mortar (rank 3 / 200), Flak (4 / 250), Marksman (5 / 300), Cryo (6 / 300), Supply Depot (8 / 500), Gatling (9 / 450), Breacher (10 / 450), Tesla (12 / 650), Motor Pool (14 / 800), Command Relay (16 / 750), Chopper Pad (18 / 1000), Railgun (20 / 1500). Saves from before keep the towers they already had.
 - Perks are gone. Coins spent on perks were refunded once, at the old prices.
 - Everything is saved on the device. There is no real money and nothing random to buy.
@@ -72,6 +72,18 @@ How it works: the game logic, co-op and menus are unchanged. `src/render3d/World
 - **Effects:** explosions are real 3D fireballs with a light flash, shock rings, sparks, flying debris, rising smoke and scorch marks; tracers, rail shots and lightning are glowing beams. Mortar shells, helicopter rockets, Motor Pool cannons, Flak and Railgun hits each get their own blast. Classic 2D has matching fireball flashes.
 - **Range and boss warnings:** a selected tower's range shows as a glowing disc with a low wall around its edge; boss skill wind-ups draw a filling ring on the ground.
 - **Camera:** pinch or mouse wheel to zoom (up to 2.4x, toward the cursor), drag with two fingers or arrow keys to pan, Home to reset. Screen shake moves the 3D camera too.
+
+## Waves, enemies and limits (TDX-style)
+
+Mechanics inspired by other tower defense games, with Ironline's own enemies, numbers and art.
+
+- **Armor is a percentage.** An APC blocks 30% of every hit, a Walker 30%, the Juggernaut 40% (cap 80%). Armor pierce ignores a share of it (AP Rounds 40%, Marksman and Railgun all of it) and shred strips it (Shrapnel 20% per hit, up to 60%). The bar under an enemy's health shows its armor.
+- **Trait mixes.** Any wave group can be **Hidden** (needs detection), **Armored** (+25% armor), **Shielded** (a shield worth 60% of its health) or **Elite** (x1.8 health, +10% armor, double bounty, gold dot on its health bar). Examples: hidden armored troopers in wave 14, shielded drones in 16, elite gunships in 18. The wave preview names the traits and warns about them.
+- **Longer campaign with a steady ramp:** Recruit 20 waves, Regular 25, Veteran 30. Waves 26 to 30 are new Veteran waves built from trait mixes and elite squads (Phantom Armor, Elite Guard, Siege Line, Sky Fortress, Iron Tide).
+- **Cash after every wave:** $60 + $12 per wave number (wave 10 pays $180).
+- **Boss waves** are fixed milestones (7, 10, 13, 15, 20, 24, 25, 28, 30). The preview says BOSS WAVE, a "BOSS WAVE NEXT" banner and alarm play when the wave before is cleared, and the wave starts with a siren and the boss music.
+- **Placement limits** on every tower, per player: Rifle 12; Gatling, Breacher, Mortar, Flak and Supply Depot 6; Marksman, Cryo and Tesla 5; Railgun, Motor Pool and Command Relay 3; Chopper Pad 2. The shop card shows your count, such as "Limit 2/5".
+- Upgrades still use the two A/B paths.
 
 ## Sound and music
 
@@ -155,7 +167,7 @@ Veteran adds elite squads to every wave (new enemy types and tower attackers, no
 
 ## Balance testing
 
-`npm test` includes simulated players (`tests/bot.ts`). Current results with the counter-aware bot: it wins every map on Recruit, wins some Regular runs (narrowly), and has not beaten Veteran. No single tower type and no two-tower combination wins every map. Run `EXPLORE=1 npx vitest run tests/explore.test.ts --reporter=verbose` for per-strategy tables.
+`npm test` includes simulated players (`tests/bot.ts`). Current results with the counter-aware bot (3 builds x 3 maps): Recruit 9 of 9 wins over 20 waves; Regular 1 of 9 wins over 25 waves (the others fall between waves 10 and 19); Veteran 0 of 9, falling around wave 10 to 16. The bot ignores boss warnings and plays greedily, so a person should do better. No single tower type and no two-tower combination wins every map. Run `EXPLORE=1 npx vitest run tests/explore.test.ts --reporter=verbose` for per-strategy tables.
 
 Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pass (snow).
 
