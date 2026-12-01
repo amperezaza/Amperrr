@@ -38,6 +38,10 @@ export function computeStats(def: TowerDef, tiers: Tiers): TowerStats {
   // Every tier also reinforces the tower.
   s.hp *= 1 + TOWER_COMBAT.hpPerTier * (tiers[0] + tiers[1]);
   s.slow = Math.max(0.1, Math.min(1, s.slow));
+  // Global tower power dial (see TOWER_COMBAT.damageMul).
+  s.damage *= TOWER_COMBAT.damageMul;
+  s.burn *= TOWER_COMBAT.damageMul;
+  if ('unitDamage' in s) (s as { unitDamage: number }).unitDamage *= TOWER_COMBAT.damageMul;
   return s;
 }
 

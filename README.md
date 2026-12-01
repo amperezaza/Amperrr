@@ -167,7 +167,7 @@ Veteran adds elite squads to every wave (new enemy types and tower attackers, no
 
 ## Balance testing
 
-`npm test` includes simulated players (`tests/bot.ts`). Current results with the counter-aware bot (3 builds x 3 maps): Recruit 9 of 9 wins over 20 waves; Regular 1 of 9 wins over 25 waves (the others fall between waves 10 and 19); Veteran 0 of 9, falling around wave 10 to 16. The bot ignores boss warnings and plays greedily, so a person should do better. No single tower type and no two-tower combination wins every map. Run `EXPLORE=1 npx vitest run tests/explore.test.ts --reporter=verbose` for per-strategy tables.
+`npm test` includes simulated players (`tests/bot.ts`). All tower and unit damage runs through one dial, `TOWER_COMBAT.damageMul` in `src/config/game.ts` (now 0.85, a 15% cut). Current results with the counter-aware bot (3 builds x 3 maps): Recruit 9 of 9 wins over 20 waves, and 12 upgraded Rifles alone still win Recruit on every map; Regular 0 of 9 wins over 25 waves (best run reaches wave 24, most fall between 10 and 16); Veteran 0 of 9. The bot ignores boss warnings and plays greedily, so a person should do better. No single tower type and no two-tower combination wins every map. Run `EXPLORE=1 npx vitest run tests/explore.test.ts --reporter=verbose` for per-strategy tables.
 
 Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pass (snow).
 

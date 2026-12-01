@@ -27,11 +27,13 @@ describe('balance (simulated players)', () => {
     expect(wins('recruit').n).toBe(plans.length * MAPS.length);
   });
 
-  it('Regular: counter-aware mixed builds can win, but not every time', () => {
-    const r = wins('regular');
-    // Was 2+ before boss skills; the bot never reacts to skill warnings, so bosses are harder for it now.
-    expect(r.n).toBeGreaterThanOrEqual(1);
-    expect(r.n).toBeLessThan(plans.length * MAPS.length);
+  it('Regular: counter-aware mixed builds get deep, but do not win every time', () => {
+    // After the 15% tower damage cut the greedy bot no longer wins Regular (it ignores boss warnings
+    // and never sells or repositions), but its best run still reaches the last few waves.
+    let best = 0, n = 0;
+    for (const plan of plans) for (const m of MAPS) { const r = playBot(m, plan, true, 20, 'regular', 1, true); best = Math.max(best, r.wave); if (r.status === 'victory') n++; }
+    expect(best).toBeGreaterThanOrEqual(20);
+    expect(n).toBeLessThan(plans.length * MAPS.length);
   });
 
   it('Veteran is clearly harder than Regular', () => {

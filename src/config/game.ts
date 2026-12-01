@@ -76,6 +76,8 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
 export const DIFFICULTY_ORDER: DifficultyId[] = ['recruit', 'regular', 'veteran'];
 
 export const TOWER_COMBAT = {
+  /** Global multiplier on all tower and unit damage (lower = tougher matches). */
+  damageMul: 0.85,
   /** Global multiplier on every tower's HP from towers.ts. */
   towerHpMul: 1.4,
   /** Each upgrade tier adds this fraction of base HP. */

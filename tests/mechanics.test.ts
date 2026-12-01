@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EnemyId, EnemyMod } from '../src/config/enemies';
-import { MODS } from '../src/config/game';
+import { MODS, TOWER_COMBAT } from '../src/config/game';
 import { WAVES } from '../src/config/waves';
 import { canTarget } from '../src/sim/combat';
 import { MAPS } from '../src/config/maps';
@@ -162,7 +162,7 @@ describe('armor, resistances and debuffs', () => {
     internals(w).hit(e, 0.0001, g);
     const hp = e.hp;
     w.update(1);
-    expect(hp - e.hp).toBeCloseTo(12, 0);
+    expect(hp - e.hp).toBeCloseTo(12 * TOWER_COMBAT.damageMul, 0);
     expect(g.damageDealt).toBeGreaterThan(10);
   });
 });
