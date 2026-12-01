@@ -204,6 +204,12 @@ class SoundEngine {
       case 'abOverload': if (this.gate(name, 0.2)) { this.tone(60, 0.7, 'sawtooth', 0.15, 1200); for (let i = 0; i < 4; i++) this.noiseHit(0.1, 0.25, 4500, { type: 'bandpass', q: 6, delay: 0.15 + i * 0.09 }); } break;
       case 'abRally': if (this.gate(name, 0.2)) [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.35, 'sawtooth', 0.06, undefined, i * 0.08, undefined, 0.008, 0.5)); break;
       case 'abAirdrop': if (this.gate(name, 0.2)) { this.tone(180, 0.8, 'sawtooth', 0.05, 120); this.noiseHit(0.9, 0.06, 500, { sweep: 1 }); this.play('cash'); } break;
+      // v2.4 abilities
+      case 'abReveal': if (this.gate(name, 0.2)) { this.tone(1400, 0.25, 'sine', 0.08, 1100); this.tone(1400, 0.25, 'sine', 0.035, 1100, 0.35); this.tone(1400, 0.25, 'sine', 0.015, 1100, 0.7); } break;
+      case 'abMark': if (this.gate(name, 0.2)) [1760, 1760, 2349].forEach((f, i) => this.tone(f, 0.08, 'square', 0.04, undefined, i * 0.09)); break;
+      case 'abGuard': if (this.gate(name, 0.2)) { this.noiseHit(0.25, 0.18, 3000, { type: 'bandpass', q: 8, verb: 0.5 }); this.tone(90, 0.35, 'sine', 0.2, 60); this.tone(520, 0.4, 'triangle', 0.05, 480, 0.02); } break;
+      case 'abStasis': if (this.gate(name, 0.2)) [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.6, 'sine', 0.05, f * 1.5, i * 0.05, undefined, 0.02, 0.6)); break;
+      case 'abBounty': if (this.gate(name, 0.2)) [1318, 1568, 2093, 1568, 2093].forEach((f, i) => this.tone(f, 0.1, 'square', 0.03, undefined, i * 0.06)); break;
       // Enemies and bosses
       case 'enemyShot': if (this.gate(name, 0.07)) this.noiseHit(0.05, 0.08, 2000, { q: 2 }); break;
       case 'rocket': if (this.gate(name, 0.12)) { this.noiseHit(0.3, 0.12, 1500); this.tone(400, 0.3, 'sawtooth', 0.03, 150); } break;
@@ -301,6 +307,7 @@ export type SfxName =
   | 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'shell' | 'boom' | 'flak' | 'flakPop' | 'cryo' | 'tesla' | 'marksman' | 'railgun'
   | 'heli' | 'heliGun' | 'rocketHit' | 'deploy' | 'cash'
   | 'abBoost' | 'abBlast' | 'abSnipe' | 'abFreeze' | 'abOverload' | 'abRally' | 'abAirdrop'
+  | 'abReveal' | 'abMark' | 'abGuard' | 'abStasis' | 'abBounty'
   | 'enemyShot' | 'rocket' | 'clank' | 'towerDown' | 'emp' | 'warning' | 'skillWindup' | 'interrupt' | 'hiss' | 'roar' | 'rumble' | 'shieldUp' | 'enrage'
   | 'stun' | 'summon' | 'hit' | 'death' | 'deathHeavy' | 'bossDeath' | 'leak'
   | 'coin' | 'place' | 'upgrade' | 'sell' | 'error' | 'click' | 'select' | 'tick' | 'wave' | 'boss' | 'waveClear' | 'heal' | 'victory' | 'defeat';

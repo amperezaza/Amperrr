@@ -54,7 +54,8 @@ export class LoadoutScene extends Phaser.Scene {
       this.page.add(this.add.image(x + 94, y + 55, `head-${id}-0`).setScale(1.1).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.4));
       this.page.add(text(this, x + 94, y + 104, def.name, 16, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold', align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
       this.page.add(text(this, x + 94, y + 132, `${def.role}\n$${def.cost} in battle`, 12, COLORS.muted, { align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
-      this.page.add(text(this, x + 94, y + 176, `Good vs: ${def.strong}`, 11, '#9fd8a8', { align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
+      this.page.add(text(this, x + 94, y + 172, `Good vs: ${def.strong}`, 11, '#9fd8a8', { align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
+      if (def.passive) this.page.add(text(this, x + 94, y + 222, `Passive: ${def.passive.name}`, 11, '#e8c87a', { align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 0));
       if (!owned) {
         const gems = GEM_PRICES[id];
         this.page.add(text(this, x + 94, y + 256, gems !== undefined ? `Rank ${towerRank(id)}, then ${gems} gems` : `Rank ${towerRank(id)}, then ${TOWER_PRICES[id]} coins`, 12, COLORS.gold).setOrigin(0.5));

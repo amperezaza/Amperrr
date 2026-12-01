@@ -401,6 +401,7 @@ export class UIScene extends Phaser.Scene {
         `${def.role}${def.limit ? `  •  Limit ${w.countOwned(def.id)}/${def.limit}` : ''}`,
         `Strong vs: ${def.strong}`,
         `Weak vs: ${def.weak}`,
+        ...(def.passive ? [`Passive – ${def.passive.name}: ${def.passive.desc}`] : []),
         '',
         `HP ${Math.round(st.hp * w.towerHpMul)}  •  ${describeStats(st, def.kind).join('  •  ')}`,
         '',

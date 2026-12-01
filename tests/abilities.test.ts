@@ -23,11 +23,10 @@ function setup(id: TowerId, tiers: [number, number], enemy: 'trooper' | 'drone' 
 
 describe('tower abilities', () => {
   it('abilities belong to a path: some towers have two, some one, some none', () => {
-    expect(TOWER_ORDER.filter((id) => !ABILITIES[id])).toEqual(['rifle', 'railgun', 'heli']);
+    // v2.4: every tower has an ability on at least one path (Rifle, Railgun and Chopper got their own).
+    expect(TOWER_ORDER.filter((id) => !ABILITIES[id]?.[0] && !ABILITIES[id]?.[1])).toEqual([]);
     const both = TOWER_ORDER.filter((id) => ABILITIES[id]?.[0] && ABILITIES[id]?.[1]);
     expect(both.length).toBeGreaterThanOrEqual(5);
-    const one = TOWER_ORDER.filter((id) => ABILITIES[id] && (!ABILITIES[id]![0] || !ABILITIES[id]![1]));
-    expect(one.length).toBeGreaterThanOrEqual(8);
     for (const id of both) expect(ABILITIES[id]![0]!.name).not.toBe(ABILITIES[id]![1]!.name);
     for (const id of TOWER_ORDER) for (const p of [0, 1] as const) {
       const { w, t } = setup(id, [2, 2]);
@@ -61,9 +60,10 @@ describe('tower abilities', () => {
     expect(w.canUseAbility(t)).toBe('cooldown');
     let boosted = 0; run(w, 3, (e) => { if (e.type === 'fire' && e.tower === t) boosted++; });
     if (base > 3) expect(boosted).toBeGreaterThan(base * 1.5);
-    run(w, 0.2);
+    const dur = ABILITIES.mortar![0]!.duration!;
+    run(w, dur - 3 + 0.2);
     expect(t.boost).toBe(0);
-    expect(t.abilityCd).toBeCloseTo(ABILITIES.mortar![0]!.cooldown - 3.2, 0);
+    expect(t.abilityCd).toBeCloseTo(ABILITIES.mortar![0]!.cooldown - dur - 0.2, 0);
   });
   it('area abilities need enemies in range and do not waste the cooldown', () => {
     const { w, t } = setup('cryo', [3, 0]);

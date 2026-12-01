@@ -24,6 +24,7 @@ import { text } from '../ui/theme';
 
 const ABILITY_SOUND: Record<AbilityKind, SfxName> = {
   boost: 'abBoost', blast: 'abBlast', snipe: 'abSnipe', freeze: 'abFreeze', overload: 'abOverload', skyburst: 'abBlast', rally: 'abRally', airdrop: 'abAirdrop', convoy: 'deploy', mend: 'heal', barrier: 'shieldUp',
+  reveal: 'abReveal', markAll: 'abMark', guard: 'abGuard', stasis: 'abStasis', bountyBoost: 'abBounty',
 };
 const FIRE_SOUND: Record<string, SfxName> = {
   rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'flak', heli: 'heli', inferno: 'breacher', howitzer: 'mortar', pulse: 'tesla', missile: 'rocket', sonic: 'cryo',
@@ -776,9 +777,12 @@ export class GameScene extends Phaser.Scene {
         const t = e.tower;
         sfx.play(ABILITY_SOUND[e.kind]);
         fx.floatText(t.x, t.y - 34, e.name.toUpperCase() + '!', '#ffd34d', 16);
-        const color = e.kind === 'freeze' ? 0x9fe6ff : e.kind === 'overload' ? 0x8c7bff : e.kind === 'rally' || e.kind === 'barrier' ? 0x5ec8ff : e.kind === 'airdrop' || e.kind === 'mend' ? 0x7ee08a : 0xffb347;
-        if (e.kind === 'boost' || e.kind === 'airdrop' || e.kind === 'convoy') fx.ring(t.x, t.y, 44, color, 450);
+        const color = e.kind === 'freeze' ? 0x9fe6ff : e.kind === 'overload' ? 0x8c7bff : e.kind === 'rally' || e.kind === 'barrier' || e.kind === 'guard' ? 0x5ec8ff : e.kind === 'airdrop' || e.kind === 'mend' ? 0x7ee08a
+          : e.kind === 'reveal' ? 0x9ff0ff : e.kind === 'markAll' ? 0xff5a6a : e.kind === 'stasis' ? 0xc8a8ff : e.kind === 'bountyBoost' ? 0xffd34d : 0xffb347;
+        if (e.kind === 'boost' || e.kind === 'airdrop' || e.kind === 'convoy' || e.kind === 'bountyBoost') fx.ring(t.x, t.y, 44, color, 450);
         else fx.ring(t.x, t.y, e.radius, color, 550, 0.1);
+        // v2.4: defensive abilities get a second, tighter ring so they read as "protected".
+        if (e.kind === 'guard' || e.kind === 'stasis') fx.ring(t.x, t.y, 30, color, 700);
         if (e.kind === 'blast' || e.kind === 'skyburst') { fx.explosion(t.x, t.y, 50, color); fx.shake(0.006, 200); }
         if (e.kind === 'freeze') this.cameras.main.flash(120, 120, 200, 255, false);
         if (e.points && e.points.length > 1) {

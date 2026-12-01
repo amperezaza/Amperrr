@@ -114,13 +114,14 @@ describe('rank, quests and loadout', () => {
     for (let r = VETERAN_RANK; r < 9; r++) xp += xpToNext(r);
     meta.xp = xp;
     meta.coins = 1e6;
-    for (const id of ['mortar', 'flak', 'marksman', 'cryo', 'depot'] as const) expect(buyTower(id)).toBe(true);
-    expect(buyTower('gatling')).toBe(false);
+    // v2.4 unlock order: Gatling at rank 9, Tesla at 10.
+    for (const id of ['mortar', 'flak', 'marksman', 'cryo', 'gatling'] as const) expect(buyTower(id)).toBe(true);
+    expect(buyTower('tesla')).toBe(false);
     meta.loadout = ['rifle'];
     for (const id of ['mortar', 'flak', 'marksman', 'cryo'] as const) expect(toggleLoadout(id)).toBe(true);
-    expect(toggleLoadout('depot')).toBe(false); // full
+    expect(toggleLoadout('gatling')).toBe(false); // full
     expect(toggleLoadout('flak')).toBe(true);
-    expect(toggleLoadout('depot')).toBe(true);
+    expect(toggleLoadout('gatling')).toBe(true);
     expect(loadout()).toHaveLength(LOADOUT_SLOTS);
     for (let r = 9; r < EXTRA_SLOT_RANK; r++) xp += xpToNext(r);
     meta.xp = xp;

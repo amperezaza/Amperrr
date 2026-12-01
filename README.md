@@ -32,7 +32,7 @@ Two players on two devices defend one base together. It works two ways:
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
 - New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests 12 upgraded Rifles win Recruit on every map (they do not win Regular).
-- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Unlock ranks are spaced by power, not evenly (v2.2.0): Mortar (rank 2 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (7 / 750), Breacher (8 / 1,100), Supply Depot (9 / 1,200), Gatling (11 / 1,100), Tesla (13 / 1,600), Field Hospital (14 / 1,400), Motor Pool (16 / 2,000), Command Relay (17 / 1,800), Chopper Pad (21 / 2,500), Railgun (23 / 4,000), Missile Battery (26 / 5,000), Sonic Emitter (28 / 5,500). Gem towers: Inferno (15 / 100 gems), Howitzer (19 / 180), Aegis Generator (20 / 220), Pulse Laser (25 / 300). The early towers come quickly, then the gaps grow. Rewards rise steeply with difficulty (see "Rewards by mode"), plus coins for each new rank and daily quests. Saves from before keep the towers they already had.
+- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Unlock ranks are spaced unevenly, and since v2.4.0 each counter arrives before its threat gets heavy: Mortar (rank 2 / 500), Marksman (3 / 650), Flak (4 / 600), Cryo (6 / 750), Breacher (7 / 900), Gatling (9 / 1,100), Tesla (10 / 1,300), Supply Depot (11 / 1,400), Field Hospital (13 / 1,500), Command Relay (15 / 1,800), Motor Pool (17 / 2,000), Chopper Pad (20 / 2,600), Railgun (22 / 4,000), Missile Battery (25 / 5,000), Sonic Emitter (27 / 5,500). Gem towers: Inferno (15 / 100 gems), Howitzer (18 / 180), Aegis Generator (20 / 220), Pulse Laser (24 / 300). The early towers come quickly, then the gaps grow. Rewards rise steeply with difficulty (see "Rewards by mode"), plus coins for each new rank and daily quests. Saves from before keep the towers they already had.
 - Perks are gone. Coins spent on perks were refunded once, at the old prices.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 
@@ -58,12 +58,70 @@ Abilities belong to an upgrade **path**, not the tower (v2.3.0). A path's abilit
 
 **All** (lightning button next to the wave button, or **V**) fires every ability of yours that is ready and has a target. It lights up when at least one is ready. In co-op it only fires your own towers.
 
-| Kind | Towers |
+Since v2.4.0 every tower has an ability on **both** paths (path A / path B):
+
+| Tower | Path A | Path B |
+|---|---|---|
+| Rifle Post | Suppressing Fire (2x rate 5s) | Spotter Flare (towers within 160 see stealth 6s) |
+| Mortar Pit | Barrage | Fire Mission |
+| Flak Battery | Skyburst | Flak Curtain (freeze) |
+| Marksman Nest | Called Shot | Target Designator (marks all in range +25%) |
+| Cryo Emitter | Flash Freeze | Shatter Pulse (1.5x + 0.8s stun) |
+| Breacher | Hold the Line | Brace (takes 50% less damage 6s) |
+| Supply Depot | Supply Drop (0.5x wave income, 90s) | Scrap Drive (kills in range pay 3x for 8s) |
+| Gatling Nest | Bullet Storm | Flak Sweep |
+| Tesla Coil | Overload | Static Lock (freeze) |
+| Field Hospital | Emergency Surgery | Take Cover (towers in range take 40% less damage 5s) |
+| Motor Pool | Tank Rush | Convoy |
+| Command Relay | Rally | Emergency Repair |
+| Chopper Pad | Rocket Run | Thermal Sweep (towers within 200 see stealth 6s) |
+| Railgun | Overcharge Shot | Rail Sweep |
+| Missile Battery | Salvo | Lock-On |
+| Sonic Emitter | Shockwave | Silence |
+| Inferno Projector | Firestorm | Blinding Flare |
+| Siege Howitzer | Bombardment | Bunker Strike |
+| Pulse Laser | Overdrive | Prism Burst |
+| Aegis Generator | Barrier Pulse | Stasis Field (no stuns in the aura 8s) |
+
+**All** skips crowd control and defensive abilities (freezes, Overload-style stuns, Target Designator, Brace, Take Cover, Stasis Field): save those for a boss wind-up or a rocket volley.
+
+## Tower passives (v2.4.0)
+
+Every tower has one always-on passive, shown in the tower panel. Several are about towers getting destroyed:
+
+| Tower | Passive |
 |---|---|
-| No ability | Rifle, Railgun, Chopper Pad |
-| Different ability on each path | Mortar: Barrage / Fire Mission • Relay: Rally / Emergency Repair • Inferno: Firestorm / Blinding Flare • Howitzer: Bombardment / Bunker Strike • Missile Battery: Salvo / Lock-On • Sonic Emitter: Shockwave / Silence |
-| Path A only | Gatling (Bullet Storm), Marksman (Called Shot), Cryo (Flash Freeze), Tesla (Overload), Flak (Skyburst), Supply Depot (Supply Drop), Pulse Laser, Field Hospital, Aegis Generator |
-| Path B only | Breacher (Hold the Line), Motor Pool (Convoy) |
+| Rifle Post | Sandbag Line: +8% damage per other Rifle within 100 (max +24%) |
+| Mortar Pit | Ranging Fire: +15% damage to slowed, stunned or marked enemies |
+| Flak Battery | Sky Watch: +25% damage to flying enemies |
+| Marksman Nest | Hidden Nest: attackers pick another tower in range first |
+| Cryo Emitter | Chill Field: enemies inside its range move 10% slower |
+| Breacher | Frontline: takes 10% less damage |
+| Supply Depot | Insured: refunds 50% of its cost if destroyed |
+| Gatling Nest | Hot Barrels: keeps its spin 3s after losing a target |
+| Tesla Coil | Shield Breaker: energy hits shields twice as hard |
+| Field Hospital | Triage: the most damaged tower in range heals at double rate |
+| Motor Pool | Spare Parts: units out of combat for 3s repair 3% HP/s |
+| Command Relay | Command Net: relay buffs don't stack |
+| Chopper Pad | Airborne: melee and grenade attackers can't target it |
+| Railgun | Reactive Plating: takes 20% less damage |
+| Missile Battery | Countermeasures: shoots down 30% of enemy shells nearby |
+| Sonic Emitter | Resonant Hull: 15% less damage, stuns last at most 1s |
+| Inferno Projector | Fuel Tanks: when destroyed, enemies within 80 burn 25/s for 4s |
+| Siege Howitzer | Dug-in Emplacement: takes 20% less damage |
+| Pulse Laser | Focused Optics: built-in stealth sight |
+| Aegis Generator | Self-Shield: shields itself too |
+
+## Tower rebalance (v2.4.0)
+
+Goal: no tower is the answer to everything, and specialists win at their own job. Early-game pacing (tier 1-2 prices, starter stats) is unchanged.
+
+- **Rifle Post** is no longer a cheap universal answer: AP Rounds (path A tier 2) ignores 30% armor (was 40%); tier 3 Headshots (replaces Double Tap) adds 10% more pierce and 20% crits.
+- **Specialists are stronger at their job**: Marksman Elite path (fully upgraded about 40% more damage per cash vs bosses), Railgun Annihilator double damage to bosses, Siege Howitzer Bunker Buster path (+120 damage, Siege Breaker fires twice as fast with +150% vs bosses), Pulse Laser costs 750 (was 900).
+- **Supply Depot**: Supply Drop pays 0.5x wave income every 90s (was 1.5x every 60s), limit 5, smaller late payouts. Money snowballed too fast.
+- Smaller changes on most towers' tier 3-4 upgrades; see src/config/towers.ts.
+
+Tested with the simulated players (tests/balance.test.ts): over 5 seeds x 3 builds x 3 maps the results match v2.3.2 (Easy 44/45 wins vs 45/45, average wave reached on Medium 14.6 vs 14.8, Hard 10.6 vs 10.6, Hardcore 9.3 vs 9.3). No single tower type (plus a Rifle opener) wins Medium, Hard, Hardcore, Nightmare or Endless, with or without spamming All.
 
 ### Ability balance (v2.3.1)
 
@@ -96,8 +154,8 @@ Selecting a tower swaps the shop for the tower view (✕ or Esc goes back): HP a
 
 ## Cash and summon towers
 
-- **Supply Depot** (200, unlock at rank 5 or 200 coins): no attack. Pays its owner cash every time a wave is cleared (45 at base, up to 390 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 6 at most.
-- **Motor Pool** (300, unlock at rank 9 or 350 coins): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
+- **Supply Depot** (200 in battle): no attack. Pays its owner cash every time a wave is cleared (40 at base, up to 345 on the Trade path). The Salvage path makes enemies killed in its range pay up to double. Each player can own 5 at most (v2.4.0).
+- **Motor Pool** (300 in battle): build it next to the road. While enemies are on the field it sends vehicles that drive up the road toward the spawn. They stop ground enemies in front of them, ram them and shoot with the garage's stats. Bosses don't stop and run them over. Path A upgrades to tanks with splash shells and Siege Tanks; path B sends more units more often, then AA jeeps that hit flyers and see stealth.
 
 ## 3D battlefield
 
@@ -133,7 +191,7 @@ All audio is made in the browser with Web Audio (no sound files), so it is origi
 
 ## Chopper Pad (movable helicopter)
 
-The Chopper Pad ($300, unlocks at rank 11 or for 450 coins, 2 per player) launches a helicopter that fights from wherever it is flying. It starts over the nearest road. **Select the pad (or tap the helicopter), then tap anywhere on the map to send it there.** Its range circle follows the helicopter, and an X marks where it is heading.
+The Chopper Pad ($320 in battle, 2 per player) launches a helicopter that fights from wherever it is flying. It starts over the nearest road. **Select the pad (or tap the helicopter), then tap anywhere on the map to send it there.** Its range circle follows the helicopter, and an X marks where it is heading.
 
 - **Path A Gunship:** Heavy Guns, Rocket Pods (splash), Guided Missiles (+50% vs bosses), Attack Gunship (double damage, two targets).
 - **Path B Avionics:** Turbo Rotors (faster, more range), Thermal Sight (sees stealth), Flares and AA (hits flyers), Air Superiority.
@@ -191,14 +249,14 @@ A full Easy win (about 60 coins) now pays less than losing Medium at wave 10.
 
 The Armory and Loadout show towers in five tabs:
 
-- **Beginner** (ranks 1-7): Rifle, Mortar, Flak, Marksman, Cryo
-- **Intermediate** (ranks 8-14): Breacher, Supply Depot, Gatling, Tesla, **Field Hospital**
-- **Advanced** (ranks 16-23): Motor Pool, Command Relay, Chopper Pad, Railgun
-- **Expert** (ranks 26-28, coins): **Missile Battery** (rank 26, 5,000 coins), **Sonic Emitter** (rank 28, 5,500 coins)
-- **Hardcore (Gem)** (ranks 15-25, Gems): Inferno Projector, Siege Howitzer, **Aegis Generator**, Pulse Laser
+- **Beginner** (ranks 1-6): Rifle, Mortar, Marksman, Flak, Cryo
+- **Intermediate** (ranks 7-13): Breacher, Gatling, Tesla, Supply Depot, **Field Hospital**
+- **Advanced** (ranks 15-22): Command Relay, Motor Pool, Chopper Pad, Railgun
+- **Expert** (ranks 25-27, coins): **Missile Battery** (rank 25, 5,000 coins), **Sonic Emitter** (rank 27, 5,500 coins)
+- **Hardcore (Gem)** (ranks 15-24, Gems): Inferno Projector, Siege Howitzer, **Aegis Generator**, Pulse Laser
 
 New towers in v2.1.0:
-- **Field Hospital** (rank 14, 1,400 coins; $200 in battle, limit 2): a dedicated healer. Heals towers nearby 10 HP/s (up to 62 HP/s), and its Fortification path makes them take up to 35% less damage. Ability **Emergency Surgery** heals every tower in range by 50% at once. The Command Relay still heals a little (3 HP/s), but it is mainly a buff tower.
+- **Field Hospital** (rank 13, 1,500 coins; $200 in battle, limit 2): a dedicated healer. Heals towers nearby 10 HP/s (up to 62 HP/s), and its Fortification path makes them take up to 35% less damage. Ability **Emergency Surgery** heals every tower in range by 50% at once. The Command Relay still heals a little (3 HP/s), but it is mainly a buff tower.
 - **Aegis Generator** (rank 20, 220 Gems; $500 in battle, limit 2): puts a recharging energy shield (light-blue bar) on every tower nearby. Shields soak all damage, including boss rockets and percentage hits, before health. Paths: bigger shields, or faster recharge, wider range and stun immunity. Ability **Barrier Pulse** fills every shield in range to double.
 - **Missile Battery** (Expert): fires two guided missiles per salvo at air or ground, with splash. Paths add fire, extra missiles and bigger payloads, or detection, range, armor piercing and double fire rate. Ability **Salvo**.
 - **Sonic Emitter** (Expert): a wide cone that slows, knocks back and (with upgrades) disarms and stuns crowds. Low damage. Ability **Shockwave** blasts everything in range back down the road.
@@ -305,7 +363,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.3.2 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.4.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

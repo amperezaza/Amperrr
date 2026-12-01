@@ -1,5 +1,5 @@
 import { COLS, COMBAT, COOP, DIFFICULTIES, ECONOMY, MODS, ROWS, TILE, TOWER_COMBAT, waveHpScale, type Difficulty, type DifficultyId } from '../config/game';
-import { abilityFor } from '../config/abilities';
+import { abilityFor, MANUAL_ABILITY_KINDS } from '../config/abilities';
 import { ENEMIES, type BossSkill, type BossSkillId, type EnemyAttack, type EnemyId, type EnemyMod } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId, type TowerStats } from '../config/towers';
@@ -283,7 +283,7 @@ export class World {
     if (t.stun > 0) return 'stunned';
     const a = abilityFor(t.type, t.tiers)!.def, s = t.stats, range = this.range(t), f = this.filterFor(t);
     switch (a.kind) {
-      case 'blast': case 'snipe': case 'freeze': case 'overload':
+      case 'blast': case 'snipe': case 'freeze': case 'overload': case 'markAll':
         return this.enemies.some((e) => canTarget(e, f) && inRange(e, t.x, t.y, range)) ? 'ok' : 'none';
       case 'skyburst':
         return this.enemies.some((e) => e.def.flying && canTarget(e, { ...f, air: true }) && inRange(e, t.x, t.y, range)) ? 'ok' : 'none';
@@ -293,10 +293,18 @@ export class World {
     }
   }
 
-  /** Every ability of the active player's towers that is ready and has targets. Returns how many fired. */
+  /**
+   * Every ability of the active player's towers that is ready and has targets, except crowd control
+   * and defensive ones (MANUAL_ABILITY_KINDS), which are saved for the right moment. Returns how many fired.
+   */
   useAllAbilities(): number {
     let n = 0;
-    for (const t of this.towers.slice()) if (t.owner === this.activePlayer && this.canUseAbility(t) === 'ok' && this.useAbility(t)) n++;
+    for (const t of this.towers.slice()) {
+      if (t.owner !== this.activePlayer) continue;
+      const found = abilityFor(t.type, t.tiers);
+      if (!found || MANUAL_ABILITY_KINDS.has(found.def.kind)) continue;
+      if (this.canUseAbility(t) === 'ok' && this.useAbility(t)) n++;
+    }
     return n;
   }
 
@@ -380,9 +388,39 @@ export class World {
         }
         break;
       }
+      case 'reveal': {
+        const r2 = (a.radius ?? 160) ** 2;
+        for (const o of this.towers) if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= r2) o.revealT = Math.max(o.revealT ?? 0, mul);
+        this.applySupport(0);
+        break;
+      }
+      case 'markAll':
+        for (const e of inside()) { e.vuln = Math.max(e.vulnTimer > 0 ? e.vuln : 0, mul); e.vulnTimer = Math.max(e.vulnTimer, a.duration ?? 5); }
+        break;
+      case 'guard': {
+        // Self only, or every tower in the aura for support towers (Field Hospital).
+        const r2 = s.auraRadius > 0 ? s.auraRadius ** 2 : 0;
+        for (const o of this.towers) {
+          if (o !== t && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 > r2) continue;
+          const active = (o.guardT ?? 0) > 0;
+          o.guardMul = Math.max(active ? o.guardMul ?? 0 : 0, Math.min(0.6, mul));
+          o.guardT = Math.max(o.guardT ?? 0, a.duration ?? 5);
+        }
+        break;
+      }
+      case 'stasis': {
+        const r2 = s.auraRadius ** 2;
+        for (const o of this.towers) if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= r2) o.stasisT = Math.max(o.stasisT ?? 0, mul);
+        this.applySupport(0);
+        break;
+      }
+      case 'bountyBoost':
+        t.bountyT = a.duration ?? 8; t.bountyMul = mul;
+        break;
     }
     t.abilityCd = a.cooldown;
-    this.events.push({ type: 'ability', tower: t, name: a.name, kind: a.kind, radius: a.kind === 'rally' || a.kind === 'mend' || a.kind === 'barrier' ? s.auraRadius : range, points });
+    const auraKind = a.kind === 'rally' || a.kind === 'mend' || a.kind === 'barrier' || a.kind === 'stasis' || (a.kind === 'guard' && s.auraRadius > 0);
+    this.events.push({ type: 'ability', tower: t, name: a.name, kind: a.kind, radius: auraKind ? s.auraRadius : a.kind === 'reveal' ? a.radius ?? 160 : a.kind === 'guard' ? 40 : range, points });
     return true;
   }
 
@@ -554,7 +592,7 @@ export class World {
       const stunned = e.stunTimer > 0;
       if (stunned) e.stunTimer -= dt;
       else if (this.units.length > 0 && this.blockedByUnit(e)) { /* held up by a Motor Pool unit */ }
-      else e.dist += e.def.speed * e.speedMul * (e.enraged ? e.def.enrage!.speed : 1) * (e.haste > 0 ? e.hasteMul : 1) * dt;
+      else e.dist += e.def.speed * e.speedMul * (e.chill ?? 1) * (e.enraged ? e.def.enrage!.speed : 1) * (e.haste > 0 ? e.hasteMul : 1) * dt;
       if (e.dist >= end) {
         this.loseLives(e.def.leakDamage);
         this.events.push({ type: 'leak', enemy: e, def: e.def, x: e.x, y: e.y, damage: e.def.leakDamage });
@@ -710,17 +748,21 @@ export class World {
   // ---------------------------------------------------------------- enemies vs towers
 
   /** Chooses a tower within `range` of the enemy according to its targeting rule. */
-  private pickTower(e: Enemy, range: number, rule: EnemyAttack['target']): Tower | null {
+  private pickTower(e: Enemy, range: number, rule: EnemyAttack['target'], style?: EnemyAttack['style']): Tower | null {
     let best: Tower | null = null;
     let bestScore = -Infinity;
     const r2 = range * range;
     for (const t of this.towers) {
       if (!t.alive) continue;
+      // Airborne (Chopper Pad): melee and grenade attackers can't reach it.
+      if (t.def.passive?.id === 'airborne' && (style === 'melee' || style === 'area')) continue;
       const d2 = (t.x - e.x) ** 2 + (t.y - e.y) ** 2;
       if (d2 > r2) continue;
       let score = -d2;
       if (rule === 'valuable') score = t.invested * 1e6 - d2;
       else if (rule === 'support') score = (t.def.kind === 'support' ? 1e9 : 0) - d2;
+      // Hidden Nest (Marksman): only picked when no other tower is in range.
+      if (t.def.passive?.id === 'hiddenNest') score -= 1e12;
       if (t.stats.taunt) score += 1e13;
       if (score > bestScore) { bestScore = score; best = t; }
     }
@@ -732,7 +774,7 @@ export class World {
     if (t0 && (!t0.alive || (t0.x - e.x) ** 2 + (t0.y - e.y) ** 2 > a.range * a.range)) e.targetTower = null;
     e.attackTimer -= dt;
     if (e.attackTimer > 0) return;
-    if (!e.targetTower) e.targetTower = this.pickTower(e, a.range, a.target);
+    if (!e.targetTower) e.targetTower = this.pickTower(e, a.range, a.target, a.style);
     const t = e.targetTower;
     if (!t) { e.attackTimer = 0.15; return; }
     e.attackTimer = 1 / a.rate;
@@ -833,6 +875,7 @@ export class World {
    */
   private stunTower(t: Tower, seconds: number, force = false): void {
     if (!t.alive || seconds <= 0 || t.empImmune || (!force && t.stunGuard > 0)) return;
+    if (t.def.passive?.id === 'resonantHull') seconds = Math.min(seconds, 1);
     if (t.stun < seconds) { t.stun = seconds; this.events.push({ type: 'towerStun', tower: t, seconds }); }
     t.stunGuard = Math.max(t.stunGuard, seconds + TOWER_COMBAT.stunGuard);
   }
@@ -842,6 +885,7 @@ export class World {
     dmg += pct * t.maxHp;
     if (dmg <= 0) return;
     dmg *= 1 - Math.min(0.6, t.stats.armor + t.buffArmor);
+    if ((t.guardT ?? 0) > 0) dmg *= 1 - (t.guardMul ?? 0); // Brace / Take Cover
     if (t.shield > 0) {
       const soak = Math.min(t.shield, dmg);
       t.shield -= soak;
@@ -857,7 +901,27 @@ export class World {
       t.hp = 0;
       this.towersLost++;
       this.events.push({ type: 'towerDestroyed', tower: t, x: t.x, y: t.y });
+      this.onTowerDestroyed(t);
       this.removeTower(t);
+    }
+  }
+
+  /** Passives that trigger when a tower is destroyed by enemies (not when sold). */
+  private onTowerDestroyed(t: Tower): void {
+    const id = t.def.passive?.id;
+    if (id === 'insured') {
+      const amount = Math.round(t.invested * 0.5);
+      this.wallets[t.owner]?.earn(amount);
+      t.earned += amount;
+      this.events.push({ type: 'income', tower: t, amount });
+    } else if (id === 'fuelTanks') {
+      this.events.push({ type: 'shotImpact', x: t.x, y: t.y, radius: 80, style: 'suicide' });
+      for (const e of this.enemies) {
+        if (!e.alive || e.def.flying || (e.x - t.x) ** 2 + (e.y - t.y) ** 2 > 80 * 80) continue;
+        e.burn = Math.max(e.burnTimer > 0 ? e.burn : 0, 25 * TOWER_COMBAT.damageMul);
+        e.burnTimer = Math.max(e.burnTimer, 4);
+        e.burnSrc = null;
+      }
     }
   }
 
@@ -899,7 +963,11 @@ export class World {
       for (const t of this.towers) {
         if ((t.x - r.x) ** 2 + (t.y - r.y) ** 2 > r2) continue;
         if (a.auraDetect) t.detects = true;
-        if (t === r) continue;
+        if (t === r) {
+          // Self-Shield (Aegis Generator) covers itself too.
+          if (r.def.passive?.id === 'selfShield') { t.shieldCap = Math.max(t.shieldCap, a.auraShield); t.shieldRegen = Math.max(t.shieldRegen, a.auraShieldRegen); }
+          continue;
+        }
         if (a.auraDamage > t.buffDamage) t.buffDamage = a.auraDamage;
         if (a.auraRate > t.buffRate) t.buffRate = a.auraRate;
         if (a.auraRange > t.buffRange) t.buffRange = a.auraRange;
@@ -910,6 +978,7 @@ export class World {
         if (a.auraShieldRegen > t.shieldRegen) t.shieldRegen = a.auraShieldRegen;
       }
     }
+    this.applyPassives(dt);
     // Aegis shields recharge up to their size; a Barrier Pulse can overfill them, which drains back slowly.
     for (const t of this.towers) {
       if (t.shield < t.shieldCap) t.shield = Math.min(t.shieldCap, t.shield + t.shieldRegen * dt);
@@ -924,6 +993,33 @@ export class World {
     }
   }
 
+  /** v2.4 ability timers and passives that work like auras (run with the support pass every frame). */
+  private applyPassives(dt: number): void {
+    for (const e of this.enemies) e.chill = 1;
+    for (const t of this.towers) {
+      // Spotter Flare / Thermal Sweep and Stasis Field.
+      if ((t.revealT ?? 0) > 0) t.detects = true;
+      if ((t.stasisT ?? 0) > 0) t.empImmune = true;
+      const id = t.def.passive?.id;
+      if (!id || t.stun > 0) continue;
+      if (id === 'sandbagLine') {
+        // +8% damage per other Rifle Post within 100, up to +24%. Adds on top of Relay buffs.
+        let n = 0;
+        for (const o of this.towers) if (o !== t && o.type === 'rifle' && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= 100 * 100) n++;
+        t.buffDamage += Math.min(0.24, 0.08 * n);
+      } else if (id === 'triage' && dt > 0) {
+        // The most damaged tower in range gets the aura's healing a second time.
+        const r2 = t.stats.auraRadius ** 2;
+        let worst: Tower | null = null;
+        for (const o of this.towers) if (o !== t && o.hp < o.maxHp && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= r2 && (!worst || o.hp / o.maxHp < worst.hp / worst.maxHp)) worst = o;
+        if (worst) worst.hp = Math.min(worst.maxHp, worst.hp + t.stats.auraRepair * dt);
+      } else if (id === 'chillField') {
+        const range = this.range(t);
+        for (const e of this.enemies) if (e.alive && (!e.def.flying || t.stats.hitsAir) && inRange(e, t.x, t.y, range)) e.chill = 0.9;
+      }
+    }
+  }
+
   private filterFor(t: Tower, exclude?: ReadonlySet<Enemy>): TargetFilter {
     return { detects: t.detects, air: t.stats.hitsAir, ground: t.stats.hitsGround, exclude };
   }
@@ -935,6 +1031,10 @@ export class World {
       if (t.stunGuard > 0) t.stunGuard -= dt;
       if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt);
       if (t.boost > 0) { t.boost -= dt; if (t.boost <= 0) { t.boost = 0; t.boostMul = 1; } }
+      if (t.revealT) t.revealT = Math.max(0, t.revealT - dt);
+      if (t.stasisT) t.stasisT = Math.max(0, t.stasisT - dt);
+      if (t.guardT) { t.guardT = Math.max(0, t.guardT - dt); if (t.guardT === 0) t.guardMul = 0; }
+      if (t.bountyT) { t.bountyT = Math.max(0, t.bountyT - dt); if (t.bountyT === 0) t.bountyMul = 1; }
       if (t.jam > 0) t.jam -= dt;
       if (t.heli) this.flyHeli(t, t.heli, dt);
       if (t.stun > 0) { t.stun -= dt; t.spin = 0; continue; }
@@ -952,7 +1052,12 @@ export class World {
         t.retarget = 0.1;
         t.target = pickTarget(this.enemies, ox, oy, range, t.mode, f);
       }
-      if (s.spinUp) t.spin = t.target ? Math.min(1, t.spin + dt / s.spinUp) : Math.max(0, t.spin - dt / s.spinUp * 2);
+      if (s.spinUp) {
+        // Hot Barrels (Gatling): the spin holds for 3s after losing a target.
+        if (t.target) { t.spin = Math.min(1, t.spin + dt / s.spinUp); if (t.def.passive?.id === 'hotBarrels') t.spinHold = 3; }
+        else if ((t.spinHold ?? 0) > 0) t.spinHold! -= dt;
+        else t.spin = Math.max(0, t.spin - dt / s.spinUp * 2);
+      }
       if (!t.target) { if (t.cooldown < 0) t.cooldown = 0; continue; }
       t.angle = Math.atan2(t.target.y - oy, t.target.x - ox);
       if (t.cooldown > 0) continue;
@@ -1240,10 +1345,12 @@ export class World {
     let reward = Math.round(e.def.reward * ECONOMY.rewardMul * this.difficulty.rewardMul * (e.elite ? MODS.eliteReward : 1));
     this.payAll(reward);
     // Supply Depot salvage: the best depot covering the spot pays its owner extra.
+    // Scrap Drive (bountyBoost) adds its multiplier on top of the depot's salvage bounty while it lasts.
+    const bountyOf = (t: Tower) => t.stats.bounty + ((t.bountyT ?? 0) > 0 ? (t.bountyMul ?? 1) - 1 : 0);
     let depot: Tower | null = null;
-    for (const t of this.towers) if (t.stats.bounty > 0 && t.stun <= 0 && inRange(e, t.x, t.y, this.range(t)) && (!depot || t.stats.bounty > depot.stats.bounty)) depot = t;
+    for (const t of this.towers) if (bountyOf(t) > 0 && t.stun <= 0 && inRange(e, t.x, t.y, this.range(t)) && (!depot || bountyOf(t) > bountyOf(depot))) depot = t;
     if (depot) {
-      const extra = Math.round(reward * depot.stats.bounty);
+      const extra = Math.round(reward * bountyOf(depot));
       this.wallets[depot.owner]?.earn(extra);
       depot.earned += extra;
       reward += extra;
@@ -1352,6 +1459,8 @@ export class World {
         if (!u.alive) break;
       }
       if (!u.alive) continue;
+      // Spare Parts (Motor Pool): units that haven't been hit for 3s repair 3% HP per second.
+      if (t.def.passive?.id === 'spareParts' && u.hitFlash >= 3 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.03 * dt);
       if (!u.blocked) {
         u.dist -= s.unitSpeed * dt;
         if (u.dist <= 0) { u.alive = false; continue; }

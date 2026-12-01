@@ -56,7 +56,8 @@ describe('Field Hospital', () => {
     const [hosp, rifle] = pair(w, 'hospital', 'rifle');
     rifle.hp = 10;
     (w as unknown as Hidden).applySupport(1);
-    expect(rifle.hp).toBeCloseTo(10 + hosp.stats.auraRepair, 0);
+    // v2.4 Triage passive: the most damaged tower in range gets the aura heal twice.
+    expect(rifle.hp).toBeCloseTo(10 + hosp.stats.auraRepair * 2, 0);
     expect(hosp.stats.auraRepair).toBeGreaterThan(3 * 3);
     for (let k = 0; k < 3; k++) w.upgradeTower(hosp, 0);
     rifle.hp = 1;

@@ -59,6 +59,18 @@ describe('balance (simulated players)', () => {
     }, 120000);
   }
 
+  // Same rule with every ready ability fired on cooldown (Activate All), the way a player spamming the button would.
+  for (const diff of ['regular', 'veteran', 'hardcore', 'nightmare', 'endless'] as const) {
+    it(`no single tower can carry ${diff} even firing all abilities`, () => {
+      for (const id of TOWER_ORDER) for (const p of ['a', 'b']) {
+        const plan = ['rifle:a', 'rifle:b', 'rifle:a', ...Array(40).fill(`${id}:${p}`)] as PlanItem[];
+        const r = playBot(MAPS[0], plan, true, 20, diff, 1, false, false, true);
+        expect(r.status, `${id}:${p} on ${diff} with abilities`).toBe('defeat');
+        expect(r.wave, `${id}:${p} on ${diff} with abilities`).toBeLessThan(30);
+      }
+    }, 120000);
+  }
+
   it('no two-tower combination wins every map (no dominant pair)', () => {
     const ids = TOWER_ORDER.filter((t) => t !== 'relay');
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) for (const a of ['a', 'b']) for (const b of ['a', 'b']) {
