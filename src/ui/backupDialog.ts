@@ -34,7 +34,7 @@ export function openBackupDialog(mode: 'export' | 'import', onClose: () => void)
 
   if (mode === 'export') {
     title.textContent = 'Back up your save';
-    note.textContent = 'This code holds your rank, coins, unlocked towers, perks, stats and map stars. Keep it somewhere safe, or paste it into Import on another device or browser.';
+    note.textContent = 'This code holds your rank, coins, unlocked towers, stats and map stars. Keep it somewhere safe, or paste it into Import on another device or browser.';
     area.value = exportSave();
     area.readOnly = true;
     button('Copy', '#3c7a4a', () => {

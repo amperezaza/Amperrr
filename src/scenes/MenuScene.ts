@@ -17,6 +17,7 @@ export class MenuScene extends Phaser.Scene {
   constructor() { super('Menu'); }
 
   create(): void {
+    sfx.setMusic('menu');
     this.cameras.main.setBackgroundColor('#0f1322');
     this.drifters = [];
     const ids = Object.keys(ENEMIES).filter((k) => !ENEMIES[k as keyof typeof ENEMIES].boss && !ENEMIES[k as keyof typeof ENEMIES].miniBoss);

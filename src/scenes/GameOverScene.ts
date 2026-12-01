@@ -1,3 +1,4 @@
+import { sfx } from '../audio/Sfx';
 import Phaser from 'phaser';
 import { DIFFICULTIES, GAME_HEIGHT, GAME_WIDTH, type DifficultyId } from '../config/game';
 import { MAPS } from '../config/maps';
@@ -15,6 +16,7 @@ export class GameOverScene extends Phaser.Scene {
   init(data: Result): void { this.r = data; }
 
   create(): void {
+    sfx.setMusic('menu');
     const r = this.r, cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
     const stars = starsFor(r.won, r.lives, r.startLives);
     if (!r.online) recordResult(r.mapId, r.difficulty, r.won, r.wave, stars);

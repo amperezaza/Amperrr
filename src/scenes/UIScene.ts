@@ -10,7 +10,7 @@ import type { Tower } from '../sim/types';
 import { TARGET_LABELS } from '../sim/types';
 import { computeStats, describeStats, LOCK_TIER, MAX_TIER, nextUpgrade, statDiff, upgradeStatus } from '../sim/upgrades';
 import { Button } from '../ui/Button';
-import { isUnlocked, TOWER_PRICES } from '../core/meta';
+import { isUnlocked, TOWER_PRICES, TOWER_RANKS } from '../core/meta';
 import { COLORS, text } from '../ui/theme';
 import type { GameScene } from './GameScene';
 
@@ -330,7 +330,7 @@ export class UIScene extends Phaser.Scene {
       const st = computeStats(def, [0, 0]);
       this.infoTitle.setText(def.name);
       this.infoTiers.setText(`$${def.cost}`).setColor(w.economy.canAfford(def.cost) ? COLORS.good : COLORS.bad);
-      if (!isUnlocked(def.id)) this.infoTiers.setText(`Locked: ${TOWER_PRICES[def.id] ?? 0} coins`).setColor(COLORS.gold);
+      if (!isUnlocked(def.id)) this.infoTiers.setText(`Locked: rank ${TOWER_RANKS[def.id] ?? 1} + ${TOWER_PRICES[def.id] ?? 0} coins`).setColor(COLORS.gold);
       const hint = s.buildType ? (this.sys.game.device.input.touch ? 'Tap a tile to preview, tap again to build.' : 'Click a tile to build. Right-click or Esc to cancel.') : '';
       const paths = def.paths.map((p, i) => `${i === 0 ? 'A' : 'B'} ${p.name}: ${p.blurb}\n   ${p.tiers.map((t) => t.name).join(' › ')}`);
       this.infoBody.setY(INFO_Y + 22).setText([
@@ -387,7 +387,7 @@ export class UIScene extends Phaser.Scene {
     if (wave !== l.wave) this.waveText.setText(`${Math.min(wave, w.totalWaves)}/${w.totalWaves}`);
     const timer = w.waveTimer >= 0 ? Math.ceil(w.waveTimer) : -1;
     if (canStart !== l.canStart || wave !== l.wave || (enemies > 0) !== (l.enemies > 0) || timer !== this.lastTimer) {
-      if (timer !== this.lastTimer && timer >= 1 && timer <= 3) sfx.play('click');
+      if (timer !== this.lastTimer && timer >= 1 && timer <= 3) sfx.play('tick');
       this.lastTimer = timer;
       if (wave === 0 && canStart) this.waveBtn.setLabel('Start Wave');
       else if (canStart) {

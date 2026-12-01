@@ -6,6 +6,7 @@ import { TOWERS, type TowerId } from '../config/towers';
 import type { Enemy, Tower } from '../sim/types';
 import type { World } from '../sim/World';
 import { headLook } from '../render/textures';
+import { Fx3D } from './Fx3D';
 
 /**
  * Draws the battlefield in 3D with Three.js, under the (transparent) Phaser canvas.
@@ -16,6 +17,10 @@ import { headLook } from '../render/textures';
 
 export interface Ghost { type: TowerId; x: number; y: number; ok: boolean }
 export interface ScreenPoint { x: number; y: number; k: number }
+/** A range shown on the battlefield: a glowing disc with a raised rim. */
+export interface RangeRing { x: number; y: number; r: number; color: number; strong?: boolean }
+/** A boss skill warning: the rim blinks and the inside fills up over the wind-up (progress 0..1). */
+export interface Telegraph { x: number; y: number; r: number; color: number; progress: number; blink: number }
 
 const PATH_A = 0xff8a3d, PATH_B = 0x5ec8ff;
 const FLY_H = 1.25, HELI_H = 1.7;
@@ -222,6 +227,9 @@ export class World3D {
   private readonly bits = new Map<object, THREE.Object3D>();
   private readonly helis = new Map<number, { root: THREE.Group; body: THREE.Group; rotor: THREE.Mesh; look: string }>();
   private ghost: { type: TowerId; root: THREE.Group } | null = null;
+  readonly fx: Fx3D;
+  private readonly telePool: { root: THREE.Group; fill: THREE.Mesh; fillMat: THREE.MeshBasicMaterial; rim: THREE.MeshBasicMaterial; wall: THREE.MeshBasicMaterial }[] = [];
+  private readonly rangePool: { root: THREE.Group; fill: THREE.MeshBasicMaterial; rim: THREE.MeshBasicMaterial; wall: THREE.MeshBasicMaterial; edge: THREE.Mesh }[] = [];
   private groundMat: THREE.MeshLambertMaterial;
   private clock = 0;
   private readonly v = new THREE.Vector3();
@@ -268,6 +276,7 @@ export class World3D {
     apron.receiveShadow = true;
     this.scene.add(ground, apron);
     this.buildProps(map, world);
+    this.fx = new Fx3D(this.scene, opts.low);
     this.resize();
   }
 
@@ -281,9 +290,57 @@ export class World3D {
       cam.lookAt(target);
       cam.updateMatrixWorld();
       cam.updateProjectionMatrix();
-      if (corners.every((c) => { const p = c.clone().project(cam); return Math.abs(p.x) <= 0.99 && Math.abs(p.y) <= 0.97; })) break;
+      if (corners.every((c) => { const p = c.clone().project(cam); return Math.abs(p.x) <= 0.99 && Math.abs(p.y) <= 0.97; })) { this.baseDist = d; break; }
     }
+    this.baseTarget.copy(target);
+    this.pitch = pitch;
   }
+
+  // ------------------------------------------------------------------ camera: zoom and pan
+
+  private baseDist = 20;
+  private readonly baseTarget = new THREE.Vector3();
+  private pitch = 1.12;
+  private zoom = 1;
+  private panX = 0;
+  private panZ = 0;
+  static readonly MAX_ZOOM = 2.4;
+
+  get zoomLevel(): number { return this.zoom; }
+
+  private shaking = false;
+  private applyCamera(): void {
+    // Keep the view over the map: the further in, the further you can pan.
+    const room = 1 - 1 / this.zoom;
+    this.panX = Math.max(-COLS / 2 * room, Math.min(COLS / 2 * room, this.panX));
+    this.panZ = Math.max(-ROWS / 2 * room, Math.min(ROWS / 2 * room, this.panZ));
+    const t = this.baseTarget.clone().add(new THREE.Vector3(this.panX, 0, this.panZ));
+    const d = this.baseDist / this.zoom;
+    this.camera.position.set(t.x, Math.sin(this.pitch) * d, t.z + Math.cos(this.pitch) * d);
+    this.camera.lookAt(t);
+    if (this.fx) this.camera.position.add(this.fx.shakeOffset);
+    this.camera.updateMatrixWorld();
+  }
+
+  /** Zooms by a factor, keeping the ground under the screen point (game coordinates) in place. */
+  zoomBy(f: number, px = W / 2, py = H / 2): void {
+    const before = this.ground(px, py);
+    this.zoom = Math.max(1, Math.min(World3D.MAX_ZOOM, this.zoom * f));
+    this.applyCamera();
+    const after = this.ground(px, py);
+    if (before && after) { this.panX += (before.x - after.x) / TILE; this.panZ += (before.y - after.y) / TILE; this.applyCamera(); }
+  }
+
+  /** Drags the view so the ground under (x0, y0) moves to (x1, y1) (game coordinates). */
+  panScreen(x0: number, y0: number, x1: number, y1: number): void {
+    const a = this.ground(x0, y0), b = this.ground(x1, y1);
+    if (!a || !b) return;
+    this.panX += (a.x - b.x) / TILE;
+    this.panZ += (a.y - b.y) / TILE;
+    this.applyCamera();
+  }
+
+  resetView(): void { this.zoom = 1; this.panX = 0; this.panZ = 0; this.applyCamera(); }
 
   setGroundImage(img: HTMLImageElement | HTMLCanvasElement): void {
     const tex = new THREE.Texture(img);
@@ -362,6 +419,8 @@ export class World3D {
     this.syncBits(world);
     this.syncHelis(world, dt);
     this.syncGhost(ghost);
+    this.fx.update(dt);
+    if (this.shaking || this.fx.shakeOffset.lengthSq() > 0) { this.applyCamera(); this.shaking = this.fx.shakeOffset.lengthSq() > 0; }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -514,6 +573,69 @@ export class World3D {
     }
     this.ghost.root.position.set(g.x / TILE, 0, g.y / TILE);
     this.ghost.root.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshLambertMaterial).color.setHex(g.ok ? 0xbfffcf : 0xff8080); });
+  }
+
+  /** Shows these ranges (and hides the rest) until the next call. */
+  setRanges(list: RangeRing[]): void {
+    while (this.rangePool.length < list.length) {
+      const root = new THREE.Group();
+      const mk = (o: number) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+      const fill = mk(0.12), rim = mk(0.75), wall = mk(0.18);
+      const disc = new THREE.Mesh(geo('rangeDisc', () => new THREE.CircleGeometry(1, 64)), fill);
+      disc.rotation.x = -Math.PI / 2;
+      const edge = new THREE.Mesh(geo('rangeEdge', () => new THREE.RingGeometry(0.975, 1, 64)), rim);
+      edge.rotation.x = -Math.PI / 2;
+      // A low see-through wall around the edge gives the range some height in 3D.
+      const w = new THREE.Mesh(geo('rangeWall', () => { const g = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true); g.translate(0, 0.5, 0); return g; }), wall);
+      for (const m of [disc, edge, w]) m.renderOrder = 5;
+      root.add(disc, edge, w);
+      this.scene.add(root);
+      this.rangePool.push({ root, fill, rim, wall, edge });
+    }
+    this.rangePool.forEach((v, i) => {
+      const r = list[i];
+      v.root.visible = !!r;
+      if (!r) return;
+      const rad = r.r / TILE;
+      v.root.position.set(r.x / TILE, 0.03, r.y / TILE);
+      v.root.scale.set(rad, 1, rad);
+      v.root.children[2].scale.y = 0.35 + Math.sin(this.clock * 3) * 0.04;
+      for (const m of [v.fill, v.rim, v.wall]) m.color.setHex(r.color);
+      v.fill.opacity = r.strong ? 0.16 : 0.1;
+      v.wall.opacity = r.strong ? 0.2 : 0.12;
+    });
+  }
+
+  setTelegraphs(list: Telegraph[]): void {
+    while (this.telePool.length < list.length) {
+      const root = new THREE.Group();
+      const mk = (o: number) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+      const fillMat = mk(0.3), rim = mk(0.9), wall = mk(0.25);
+      const fill = new THREE.Mesh(geo('rangeDisc', () => new THREE.CircleGeometry(1, 64)), fillMat);
+      fill.rotation.x = -Math.PI / 2;
+      const edge = new THREE.Mesh(geo('teleEdge', () => new THREE.RingGeometry(0.95, 1, 64)), rim);
+      edge.rotation.x = -Math.PI / 2;
+      const w = new THREE.Mesh(geo('rangeWall', () => { const g = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true); g.translate(0, 0.5, 0); return g; }), wall);
+      for (const m of [fill, edge, w]) m.renderOrder = 6;
+      root.add(fill, edge, w);
+      this.scene.add(root);
+      this.telePool.push({ root, fill, fillMat, rim, wall });
+    }
+    this.telePool.forEach((v, i) => {
+      const t = list[i];
+      v.root.visible = !!t;
+      if (!t) return;
+      const rad = t.r / TILE;
+      v.root.position.set(t.x / TILE, 0.05, t.y / TILE);
+      v.root.scale.set(rad, 1, rad);
+      const k = Math.max(0.02, t.progress);
+      v.fill.scale.set(k, k, 1);
+      v.root.children[2].scale.y = 0.6 * t.blink;
+      for (const m of [v.fillMat, v.rim, v.wall]) m.color.setHex(t.color);
+      v.rim.opacity = 0.9 * t.blink;
+      v.wall.opacity = 0.25 * t.blink;
+      v.fillMat.opacity = 0.2 + 0.2 * t.progress;
+    });
   }
 
   /** Screen position of a helicopter (for tapping it). */

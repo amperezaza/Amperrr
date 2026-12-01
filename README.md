@@ -27,18 +27,19 @@ Two players on two devices defend one base together. It works two ways:
 ## Coins and the Armory
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
-- New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests it wins Recruit on every map by itself (it does not win Regular). Every other tower unlocks for free at a rank, or earlier for coins in the **Armory**: Mortar (rank 2 / 80), Flak and Marksman (3 / 100–120), Cryo (4 / 100), Supply Depot (5 / 200), Gatling and Breacher (6 / 180), Tesla (8 / 250), Motor Pool (9 / 350), Command Relay (10 / 300), Railgun (12 / 600). Saves from before keep the towers they already had.
-- Five perks, three levels each: War Chest (+5% starting cash per level), Reinforced Plating (+5% tower HP), Salvage Rights (+5% sell refund), Quick Charge (abilities recharge 8% faster) and Field Training (+10% XP). Field Training works everywhere; the others apply in solo games only, so co-op stays even.
+- New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests it wins Recruit on every map by itself (it does not win Regular).
+- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Mortar (rank 3 / 200), Flak (4 / 250), Marksman (5 / 300), Cryo (6 / 300), Supply Depot (8 / 500), Gatling (9 / 450), Breacher (10 / 450), Tesla (12 / 650), Motor Pool (14 / 800), Command Relay (16 / 750), Chopper Pad (18 / 1000), Railgun (20 / 1500). Saves from before keep the towers they already had.
+- Perks are gone. Coins spent on perks were refunded once, at the old prices.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 
 ## Stats and save backup
 
-**Stats & Save Backup** on the main menu shows career totals (wins, kills, bosses, best wave per mode), damage per tower and the enemies you defeat most. Progress lives in the browser; **Export** gives a text code with everything (rank, coins, unlocks, perks, stats, map stars), and **Import** on another device or browser restores it.
+**Stats & Save Backup** on the main menu shows career totals (wins, kills, bosses, best wave per mode), damage per tower and the enemies you defeat most. Progress lives in the browser; **Export** gives a text code with everything (rank, coins, unlocks, stats, map stars), and **Import** on another device or browser restores it.
 
 ## Rank, loadout and daily quests
 
-- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins. Ranks unlock towers for free (see above); newly unlocked towers go into free loadout slots. **Veteran opens at rank 5.**
-- **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 10 adds a 6th slot.
+- **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins and puts new towers up for sale (see above). XP to the next rank is 120 + 60 per rank. **Veteran opens at rank 5.**
+- **Loadout:** pick up to 5 towers to bring into a match (Loadout on the main menu or the map page). Build keys 1–5 follow the loadout order. Rank 12 adds a 6th slot.
 - **Daily quests:** three a day, the same all day and new at your local midnight. They count solo and co-op matches, and pay coins and XP. See them on **HQ: Rank & Quests**.
 
 ## Wave timer and skip
@@ -68,7 +69,19 @@ The battlefield is drawn in 3D by default, with a tilted camera that shows the w
 
 How it works: the game logic, co-op and menus are unchanged. `src/render3d/World3D.ts` uses Three.js to build simple low-poly models from boxes and cylinders, and reads the World every frame. The Phaser canvas sits on top with a transparent map area, so the side panel, health bars, effects and boss warnings are still Phaser, placed at the projected 3D positions (`src/render/proj.ts`). Taps are traced onto the ground plane to find the tile. Three.js is loaded as a separate file only when 3D is on, and the offline cache includes it.
 
-This is step 1 of 3. Still to come: 3D effects and projectiles with more detail (step 2), then pinch zoom, panning and polish (step 3).
+- **Effects:** explosions are real 3D fireballs with a light flash, shock rings, sparks, flying debris, rising smoke and scorch marks; tracers, rail shots and lightning are glowing beams. Mortar shells, helicopter rockets, Motor Pool cannons, Flak and Railgun hits each get their own blast. Classic 2D has matching fireball flashes.
+- **Range and boss warnings:** a selected tower's range shows as a glowing disc with a low wall around its edge; boss skill wind-ups draw a filling ring on the ground.
+- **Camera:** pinch or mouse wheel to zoom (up to 2.4x, toward the cursor), drag with two fingers or arrow keys to pan, Home to reset. Screen shake moves the 3D camera too.
+
+## Sound and music
+
+All audio is made in the browser with Web Audio (no sound files), so it is original and costs nothing to download.
+
+- Every tower has its own shot sound; mortar shells, flak, rockets and the Railgun have their own impacts, and each tower ability (boost, blast, snipe, freeze, overload, rally, airdrop, convoy) has a cue.
+- Enemies: heavy vehicles explode when they die, summons and stuns have cues, and bosses have a rising wind-up whine before each skill, then a sound per skill (smoke hiss, war cry roar, charge rumble, lockdown pulse, shield hum), a click when you interrupt one, and a growl at phase 2.
+- Game flow: wave start horn, an air-raid siren on boss waves, a jingle when a wave is cleared, countdown ticks, place, upgrade, sell, select and button clicks.
+- Music: three original looping tracks made by a small step sequencer: a calm menu theme, a battle theme whose drums drop out between waves and kick in when a wave starts, and a faster boss theme while a boss is alive.
+- Settings has separate **Sound effects** and **Music** volume.
 
 ## Chopper Pad (movable helicopter)
 

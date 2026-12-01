@@ -51,7 +51,7 @@ export class LoadoutScene extends Phaser.Scene {
       this.page.add(text(this, x + 66, y + 16, def.name, 14, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold', wordWrap: { width: 86 } }));
       this.page.add(text(this, x + 12, y + 78, def.role, 12, COLORS.muted, { wordWrap: { width: 136 } }));
       if (!owned) {
-        this.page.add(text(this, x + 79, y + 128, `Rank ${TOWER_RANKS[id]} or ${TOWER_PRICES[id]} coins`, 12, COLORS.gold).setOrigin(0.5));
+        this.page.add(text(this, x + 79, y + 128, `Rank ${TOWER_RANKS[id]}, then ${TOWER_PRICES[id]} coins`, 12, COLORS.gold).setOrigin(0.5));
         return;
       }
       const b = new Button(this, x + 79, y + 128, inLoadout ? 'Remove' : 'Add', () => { sfx.play(toggleLoadout(id) ? 'click' : 'error'); this.draw(); },

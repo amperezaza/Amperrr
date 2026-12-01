@@ -4,10 +4,9 @@ import { TOWERS, TOWER_ORDER, type TowerId } from '../config/towers';
 
 /**
  * Progress between matches, saved on this device: coins, rank and XP, unlocked towers, the
- * loadout you take into a match, small permanent perks and today's quests.
+ * loadout you take into a match and today's quests.
  * No real money and no random purchases.
  */
-export type PerkId = 'cash' | 'armor' | 'xp' | 'refund' | 'charge';
 /** Lifetime numbers for the Stats page. */
 export interface LifetimeStats {
   wins: number; losses: number; kills: number; waves: number; bosses: number; coop: number;
@@ -18,39 +17,42 @@ export interface LifetimeStats {
 export interface Quest { kind: QuestKind; target: number; progress: number; reward: number; xp: number; arg?: string; done: boolean }
 export interface Meta {
   coins: number; earned: number; xp: number; matches: number;
-  unlocked: TowerId[]; perks: Record<PerkId, number>; loadout: TowerId[];
+  unlocked: TowerId[]; loadout: TowerId[];
   quests: { day: string; list: Quest[] };
   stats: LifetimeStats;
 }
 
-// ------------------------------------------------------------------ towers, perks, coins
+// ------------------------------------------------------------------ towers and coins
 
 /** New players start with the Rifle only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), so it can win Recruit alone. */
 export const STARTER_TOWERS: TowerId[] = ['rifle'];
-/** Coin price of each locked tower (or reach its rank to get it free). */
+/** Coin price of each locked tower. It can only be bought once you reach its rank. */
 export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
-  mortar: 80, flak: 100, marksman: 120, cryo: 100, depot: 200, gatling: 180, breacher: 180, tesla: 250, garage: 350, relay: 300, railgun: 600, heli: 450,
+  mortar: 200, flak: 250, marksman: 300, cryo: 300, depot: 500, gatling: 450, breacher: 450, tesla: 650, garage: 800, relay: 750, heli: 1000, railgun: 1500,
 };
-/** Rank at which each locked tower unlocks for free. */
+/** Rank needed before a tower can be bought. */
 export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
-  mortar: 2, flak: 3, marksman: 3, cryo: 4, depot: 5, gatling: 6, breacher: 6, tesla: 8, garage: 9, relay: 10, heli: 11, railgun: 12,
+  mortar: 3, flak: 4, marksman: 5, cryo: 6, depot: 8, gatling: 9, breacher: 10, tesla: 12, garage: 14, relay: 16, heli: 18, railgun: 20,
 };
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;
 /** Loadout size, and the rank that adds a sixth slot. */
 export const LOADOUT_SLOTS = 5;
-export const EXTRA_SLOT_RANK = 10;
+export const EXTRA_SLOT_RANK = 12;
 
-export interface PerkDef { id: PerkId; name: string; desc: (lvl: number) => string; prices: number[] }
-export const PERKS: PerkDef[] = [
-  { id: 'cash', name: 'War Chest', desc: (l) => `+${l * 5}% starting cash`, prices: [120, 250, 450] },
-  { id: 'armor', name: 'Reinforced Plating', desc: (l) => `+${l * 5}% tower HP`, prices: [120, 250, 450] },
-  { id: 'refund', name: 'Salvage Rights', desc: (l) => `+${l * 5}% cash when selling`, prices: [100, 200, 350] },
-  { id: 'charge', name: 'Quick Charge', desc: (l) => `Abilities recharge ${l * 8}% faster`, prices: [150, 300, 500] },
-  { id: 'xp', name: 'Field Training', desc: (l) => `+${l * 10}% XP from matches`, prices: [150, 300, 500] },
-];
-/** Perks that change the match itself; only used in solo games. */
-export const SOLO_PERKS: PerkId[] = ['cash', 'armor', 'refund', 'charge'];
+/** Armory perks were removed. Coins a save had spent on them are given back once, when it loads. */
+const OLD_PERK_PRICES: Record<string, number[]> = {
+  cash: [120, 250, 450], armor: [120, 250, 450], refund: [100, 200, 350], charge: [150, 300, 500], xp: [150, 300, 500],
+};
+export function perkRefund(perks: unknown): number {
+  if (!perks || typeof perks !== 'object') return 0;
+  let n = 0;
+  for (const [id, prices] of Object.entries(OLD_PERK_PRICES)) {
+    const lvl = Math.max(0, Math.min(prices.length, Math.floor(Number((perks as Record<string, unknown>)[id]) || 0)));
+    for (let i = 0; i < lvl; i++) n += prices[i];
+  }
+  return n;
+}
 
 /** Coins for a finished match: per wave survived, more on harder modes, a win bonus and stars. */
 export const COIN_RULES = {
@@ -70,7 +72,7 @@ export function coinsFor(diff: DifficultyId, waves: number, won: boolean, stars:
 
 export const MAX_RANK = 30;
 /** XP needed to go from `rank` to the next one. */
-export const xpToNext = (rank: number): number => 100 + 40 * (rank - 1);
+export const xpToNext = (rank: number): number => 120 + 60 * (rank - 1);
 export function rankInfo(xp: number): { rank: number; into: number; need: number } {
   let rank = 1, left = xp;
   while (rank < MAX_RANK && left >= xpToNext(rank)) { left -= xpToNext(rank); rank++; }
@@ -151,7 +153,7 @@ export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
   const quests = refreshQuests(now);
   const rankBefore = rank();
   let coins = coinsFor(r.difficulty, r.waves, r.won, r.stars, r.online);
-  let xp = Math.round(xpFor(r.difficulty, r.waves, r.won, r.online) * (1 + meta.perks.xp * 0.1));
+  let xp = xpFor(r.difficulty, r.waves, r.won, r.online);
   const sum = (o: Partial<Record<string, number>>, keep: (k: string) => boolean) => Object.entries(o).reduce((s, [k, v]) => s + (keep(k) ? v ?? 0 : 0), 0);
   const questsDone: Quest[] = [];
   for (const q of quests) {
@@ -181,7 +183,6 @@ export function recordMatch(r: MatchReport, now = new Date()): MatchRewards {
   const rankAfter = rank();
   let rankCoins = 0;
   for (let k = rankBefore + 1; k <= rankAfter; k++) rankCoins += rankReward(k);
-  if (rankAfter > rankBefore) fillLoadout();
   addCoins(coins + rankCoins);
   saveMeta();
   return { coins, xp, rankBefore, rankAfter, rankCoins, questsDone };
@@ -193,18 +194,18 @@ export const META_KEY = 'ironline:meta';
 const KEY = META_KEY;
 const freshStats = (): LifetimeStats => ({ wins: 0, losses: 0, kills: 0, waves: 0, bosses: 0, coop: 0, best: {}, killsBy: {}, damageBy: {}, builtBy: {} });
 function load(): Meta {
-  const fresh: Meta = { coins: 0, earned: 0, xp: 0, matches: 0, unlocked: [...STARTER_TOWERS], perks: { cash: 0, armor: 0, xp: 0, refund: 0, charge: 0 }, loadout: [...STARTER_TOWERS], quests: { day: '', list: [] }, stats: freshStats() };
+  const fresh: Meta = { coins: 0, earned: 0, xp: 0, matches: 0, unlocked: [...STARTER_TOWERS], loadout: [...STARTER_TOWERS], quests: { day: '', list: [] }, stats: freshStats() };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh;
-    const m = JSON.parse(raw) as Partial<Meta>;
+    const m = JSON.parse(raw) as Partial<Meta> & { perks?: unknown };
     const valid = (ids: unknown) => (Array.isArray(ids) ? ids : []).filter((id): id is TowerId => typeof id === 'string' && id in TOWERS);
-    const unlocked = Array.from(new Set([...STARTER_TOWERS, ...valid(m.unlocked)]));
+    // Towers an older save had in its loadout (free by rank back then) stay unlocked.
+    const unlocked = Array.from(new Set([...STARTER_TOWERS, ...valid(m.unlocked), ...valid(m.loadout)]));
     const quests = m.quests && typeof m.quests.day === 'string' && Array.isArray(m.quests.list) ? m.quests : fresh.quests;
     return {
-      coins: Math.max(0, Number(m.coins) || 0), earned: Math.max(0, Number(m.earned) || 0), xp: Math.max(0, Number(m.xp) || 0), matches: Math.max(0, Number(m.matches) || 0),
+      coins: Math.max(0, Number(m.coins) || 0) + perkRefund(m.perks), earned: Math.max(0, Number(m.earned) || 0), xp: Math.max(0, Number(m.xp) || 0), matches: Math.max(0, Number(m.matches) || 0),
       unlocked,
-      perks: Object.fromEntries(PERKS.map((p) => [p.id, Math.max(0, Math.min(p.prices.length, Math.floor(Number((m.perks as Record<string, unknown> | undefined)?.[p.id]) || 0)))])) as Record<PerkId, number>,
       // Saves from before loadouts: take the first owned towers.
       loadout: valid(m.loadout).length ? Array.from(new Set(valid(m.loadout))) : TOWER_ORDER.filter((id) => unlocked.includes(id)).slice(0, LOADOUT_SLOTS),
       quests,
@@ -229,30 +230,19 @@ function readStats(raw: unknown): LifetimeStats {
 export const meta: Meta = load();
 export function saveMeta(): void { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* storage unavailable */ } }
 
-export function isUnlocked(id: TowerId): boolean { return meta.unlocked.includes(id) || (TOWER_RANKS[id] !== undefined && rank() >= TOWER_RANKS[id]!); }
+export function isUnlocked(id: TowerId): boolean { return meta.unlocked.includes(id); }
+/** Rank reached for this tower, so it can be bought. */
+export function rankReady(id: TowerId): boolean { return rank() >= (TOWER_RANKS[id] ?? 1); }
 export function addCoins(n: number): void { if (n > 0) { meta.coins += n; meta.earned += n; saveMeta(); } }
 
 export function buyTower(id: TowerId): boolean {
   const price = TOWER_PRICES[id];
-  if (price === undefined || isUnlocked(id) || meta.coins < price) return false;
+  if (price === undefined || isUnlocked(id) || !rankReady(id) || meta.coins < price) return false;
   meta.coins -= price; meta.unlocked.push(id);
   const cur = loadout();
   if (cur.length < loadoutSlots()) meta.loadout = [...cur, id].sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b));
   saveMeta();
   return true;
-}
-
-export function perkPrice(id: PerkId): number | null { const p = PERKS.find((x) => x.id === id)!; return p.prices[meta.perks[id]] ?? null; }
-export function buyPerk(id: PerkId): boolean {
-  const price = perkPrice(id);
-  if (price === null || meta.coins < price) return false;
-  meta.coins -= price; meta.perks[id]++; saveMeta();
-  return true;
-}
-
-/** Perk effects for a solo match. Online co-op ignores them so both players start even. */
-export function perkMods(): { cash: number; hp: number; refund: number; charge: number } {
-  return { cash: 1 + meta.perks.cash * 0.05, hp: 1 + meta.perks.armor * 0.05, refund: meta.perks.refund * 0.05, charge: meta.perks.charge * 0.08 };
 }
 
 // ------------------------------------------------------------------ loadout
@@ -275,12 +265,6 @@ export function toggleLoadout(id: TowerId): boolean {
   return true;
 }
 
-/** Puts newly unlocked towers into free loadout slots. */
-function fillLoadout(): void {
-  let cur = loadout();
-  for (const id of TOWER_ORDER) if (cur.length < loadoutSlots() && isUnlocked(id) && !cur.includes(id)) cur = [...cur, id];
-  meta.loadout = cur.sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b));
-}
 
 // ------------------------------------------------------------------ backup
 

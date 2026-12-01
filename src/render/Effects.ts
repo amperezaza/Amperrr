@@ -3,6 +3,18 @@ import { settings } from '../core/storage';
 import { FONT } from '../ui/theme';
 import { FLAT, type Projector } from './proj';
 
+/** What the 3D effects layer offers (see render3d/Fx3D). */
+export interface Fx3DLike {
+  burst(x: number, y: number, color: number, count: number, h?: number, speed?: number): void;
+  debris(x: number, y: number, count: number): void;
+  smoke(x: number, y: number, count: number): void;
+  ring(x: number, y: number, radius: number, color: number, duration: number, from?: number): void;
+  scorch(x: number, y: number, scale: number): void;
+  fireball?(x: number, y: number, radius: number, color?: number): void;
+  shake?(amount: number, ms: number): void;
+  beam(points: { x: number; y: number; h: number }[], color: number, width: number, duration: number, jagged?: number): void;
+}
+
 interface Bolt { pts: { x: number; y: number }[]; life: number; max: number; color: number; width: number }
 interface Cone { x: number; y: number; angle: number; range: number; spread: number; life: number; max: number; color: number }
 
@@ -18,8 +30,11 @@ export class Effects {
   private readonly smokeEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly debrisEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly scorches: Phaser.GameObjects.Image[] = [];
+  private readonly glows: Phaser.GameObjects.Image[] = [];
   /** Where world positions land on screen (tilted in 3D view). Effects are placed when they start. */
   proj: Projector = FLAT;
+  /** In the 3D view, effects are real 3D objects instead of flat sprites. */
+  fx3d: Fx3DLike | null = null;
   private at(x: number, y: number, h = 0): { x: number; y: number; k: number } { return this.proj.pt(x, y, h); }
 
   constructor(private readonly scene: Phaser.Scene) {
@@ -43,6 +58,13 @@ export class Effects {
 
   /** Big explosion with smoke and flying debris (towers destroyed, bosses killed). */
   explosion(x: number, y: number, radius: number, color = 0xff8a3d): void {
+    if (this.fx3d) {
+      const f = this.fx3d;
+      f.fireball?.(x, y, radius, color);
+      f.ring(x, y, radius, color, 450); f.ring(x, y, radius * 1.3, 0xfff1c8, 300, 0.4); f.burst(x, y, color, 24, 0.3, 3); f.burst(x, y, 0xffe9a8, 10, 0.4, 2); f.smoke(x, y, 6); f.debris(x, y, 12);
+      return;
+    }
+    this.flash(x, y, radius, color);
     this.ring(x, y, radius, color, 450);
     this.burst(x, y, color, 24);
     this.burst(x, y, 0xffe9a8, 10);
@@ -51,10 +73,39 @@ export class Effects {
     this.debrisEmitter.explode(14, p.x, p.y);
   }
 
-  smoke(x: number, y: number, count = 3): void { const p = this.at(x, y, 0.3); this.smokeEmitter.explode(count, p.x, p.y); }
+  /** Smaller blast for shells and rockets: fireball, shock ring, sparks, a puff of smoke. */
+  blast(x: number, y: number, radius: number, color = 0xff8a3d): void {
+    if (this.fx3d) {
+      const f = this.fx3d;
+      f.fireball?.(x, y, radius * 0.8, color);
+      f.ring(x, y, radius, color, 300); f.burst(x, y, 0xffd27a, 8, 0.3, 2.6); f.debris(x, y, 3);
+      return;
+    }
+    this.flash(x, y, radius * 0.8, color);
+    this.ring(x, y, radius, color, 280);
+    this.burst(x, y, color, 10);
+    const p = this.at(x, y, 0.3);
+    this.smokeEmitter.explode(3, p.x, p.y);
+    this.debrisEmitter.explode(4, p.x, p.y);
+  }
+
+  /** 2D fireball: a hot white core and an orange glow that swell and fade. */
+  private flash(x: number, y: number, radius: number, color: number): void {
+    const p = this.at(x, y, 0.3);
+    for (const [tint, k, ms] of [[color, 1.4, 380], [0xfff4d0, 0.7, 170]] as const) {
+      let g = this.glows.pop();
+      if (!g) g = this.scene.add.image(0, 0, 'glow').setDepth(29.5).setBlendMode(Phaser.BlendModes.ADD);
+      const s = (radius / 64) * k * p.k;
+      g.setActive(true).setVisible(true).setPosition(p.x, p.y).setTint(tint).setAlpha(1).setScale(s * 0.4);
+      this.scene.tweens.add({ targets: g, scale: s * 1.6, alpha: 0, duration: ms, ease: 'Quad.Out', onComplete: () => { g!.setVisible(false).setActive(false); this.glows.push(g!); } });
+    }
+  }
+
+  smoke(x: number, y: number, count = 3): void { if (this.fx3d) { this.fx3d.smoke(x, y, count); return; } const p = this.at(x, y, 0.3); this.smokeEmitter.explode(count, p.x, p.y); }
 
   /** Scorch mark left on the ground; fades over a few seconds. */
   scorch(x: number, y: number, scale = 1): void {
+    if (this.fx3d) { this.fx3d.scorch(x, y, scale); return; }
     let s = this.scorches.pop();
     if (!s) s = this.scene.add.image(0, 0, 'scorch').setDepth(1.6);
     const p = this.at(x, y), sq = this.proj.squash(x, y);
@@ -69,18 +120,21 @@ export class Effects {
   }
 
   burst(x: number, y: number, color: number, count = 10): void {
+    if (this.fx3d) { this.fx3d.burst(x, y, color, count); return; }
     const p = this.at(x, y, 0.3);
     this.burstEmitter.setParticleTint(color);
     this.burstEmitter.explode(count, p.x, p.y);
   }
 
   sparks(x: number, y: number, color: number, count = 5): void {
+    if (this.fx3d) { this.fx3d.burst(x, y, color, count, 0.35, 3); return; }
     const p = this.at(x, y, 0.3);
     this.sparkEmitter.setParticleTint(color);
     this.sparkEmitter.explode(count, p.x, p.y);
   }
 
   ring(x: number, y: number, radius: number, color: number, duration = 300, startScale = 0.2): void {
+    if (this.fx3d) { this.fx3d.ring(x, y, radius, color, duration, startScale); return; }
     let r = this.rings.pop();
     if (!r) r = this.scene.add.image(0, 0, 'ring').setDepth(29).setBlendMode(Phaser.BlendModes.ADD);
     const p = this.at(x, y), sq = this.proj === FLAT ? 1 : this.proj.squash(x, y);
@@ -110,6 +164,7 @@ export class Effects {
 
   lightning(points: { x: number; y: number }[], color: number): void {
     // Jagged segments between each pair of points.
+    if (this.fx3d) { this.fx3d.beam(points.map((q) => ({ x: q.x, y: q.y, h: 0.5 })), color, 3, 0.16, 0.12); return; }
     if (this.proj !== FLAT) points = points.map((q) => this.at(q.x, q.y, 0.5));
     const pts: { x: number; y: number }[] = [points[0]];
     for (let i = 1; i < points.length; i++) {
@@ -125,12 +180,15 @@ export class Effects {
   }
 
   tracer(x1: number, y1: number, x2: number, y2: number, color: number, width = 2, fromH = 0.4): void {
+    if (this.fx3d) { this.fx3d.beam([{ x: x1, y: y1, h: fromH }, { x: x2, y: y2, h: 0.3 }], color, width, 0.12); return; }
     const a = this.at(x1, y1, fromH), b = this.at(x2, y2, 0.3);
     this.bolts.push({ pts: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], life: 0.12, max: 0.12, color, width });
   }
 
   shake(intensity = 0.004, duration = 120): void {
-    if (settings.shake) this.scene.cameras.main.shake(duration, intensity);
+    if (!settings.shake) return;
+    if (this.fx3d?.shake) this.fx3d.shake(intensity, duration);
+    this.scene.cameras.main.shake(duration, intensity);
   }
 
   update(dt: number): void {

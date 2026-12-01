@@ -27,7 +27,7 @@ export class HQScene extends Phaser.Scene {
     const rewards: [number, string][] = [];
     for (let r = info.rank + 1; r <= Math.min(30, info.rank + 12) && rewards.length < 8; r++) {
       const parts = [`${rankReward(r)} coins`];
-      for (const id of TOWER_ORDER) if (TOWER_RANKS[id] === r && !meta.unlocked.includes(id)) parts.push(`${TOWERS[id].name} unlocked`);
+      for (const id of TOWER_ORDER) if (TOWER_RANKS[id] === r && !meta.unlocked.includes(id)) parts.push(`${TOWERS[id].name} for sale`);
       if (r === VETERAN_RANK) parts.push('Veteran mode');
       if (r === EXTRA_SLOT_RANK) parts.push('6th loadout slot');
       rewards.push([r, parts.join(', ')]);

@@ -1,3 +1,4 @@
+import type { AbilityKind } from '../config/abilities';
 import Phaser from 'phaser';
 import { sfx, type SfxName } from '../audio/Sfx';
 import { COLS, MAP_WIDTH, ROWS, TILE, type DifficultyId } from '../config/game';
@@ -16,13 +17,16 @@ import { Effects } from '../render/Effects';
 import { drawMap } from '../render/MapRenderer';
 import { Views } from '../render/Views';
 import { FLAT, WorldGfx, type Projector } from '../render/proj';
-import type { Ghost, World3D } from '../render3d/World3D';
+import type { Ghost, RangeRing, Telegraph, World3D } from '../render3d/World3D';
 import type { SimEvent } from '../sim/types';
 import { TARGET_MODES } from '../sim/types';
 import { text } from '../ui/theme';
 
+const ABILITY_SOUND: Record<AbilityKind, SfxName> = {
+  boost: 'abBoost', blast: 'abBlast', snipe: 'abSnipe', freeze: 'abFreeze', overload: 'abOverload', skyburst: 'abBlast', rally: 'abRally', airdrop: 'abAirdrop', convoy: 'deploy',
+};
 const FIRE_SOUND: Record<string, SfxName> = {
-  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'rifle', heli: 'gatling',
+  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'flak', heli: 'heli',
 };
 
 /** Range drawn for a tower type before it is built (aura radius for support). */
@@ -89,6 +93,8 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     const s = this.session;
+    sfx.setMusic('battle');
+    sfx.setIntensity(0);
     this.cameras.main.setBackgroundColor('#101420');
     const { base, gate, ground, props } = drawMap(this, s.map, s.world);
     this.baseImg = base;
@@ -151,6 +157,7 @@ export class GameScene extends Phaser.Scene {
       this.views.clearAll();
       this.proj = { pt: (x, y, h = 0) => w3d.project(x, y, h), squash: (x, y) => w3d.squash(x, y) };
       this.fx.proj = this.proj;
+      this.fx.fx3d = w3d.fx;
       this.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
       canvas.style.background = 'transparent';
       this.scale.on(Phaser.Scale.Events.RESIZE, this.resize3D, this);
@@ -162,6 +169,21 @@ export class GameScene extends Phaser.Scene {
 
   private readonly resize3D = (): void => { this.w3d?.resize(); };
 
+  /** Two-finger pinch and drag on the 3D battlefield. */
+  private pinch: { d: number; x: number; y: number } | null = null;
+  private touchGesture(): boolean {
+    const w3d = this.w3d, p1 = this.input.pointer1, p2 = this.input.pointer2;
+    if (!w3d || !p1.isDown || !p2.isDown) { this.pinch = null; return false; }
+    const d = Math.hypot(p1.x - p2.x, p1.y - p2.y), x = (p1.x + p2.x) / 2, y = (p1.y + p2.y) / 2;
+    if (this.pinch) {
+      if (this.pinch.d > 10) w3d.zoomBy(d / this.pinch.d, Math.min(x, MAP_WIDTH - 1), y);
+      w3d.panScreen(this.pinch.x, this.pinch.y, x, y);
+    }
+    this.pinch = { d, x, y };
+    this.pendingTouch = null;
+    return true;
+  }
+
   /** Switches between the 3D and Classic 2D battlefield during a battle (from Settings). */
   set3D(on: boolean): void {
     if (on) { if (!this.w3d) this.start3D(); return; }
@@ -170,6 +192,7 @@ export class GameScene extends Phaser.Scene {
     this.mapGround?.setVisible(true);
     for (const o of this.mapLayer) o.setVisible(true);
     this.fx.proj = FLAT;
+    this.fx.fx3d = null;
     this.cameras.main.setBackgroundColor('#101420');
     this.drawGrid();
   }
@@ -298,6 +321,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       sfx.unlock();
       if (p.x >= MAP_WIDTH || this.ended) return;
+      if (this.w3d && this.input.pointer1.isDown && this.input.pointer2.isDown) { this.pendingTouch = null; return; }
       if (p.rightButtonDown()) { s.setBuild(null); s.select(null); return; }
       const wp = this.toWorld(p);
       if (!wp) return;
@@ -316,12 +340,18 @@ export class GameScene extends Phaser.Scene {
       this.pendingTouch = null;
       // Tapping a helicopter selects its pad; with your pad selected, tapping open ground sends the chopper there.
       const heli = !s.buildType ? this.heliAt(p.x, p.y, wp) : null;
-      if (heli) { s.select(heli); return; }
+      if (heli) { s.select(heli); sfx.play('select'); return; }
       const sel = s.selected;
       if (!s.buildType && !existing && sel?.heli && sel.alive && sel.owner === s.world.activePlayer) { this.moveHeli(sel, wp.x, wp.y); return; }
       s.select(existing ?? null);
+      if (existing) sfx.play('select');
     });
     this.input.mouse?.disableContextMenu();
+    // 3D camera: mouse wheel zooms toward the cursor; arrow keys pan; Home resets.
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      if (this.w3d && p.x < MAP_WIDTH) this.w3d.zoomBy(dy > 0 ? 0.9 : 1.1, p.x, p.y);
+    });
+    this.input.on('pointermove', () => { this.touchGesture(); });
 
     const kb = this.input.keyboard!;
     const KEYS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'ZERO'];
@@ -338,6 +368,12 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-BACKSPACE', () => { if (s.selected) this.sellSelected(); });
     kb.on('keydown-T', () => { if (s.selected) this.cycleTargeting(); });
     kb.on('keydown-R', () => { if (s.selected) this.useAbility(); });
+    const pan = (dx: number, dy: number) => this.w3d?.panScreen(MAP_WIDTH / 2, 360, MAP_WIDTH / 2 - dx, 360 - dy);
+    kb.on('keydown-LEFT', () => pan(-60, 0));
+    kb.on('keydown-RIGHT', () => pan(60, 0));
+    kb.on('keydown-UP', () => pan(0, -60));
+    kb.on('keydown-DOWN', () => pan(0, 60));
+    kb.on('keydown-HOME', () => this.w3d?.resetView());
     this.game.events.on(Phaser.Core.Events.BLUR, this.autoPause, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, this.autoPause, this));
   }
@@ -477,20 +513,20 @@ export class GameScene extends Phaser.Scene {
       const label = text(this, x, y - 50, '⚠ ' + e.name.toUpperCase(), 18, '#' + color.toString(16).padStart(6, '0'), { fontStyle: 'bold' }).setOrigin(0.5).setDepth(41);
       label.setStroke('#000', 5);
       this.telegraphs.push({ enemy: e.enemy, radius: e.radius, color, t: 0, dur: Math.max(0.3, e.windup), label });
-      sfx.play('warning');
+      sfx.play('skillWindup');
       return;
     }
     this.clearTelegraph(e.enemy);
-    if (e.stage === 'cancel') { fx.floatText(x, y - 44, 'INTERRUPTED!', '#9fd8ff', 16); fx.ring(x, y, e.enemy.def.radius + 20, 0x9fd8ff, 300); return; }
+    if (e.stage === 'cancel') { sfx.play('interrupt'); fx.floatText(x, y - 44, 'INTERRUPTED!', '#9fd8ff', 16); fx.ring(x, y, e.enemy.def.radius + 20, 0x9fd8ff, 300); return; }
     fx.ring(x, y, e.radius, color, 500, 0.1);
     fx.floatText(x, y - 44, e.name.toUpperCase(), '#' + color.toString(16).padStart(6, '0'), 18);
     switch (e.skill) {
-      case 'smoke': for (let k = 0; k < 4; k++) fx.smoke(x + (k - 1.5) * 30, y + ((k * 37) % 40) - 20, 4); sfx.play('boom'); break;
-      case 'sappers': fx.burst(x, y, color, 14); sfx.play('warning'); break;
-      case 'warcry': fx.ring(x, y, e.radius * 0.6, 0xffffff, 350, 0.1); fx.shake(0.006, 250); sfx.play('warning'); break;
-      case 'charge': fx.burst(x, y, color, 16); fx.shake(0.008, 300); sfx.play('boom'); break;
+      case 'smoke': for (let k = 0; k < 4; k++) fx.smoke(x + (k - 1.5) * 30, y + ((k * 37) % 40) - 20, 4); sfx.play('hiss'); break;
+      case 'sappers': fx.burst(x, y, color, 14); sfx.play('deploy'); sfx.play('warning'); break;
+      case 'warcry': fx.ring(x, y, e.radius * 0.6, 0xffffff, 350, 0.1); fx.shake(0.006, 250); sfx.play('roar'); break;
+      case 'charge': fx.burst(x, y, color, 16); fx.shake(0.008, 300); sfx.play('rumble'); break;
       case 'lockdown': this.cameras.main.flash(150, 40, 120, 160, false); sfx.play('emp'); break;
-      case 'barrier': fx.ring(x, y, e.enemy.def.radius + 16, 0xffffff, 600); sfx.play('heal'); break;
+      case 'barrier': fx.ring(x, y, e.enemy.def.radius + 16, 0xffffff, 600); sfx.play('shieldUp'); break;
     }
   }
 
@@ -505,17 +541,21 @@ export class GameScene extends Phaser.Scene {
   private drawTelegraphs(dt: number): void {
     const g = this.wTele;
     g.clear();
-    if (this.telegraphs.length === 0) return;
+    const tele3d: Telegraph[] = [];
+    if (this.telegraphs.length === 0) { this.w3d?.setTelegraphs(tele3d); return; }
     this.telegraphs = this.telegraphs.filter((t) => {
       t.t += dt;
       // A little grace past the wind-up, in case the fire event is a frame late (co-op).
       if (!t.enemy.alive || t.t > t.dur + 0.5) { t.label.destroy(); return false; }
       const k = Math.min(1, t.t / t.dur), x = t.enemy.x, y = t.enemy.y;
       const blink = 0.55 + 0.45 * Math.sin(t.t * 18);
-      g.lineStyle(4, t.color, 0.9 * blink);
-      g.strokeCircle(x, y, t.radius);
-      g.fillStyle(t.color, 0.15 + 0.2 * k);
-      g.fillCircle(x, y, t.radius * k);
+      if (this.w3d) tele3d.push({ x, y, r: t.radius, color: t.color, progress: k, blink });
+      else {
+        g.lineStyle(4, t.color, 0.9 * blink);
+        g.strokeCircle(x, y, t.radius);
+        g.fillStyle(t.color, 0.15 + 0.2 * k);
+        g.fillCircle(x, y, t.radius * k);
+      }
       if (this.w3d) { const p = this.proj.pt(x, y, this.w3d.barHeight(t.enemy) + 0.45); t.label.setPosition(p.x, p.y); }
       else t.label.setPosition(x, y - t.enemy.def.radius - 42);
       t.label.setScale(1 + 0.08 * blink);
@@ -557,13 +597,13 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'impact':
         if (e.tower.type === 'mortar') {
-          fx.ring(e.x, e.y, e.splash, 0xff8a3d, 280);
-          fx.burst(e.x, e.y, 0xff8a3d, 10);
-          fx.smoke(e.x, e.y, 2);
-          sfx.play('boom');
+          fx.blast(e.x, e.y, e.splash, 0xff8a3d);
+          fx.scorch(e.x, e.y, e.splash / 50);
+          if (e.splash >= 70) fx.shake(0.003, 90);
+          sfx.play('shell');
         } else if (e.tower.type === 'flak') {
-          fx.ring(e.x, e.y, e.splash, 0xffe08a, 200);
-          fx.smoke(e.x, e.y, 1);
+          fx.blast(e.x, e.y, e.splash * 0.7, 0xffd27a);
+          sfx.play('flakPop');
         } else if (e.tower.type === 'cryo') {
           fx.sparks(e.x, e.y, 0xbff0ff, 6);
           if (e.splash > 0) fx.ring(e.x, e.y, e.splash, 0x9fe6ff, 260);
@@ -578,6 +618,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'stun':
         fx.ring(e.enemy.x, e.enemy.y, e.enemy.def.radius + 10, 0x9fd8ff, 260);
+        sfx.play('stun');
         break;
       case 'bossSkill':
         this.bossSkillFx(e);
@@ -586,7 +627,7 @@ export class GameScene extends Phaser.Scene {
         fx.ring(e.enemy.x, e.enemy.y, 90, 0xff4d4d, 500);
         fx.floatText(e.enemy.x, e.enemy.y - 40, e.enemy.def.skills ? 'PHASE 2!' : 'ENRAGED!', '#ff6b5a', 20);
         fx.shake(0.006, 300);
-        sfx.play('warning');
+        sfx.play('enrage');
         break;
       case 'towerStun':
         fx.ring(e.tower.x, e.tower.y, 30, 0xfff1a8, 300);
@@ -610,6 +651,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'rail':
         fx.tracer(e.tower.x, e.tower.y, e.x, e.y, 0x7fe7ff, 6);
+        fx.blast(e.x, e.y, 30, 0x7fe7ff);
         fx.burst(e.tower.x + Math.cos(e.tower.angle) * 26, e.tower.y + Math.sin(e.tower.angle) * 26, 0x7fe7ff, 8);
         fx.shake(0.003, 90);
         break;
@@ -661,7 +703,8 @@ export class GameScene extends Phaser.Scene {
           fx.ring(e.x, e.y, 120, 0xffffff, 600);
           fx.shake(0.012, 400);
           sfx.play('bossDeath');
-        } else sfx.play('death');
+          if (e.def.boss && !this.session.world.enemies.some((o) => o.alive && o.def.boss && o !== e.enemy)) sfx.setMusic('battle');
+        } else sfx.play(e.def.shape === 'apc' || e.def.shape === 'carrier' || e.def.shape === 'brute' || e.def.shape === 'gunship' ? 'deathHeavy' : 'death');
         break;
       case 'leak':
         fx.ring(e.x, e.y, 70, 0xff5d73, 400);
@@ -676,10 +719,13 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'summon':
         fx.ring(e.enemy.x, e.enemy.y, 60, 0xff4d6d, 400);
+        sfx.play('summon');
         break;
       case 'waveStart': {
         const boss = BOSS_WAVES.includes(e.wave);
         sfx.play(boss ? 'boss' : 'wave');
+        sfx.setMusic(boss ? 'boss' : 'battle');
+        sfx.setIntensity(1);
         const title = e.title ? `Wave ${e.wave}: ${e.title}` : `Wave ${e.wave}`;
         this.showBanner(title, e.early > 0 ? 'Early call bonus +$' + e.early : boss ? 'Heavy contact incoming!' : '');
         if (boss) fx.shake(0.004, 500);
@@ -688,7 +734,7 @@ export class GameScene extends Phaser.Scene {
       }
       case 'ability': {
         const t = e.tower;
-        sfx.play(e.kind === 'freeze' || e.kind === 'overload' ? 'emp' : e.kind === 'blast' || e.kind === 'skyburst' ? 'boom' : 'upgrade');
+        sfx.play(ABILITY_SOUND[e.kind]);
         fx.floatText(t.x, t.y - 34, e.name.toUpperCase() + '!', '#ffd34d', 16);
         const color = e.kind === 'freeze' ? 0x9fe6ff : e.kind === 'overload' ? 0x8c7bff : e.kind === 'rally' ? 0x5ec8ff : e.kind === 'airdrop' ? 0x7ee08a : 0xffb347;
         if (e.kind === 'boost' || e.kind === 'airdrop' || e.kind === 'convoy') fx.ring(t.x, t.y, 44, color, 450);
@@ -704,18 +750,19 @@ export class GameScene extends Phaser.Scene {
       }
       case 'unitDeploy':
         fx.ring(e.unit.x, e.unit.y, 22, 0xffd27a, 300);
+        sfx.play('deploy');
         break;
       case 'unitFire':
         fx.tracer(e.unit.x, e.unit.y, e.x, e.y, e.splash > 0 ? 0xff9a4d : 0xffe27a, e.splash > 0 ? 3 : 1.5);
-        if (e.splash > 0) { fx.ring(e.x, e.y, e.splash, 0xff8a3d, 220); fx.smoke(e.x, e.y, 1); }
+        if (e.splash > 0) { fx.blast(e.x, e.y, e.splash, 0xff8a3d); sfx.play('shell'); }
         else fx.sparks(e.x, e.y, 0xffe27a, 2);
         break;
       case 'heliFire': {
         const h = e.tower.heli;
         if (!h) break;
         fx.tracer(h.x, h.y, e.x, e.y, e.splash > 0 ? 0xff9a4d : 0xbfe8ff, e.splash > 0 ? 3 : 1.5, 1.6);
-        if (e.splash > 0) { fx.ring(e.x, e.y, e.splash, 0xff8a3d, 220); fx.smoke(e.x, e.y, 1); }
-        else fx.sparks(e.x, e.y, 0xbfe8ff, 2);
+        if (e.splash > 0) { fx.blast(e.x, e.y, e.splash, 0xff8a3d); sfx.play('rocketHit'); }
+        else { fx.sparks(e.x, e.y, 0xbfe8ff, 2); sfx.play('heliGun'); }
         break;
       }
       case 'unitLost':
@@ -725,10 +772,13 @@ export class GameScene extends Phaser.Scene {
       case 'income':
         fx.ring(e.tower.x, e.tower.y, 34, 0x7ee08a, 400);
         fx.floatText(e.tower.x, e.tower.y - 28, '+$' + e.amount, '#7ee08a', 15);
+        sfx.play('cash');
         if (this.session.selected === e.tower) this.session.emit('select', e.tower);
         break;
       case 'waveCleared':
-        sfx.play('coin');
+        sfx.play('waveClear');
+        sfx.setIntensity(0);
+        if (!this.session.world.enemies.some((o) => o.alive && o.def.boss)) sfx.setMusic('battle');
         fx.floatText(MAP_WIDTH / 2, 360, `Wave ${e.wave} cleared  +$${e.bonus}`, '#7ee08a', 24);
         break;
       case 'victory':
@@ -753,6 +803,7 @@ export class GameScene extends Phaser.Scene {
     s.setBuild(null);
     s.select(null);
     sfx.play(won ? 'victory' : 'defeat');
+    sfx.setMusic('off');
     // Make sure the guest hears how it ended, even if a snapshot drops.
     if (s.net && !s.isGuest) { const ev = [{ y: won ? 'victory' : 'defeat' }]; for (let i = 0; i < 3; i++) this.time.delayedCall(i * 300, () => s.net!.send('snap', encodeSnapshot(s.world, ++this.snapCount, s.speedIndex, ev))); }
     const w = s.world;
@@ -794,6 +845,13 @@ export class GameScene extends Phaser.Scene {
   private drawOverlay(): void {
     const g = this.wOverlay, s = this.session, w = s.world;
     g.clear();
+    // Ranges: 3D rings on the battlefield in the 3D view, flat circles in 2D.
+    const rings: RangeRing[] = [];
+    const showRange = (x: number, y: number, r: number, color: number, fillA: number, lineA: number, strong = false) => {
+      if (this.w3d) { rings.push({ x, y, r, color, strong }); return; }
+      if (fillA > 0) { g.fillStyle(color, fillA); g.fillCircle(x, y, r); }
+      g.lineStyle(2, color, lineA); g.strokeCircle(x, y, r);
+    };
     this.ghost.setVisible(false);
     this.ghostBase.setVisible(false);
     if (s.online) {
@@ -808,8 +866,7 @@ export class GameScene extends Phaser.Scene {
       const range = w.range(sel);
       const col = sel.def.kind === 'support' ? 0x5ec8ff : 0xffffff;
       const h = sel.heli, cx = h ? h.x : sel.x, cy = h ? h.y : sel.y;
-      g.fillStyle(col, 0.08); g.fillCircle(cx, cy, range);
-      g.lineStyle(2, col, 0.5); g.strokeCircle(cx, cy, range);
+      showRange(cx, cy, range, col, 0.08, 0.5, true);
       if (h) {
         // Where the chopper is heading, and a link back to its pad.
         g.lineStyle(2, 0x9fd8ff, 0.35); g.lineBetween(sel.x, sel.y, h.x, h.y);
@@ -818,7 +875,7 @@ export class GameScene extends Phaser.Scene {
         g.lineBetween(h.gx - 8, h.gy - 8, h.gx + 8, h.gy + 8); g.lineBetween(h.gx - 8, h.gy + 8, h.gx + 8, h.gy - 8);
       }
       const aura = sel.stats.auraRadius;
-      if (aura > 0 && sel.def.kind !== 'support') { g.lineStyle(2, 0x5ec8ff, 0.5); g.strokeCircle(sel.x, sel.y, aura); }
+      if (aura > 0 && sel.def.kind !== 'support') showRange(sel.x, sel.y, aura, 0x5ec8ff, 0, 0.5);
       if (sel.def.kind === 'support') for (const t of w.towers) if (t !== sel && (t.x - sel.x) ** 2 + (t.y - sel.y) ** 2 <= range * range) { g.lineStyle(2, 0x5ec8ff, 0.7); g.strokeCircle(t.x, t.y, 26); }
     }
     const h = this.hover;
@@ -830,8 +887,7 @@ export class GameScene extends Phaser.Scene {
       const color = ok ? 0x7ee08a : 0xff5d73;
       g.fillStyle(color, 0.25); g.fillRect(h.c * TILE, h.r * TILE, TILE, TILE);
       const pr = previewRange(def);
-      g.fillStyle(def.kind === 'support' ? 0x5ec8ff : color, 0.08); g.fillCircle(x, y, pr);
-      g.lineStyle(2, def.kind === 'support' ? 0x5ec8ff : color, 0.6); g.strokeCircle(x, y, pr);
+      showRange(x, y, pr, def.kind === 'support' ? 0x5ec8ff : color, 0.08, 0.6, true);
       if (!this.w3d) {
         this.ghost.setTexture(`head-${def.id}-0`).setPosition(x, y).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
         this.ghostBase.setPosition(x, y + 4).setVisible(true).setTint(ok ? 0xffffff : 0xff8080);
@@ -840,5 +896,6 @@ export class GameScene extends Phaser.Scene {
         g.lineStyle(3, 0xffffff, 0.9); g.strokeRect(h.c * TILE + 2, h.r * TILE + 2, TILE - 4, TILE - 4);
       }
     }
+    this.w3d?.setRanges(rings);
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAPS } from '../src/config/maps';
 import { ECONOMY, TOWER_COMBAT } from '../src/config/game';
-import { addCoins, buyPerk, buyTower, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, perkMods, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, exportSave, importSave, type MatchReport } from '../src/core/meta';
+import { addCoins, buyTower, perkRefund, rankReady, TOWER_RANKS, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, exportSave, importSave, type MatchReport } from '../src/core/meta';
 import { World } from '../src/sim/World';
 import { TOWERS } from '../src/config/towers';
 
@@ -15,22 +15,26 @@ describe('coin shop', () => {
   it('starts with a starter set that covers air, stealth and armor, and sells the rest', () => {
     for (const id of STARTER_TOWERS) expect(isUnlocked(id)).toBe(true);
     expect(isUnlocked('railgun')).toBe(false);
-    meta.coins = 0;
+    meta.coins = 0; meta.xp = 0;
     expect(buyTower('railgun')).toBe(false);
     addCoins(TOWER_PRICES.railgun!);
+    expect(buyTower('railgun')).toBe(false); // rank too low, even with the coins
+    let xp = 0; for (let r = 1; r < TOWER_RANKS.railgun!; r++) xp += xpToNext(r);
+    meta.xp = xp;
+    expect(isUnlocked('railgun')).toBe(false); // rank alone doesn't unlock it
     expect(buyTower('railgun')).toBe(true);
     expect(isUnlocked('railgun')).toBe(true);
     expect(meta.coins).toBe(0);
     expect(buyTower('railgun')).toBe(false); // already owned
   });
-  it('perks cap at level 3 and change starting cash and tower HP in solo games', () => {
-    meta.coins = 1e6;
-    for (let i = 0; i < 5; i++) { buyPerk('cash'); buyPerk('armor'); }
-    expect(meta.perks.cash).toBe(3);
-    const w = new World(MAPS[0], { perks: perkMods() });
-    expect(w.economy.gold).toBe(Math.round(ECONOMY.startGold * 1.15));
+  it('perks are gone: coins a save spent on them come back once', () => {
+    expect(perkRefund(undefined)).toBe(0);
+    expect(perkRefund({ cash: 1, armor: 2, xp: 0 })).toBe(120 + 120 + 250);
+    expect(perkRefund({ cash: 9 })).toBe(120 + 250 + 450);
+    const w = new World(MAPS[0]);
+    expect(w.economy.gold).toBe(Math.round(ECONOMY.startGold));
     const t = w.placeTower('rifle', 4, 4)!;
-    expect(t.maxHp).toBeCloseTo(TOWERS.rifle.base.hp! * TOWER_COMBAT.towerHpMul * 1.15);
+    expect(t.maxHp).toBeCloseTo(TOWERS.rifle.base.hp! * TOWER_COMBAT.towerHpMul);
   });
 });
 
@@ -38,10 +42,10 @@ describe('rank, quests and loadout', () => {
   const report = (o: Partial<MatchReport> = {}): MatchReport => ({ difficulty: 'regular', won: true, waves: 20, stars: 3, online: false, kills: 400, killsBy: { trooper: 300, drone: 90, warlord: 1, brute: 9 }, damageBy: {}, builtBy: {}, ...o });
 
   it('ranks up through the XP curve and caps at the max rank', () => {
-    expect(rankInfo(0)).toEqual({ rank: 1, into: 0, need: 100 });
-    expect(rankInfo(99).rank).toBe(1);
-    expect(rankInfo(100).rank).toBe(2);
-    expect(rankInfo(100 + 140 + 5)).toEqual({ rank: 3, into: 5, need: 180 });
+    expect(rankInfo(0)).toEqual({ rank: 1, into: 0, need: 120 });
+    expect(rankInfo(119).rank).toBe(1);
+    expect(rankInfo(120).rank).toBe(2);
+    expect(rankInfo(120 + 180 + 5)).toEqual({ rank: 3, into: 5, need: 240 });
     expect(rankInfo(1e9).rank).toBe(MAX_RANK);
   });
   it('gives the same three different quests all day, and new ones the next day', () => {
@@ -78,7 +82,7 @@ describe('rank, quests and loadout', () => {
     const again = recordMatch(report(), now);
     expect(again.questsDone).toHaveLength(0);
   });
-  it('new players start with the Rifle; rank unlocks towers and Veteran; the loadout holds 5 (6 at rank 10)', () => {
+  it('new players start with the Rifle; rank unlocks towers and Veteran; the loadout holds 5 (6 at rank 12)', () => {
     meta.xp = 0; meta.unlocked = [...STARTER_TOWERS]; meta.loadout = [...STARTER_TOWERS];
     expect(STARTER_TOWERS).toEqual(['rifle']);
     expect(isUnlocked('mortar')).toBe(false);
@@ -89,29 +93,37 @@ describe('rank, quests and loadout', () => {
     expect(toggleLoadout('rifle')).toBe(false); // never empty
     let xp = 0; for (let r = 1; r < VETERAN_RANK; r++) xp += xpToNext(r);
     meta.xp = xp;
-    for (const id of ['mortar', 'flak', 'marksman', 'cryo', 'depot'] as const) expect(isUnlocked(id)).toBe(true);
-    expect(isUnlocked('gatling')).toBe(false);
+    for (const id of ['mortar', 'flak', 'marksman'] as const) { expect(rankReady(id)).toBe(true); expect(isUnlocked(id)).toBe(false); }
+    expect(rankReady('cryo')).toBe(false);
     expect(modeOpen('veteran')).toBe(true);
+    for (let r = VETERAN_RANK; r < 8; r++) xp += xpToNext(r);
+    meta.xp = xp;
+    meta.coins = 1e6;
+    for (const id of ['mortar', 'flak', 'marksman', 'cryo', 'depot'] as const) expect(buyTower(id)).toBe(true);
+    expect(buyTower('gatling')).toBe(false);
+    meta.loadout = ['rifle'];
     for (const id of ['mortar', 'flak', 'marksman', 'cryo'] as const) expect(toggleLoadout(id)).toBe(true);
     expect(toggleLoadout('depot')).toBe(false); // full
     expect(toggleLoadout('flak')).toBe(true);
     expect(toggleLoadout('depot')).toBe(true);
     expect(loadout()).toHaveLength(LOADOUT_SLOTS);
-    for (let r = VETERAN_RANK; r < EXTRA_SLOT_RANK; r++) xp += xpToNext(r);
+    for (let r = 8; r < EXTRA_SLOT_RANK; r++) xp += xpToNext(r);
     meta.xp = xp;
     expect(loadoutSlots()).toBe(6);
     expect(toggleLoadout('flak')).toBe(true);
     expect(loadout()).toHaveLength(6);
   });
-  it('ranking up puts newly unlocked towers into free slots', () => {
-    meta.xp = 0; meta.unlocked = [...STARTER_TOWERS]; meta.loadout = [...STARTER_TOWERS];
+  it('ranking up makes towers buyable, not free', () => {
+    meta.xp = xpToNext(1) + xpToNext(2) - 1; meta.unlocked = [...STARTER_TOWERS]; meta.loadout = [...STARTER_TOWERS];
     const r = recordMatch({ difficulty: 'recruit', won: true, waves: 15, stars: 3, online: false, kills: 0, killsBy: {}, damageBy: {}, builtBy: {} }, new Date(2026, 0, 1));
-    expect(r.rankAfter).toBeGreaterThanOrEqual(2);
-    expect(loadout()).toContain('mortar');
+    expect(r.rankAfter).toBeGreaterThanOrEqual(3);
+    expect(rankReady('mortar')).toBe(true);
+    expect(isUnlocked('mortar')).toBe(false);
+    expect(loadout()).toEqual(['rifle']);
   });
 });
 
-describe('stats, backup and new perks', () => {
+describe('stats and backup', () => {
   it('records lifetime stats from matches', () => {
     const before = { ...meta.stats, killsBy: { ...meta.stats.killsBy } };
     recordMatch({ difficulty: 'regular', won: false, waves: 7, stars: 0, online: true, kills: 120, killsBy: { trooper: 100, walker: 1 }, damageBy: { rifle: 5000 }, builtBy: { rifle: 3 } });
@@ -138,14 +150,5 @@ describe('stats, backup and new perks', () => {
       expect(importSave(`  ${code}\n`)).toBe(true);
       expect(JSON.parse(store.get('ironline:meta')!).coins).toBe(777);
     } finally { g.localStorage = prev; }
-  });
-  it('Salvage Rights raises the sell value and Quick Charge shortens ability cooldowns (solo perks)', () => {
-    const plain = new World(MAPS[0]), perked = new World(MAPS[0], { perks: { cash: 1, hp: 1, refund: 0.15, charge: 0.24 } });
-    for (const w of [plain, perked]) { w.economy.gold = 1e5; const t = w.placeTower('relay', 4, 3)!; for (let i = 0; i < 3; i++) w.upgradeTower(t, 0); t.fresh = false; }
-    const [a, b] = [plain.towers[0], perked.towers[0]];
-    expect(perked.sellValue(b)).toBe(Math.floor(b.invested * 0.85));
-    expect(perked.sellValue(b)).toBeGreaterThan(plain.sellValue(a));
-    plain.useAbility(a); perked.useAbility(b);
-    expect(b.abilityCd).toBeCloseTo(a.abilityCd * 0.76);
   });
 });
