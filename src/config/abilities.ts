@@ -28,6 +28,8 @@ export interface AbilityDef {
   power: number;
   /** Extra power at tier 4, as a multiplier on `power`. */
   top: number;
+  /** Blast only: how far it pushes enemies back (default 30). */
+  push?: number;
 }
 
 /**
@@ -40,7 +42,7 @@ const ab = (name: string, desc: string, kind: AbilityKind, cooldown: number, pow
 
 export const ABILITIES: Partial<Record<TowerId, Pair>> = {
   // Different ability on each path
-  mortar: [ab('Barrage', 'Fires 2.5 times as fast for 3s.', 'boost', 45, 2.5, 1.2, 3), ab('Fire Mission', 'Shells everything in range for 2x damage and pushes it back.', 'blast', 45, 2, 1.3)],
+  mortar: [ab('Barrage', 'Fires 2.5 times as fast for 3s.', 'boost', 45, 2.5, 1.2, 3), { ...ab('Fire Mission', 'Shells everything in range for 2x damage.', 'blast', 60, 2, 1.3), push: 0 }],
   relay: [ab('Rally', 'Towers in the aura fire 50% faster for 8s and are healed 30%.', 'rally', 45, 1.5, 1.2, 8), ab('Emergency Repair', 'Heals every tower in the aura by 35% at once.', 'mend', 40, 0.35, 1.5)],
   inferno: [ab('Firestorm', 'Engulfs every enemy in range: 3x damage and a 1s stun.', 'overload', 45, 3, 1.3, 1), ab('Blinding Flare', 'Freezes every enemy in range for 1.5s.', 'freeze', 45, 1, 1.3, 1.5)],
   howitzer: [ab('Bombardment', 'Fires 2.5 times as fast for 4s.', 'boost', 50, 2.5, 1.2, 4), ab('Bunker Strike', 'One 6x shell on the strongest enemy in range.', 'snipe', 40, 6, 1.4)],

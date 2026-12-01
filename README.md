@@ -74,9 +74,21 @@ Pressing **All** with many towers used to be too strong. Two changes:
 
 How it was tested: 4 copies of each tower maxed on its ability path, against a stream of very tough enemies for 2 minutes, abilities off vs pressing All every half second. Extra damage from the ability before / after: Tesla +83% / +31%, Called Shot +48% / +24%, Shockwave +36% / +15%, Fire Mission +35% / +21%, Bombardment +28% / +18%. Most abilities now add 10-25%. A 16-tower mixed build went from +36% to +25% extra damage, and its leaks against that stream went from 76 to 20 before the change and from 76 to 36 after. Over a full game with the same build, spamming All cuts leaks by 16% on Medium, 15% on Hard, 1% on Hardcore and 5% on Nightmare.
 
+### Mortar Fire Mission and stacked blasts (v2.3.2)
+
+Many Mortars firing Fire Mission together could keep a wave from ever reaching the base. Now:
+
+- Fire Mission no longer pushes enemies back (it is pure damage), and its cooldown is 60s (was 45s).
+- Every ability blast on the same enemy (Mortar, Breacher, Sonic) does 40% less than the one before, down to 20%, and fades after a few seconds.
+- Breacher and Sonic blasts push back 30 (was 50), and only the first blast in a few seconds pushes a given enemy.
+
+Test: 8 Mortars (path B tier 4) against 150 tough brutes on Hard. Without abilities 84 got through. Pressing All every half second let 38 through in v2.3.1 and 60 now.
+
 ## Icon UI (v2.3.0)
 
 Buttons now carry pictures so they read at a glance on an iPad: play, lightning (abilities), speed and pause in battle; target, sell and ability on the tower panel; icons for every main-menu button and each mode (Easy to Nightmare); coin and gem icons on Armory prices; play, gear, restart and home icons on the pause and game-over screens. Labels are kept short next to the icons.
+
+While a tower's upgrade menu is open, a small bar of your loadout towers sits under it (v2.3.2). Tap one to start building it straight away, without closing the menu first.
 
 ## Upgrade menu
 
@@ -293,7 +305,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.3.1 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.3.2 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

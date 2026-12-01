@@ -29,6 +29,9 @@ const CARD_W = INNER;
 const CARD_H = 188;
 const CARD_GAP = 6;
 const BTN_Y = CARD_Y + 2 * CARD_H + CARD_GAP + 22;
+/** Quick tower bar shown while a tower is selected, so you can build without closing the upgrade view. */
+const QUICK_Y = 603;
+const QUICK_H = 38;
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 interface ShopItem { id: TowerId; bg: Phaser.GameObjects.Graphics; cost: Phaser.GameObjects.Text; x: number; y: number; hovered: boolean }
@@ -47,6 +50,8 @@ export class UIScene extends Phaser.Scene {
   private waveText!: Phaser.GameObjects.Text;
   private shop: ShopItem[] = [];
   private shopLayer!: Phaser.GameObjects.Container;
+  private quickLayer!: Phaser.GameObjects.Container;
+  private quick: { id: TowerId; bg: Phaser.GameObjects.Graphics; cost: Phaser.GameObjects.Text; x: number; w: number }[] = [];
   private closeBtn!: Button;
   private cards: PathCard[] = [];
   private infoTitle!: Phaser.GameObjects.Text;
@@ -106,6 +111,7 @@ export class UIScene extends Phaser.Scene {
 
     this.shopLayer = this.add.container(0, 0);
     this.session.loadout.forEach((id, i) => this.makeShopItem(id, X0 + (i % COLS_SHOP) * (CELL_W + 4), SHOP_Y + Math.floor(i / COLS_SHOP) * (CELL_H + 4), i));
+    this.makeQuickBar();
 
     this.infoTitle = text(this, X0, INFO_Y, '', 16, COLORS.text, { fontStyle: 'bold' });
     this.infoTiers = text(this, X0 + INNER, INFO_Y + 2, '', 13, COLORS.muted, { fontStyle: 'bold' }).setOrigin(1, 0);
@@ -176,6 +182,43 @@ export class UIScene extends Phaser.Scene {
     });
     this.shop.push(item);
     this.drawShopItem(item);
+  }
+
+  /** A small row of the loadout towers under the upgrade view. Tapping one starts building it right away. */
+  private makeQuickBar(): void {
+    const L = this.quickLayer = this.add.container(0, 0).setVisible(false);
+    const ids = this.session.loadout, n = Math.max(1, ids.length);
+    const w = Math.min(52, (INNER - 4 * (n - 1)) / n), left = X0 + (INNER - (n * w + 4 * (n - 1))) / 2;
+    ids.forEach((id, i) => {
+      const x = left + i * (w + 4), cx = x + w / 2;
+      const bg = this.add.graphics();
+      L.add(bg);
+      L.add(this.add.image(cx, QUICK_Y + 16, 'base-0-0').setScale(0.36));
+      L.add(this.add.image(cx, QUICK_Y + 15, `head-${id}-0`).setScale(0.36).setRotation(-Math.PI / 2));
+      const cost = text(this, cx, QUICK_Y + QUICK_H - 2, `$${TOWERS[id].cost}`, 10, COLORS.good, { fontStyle: 'bold' }).setOrigin(0.5, 1);
+      L.add(cost);
+      if (!isUnlocked(id)) L.add(this.add.rectangle(x, QUICK_Y, w, QUICK_H, 0x0b0e18, 0.72).setOrigin(0));
+      const zone = this.add.zone(x, QUICK_Y, w, QUICK_H).setOrigin(0).setInteractive({ useHandCursor: true });
+      L.add(zone);
+      zone.on('pointerup', () => {
+        sfx.unlock();
+        if (!this.quickLayer.visible) return;
+        if (!isUnlocked(id) || !this.session.world.economy.canAfford(TOWERS[id].cost)) { sfx.play('error'); return; }
+        sfx.play('click');
+        this.session.setBuild(id); // closes the upgrade view and arms the tower for placing
+      });
+      this.quick.push({ id, bg, cost, x, w });
+    });
+  }
+
+  private drawQuickBar(): void {
+    for (const q of this.quick) {
+      const afford = this.session.world.economy.canAfford(TOWERS[q.id].cost);
+      q.bg.clear();
+      q.bg.fillStyle(COLORS.panel, afford ? 1 : 0.55); q.bg.fillRoundedRect(q.x, QUICK_Y, q.w, QUICK_H, 6);
+      q.bg.lineStyle(1.5, COLORS.border, 0.7); q.bg.strokeRoundedRect(q.x, QUICK_Y, q.w, QUICK_H, 6);
+      q.cost.setColor(afford ? COLORS.good : COLORS.bad);
+    }
   }
 
   private drawShopItem(it: ShopItem): void {
@@ -305,6 +348,9 @@ export class UIScene extends Phaser.Scene {
     this.updateAbilityBtn();
     for (const c of this.cards) for (const o of [c.bg, c.pips, c.title, c.next, c.desc, c.diff, c.cost]) o.setVisible(!!sel);
     this.shopLayer.setVisible(!sel);
+    this.quickLayer.setVisible(!!sel);
+    for (const o of this.quickLayer.list) { const z = o as Phaser.GameObjects.Zone; if (z.input) z.input.enabled = !!sel; }
+    if (sel) this.drawQuickBar();
     for (const o of this.shopLayer.list) { const z = o as Phaser.GameObjects.Zone; if (z.input) z.input.enabled = !sel; }
     this.closeBtn.setVisible(!!sel);
     this.infoTitle.setY(sel ? SEL_Y : INFO_Y).setFontSize(sel ? 18 : 16);
@@ -340,8 +386,8 @@ export class UIScene extends Phaser.Scene {
       this.sellBtn.setLabel(`Sell $${w.sellValue(sel)}`);
       const record = sel.def.kind === 'income' ? `Made $${sel.earned}` : `Kills ${sel.kills}  •  Damage ${Math.round(sel.damageDealt)}`
         + (sel.def.kind === 'summon' ? `  •  Units out ${w.units.filter((u) => u.tower === sel).length}/${sel.stats.unitMax}${sel.home < 0 && !this.session.isGuest ? '  •  No road in range!' : ''}` : '');
-      const tip = sel.heli ? (mine ? '\nTap the map to send the chopper there.' : '\nOnly your partner can fly it.') : '';
-      this.infoFoot.setText((mine ? record : `${record}  •  Only your partner can upgrade or sell it.`) + tip);
+      const tip = sel.heli ? (mine ? '  •  Tap the map to fly it.' : '') : '';
+      this.infoFoot.setText((mine ? record : `${record}  •  Partner’s tower`) + tip);
     } else if (showType) {
       const def = TOWERS[showType];
       const st = computeStats(def, [0, 0]);

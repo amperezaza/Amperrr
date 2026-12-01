@@ -321,8 +321,12 @@ export class World {
         break;
       case 'blast':
         for (const e of inside()) {
-          this.hit(e, dmg, t);
-          if (e.alive && !e.def.flying && !e.def.boss) e.dist = Math.max(0, e.dist - 50 * bigScale(e) * cc(e, 0.25));
+          // Stacking blasts (many Mortars, Breachers or Sonics at once) fall off fast: each recent blast on
+          // this enemy cuts the next one's damage by 40% (down to 20%), and only the first one in a few seconds pushes it back.
+          const heat = e.blastHeat ?? 0;
+          e.blastHeat = heat + 1;
+          this.hit(e, dmg * Math.max(0.2, 0.6 ** heat), t);
+          if (e.alive && !e.def.flying && !e.def.boss && heat < 1 && (a.push ?? 30) > 0) e.dist = Math.max(0, e.dist - (a.push ?? 30) * bigScale(e) * cc(e, 0.25));
         }
         break;
       case 'snipe': {
@@ -532,6 +536,7 @@ export class World {
       if (e.disarmTimer > 0) e.disarmTimer -= dt;
       if (e.stunGuard > 0) e.stunGuard -= dt;
       if (e.ccResist) e.ccResist = Math.max(0, e.ccResist - 0.1 * dt);
+      if (e.blastHeat) e.blastHeat = Math.max(0, e.blastHeat - 0.25 * dt);
       if (e.cloak > 0) e.cloak -= dt;
       if (e.haste > 0) { e.haste -= dt; if (e.haste <= 0) e.hasteMul = 1; }
       if (e.windupSkill >= 0 && e.stunTimer > 0) {
