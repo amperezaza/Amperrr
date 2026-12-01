@@ -777,9 +777,6 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'waveCleared':
         sfx.play('waveClear');
-        if (BOSS_WAVES.includes(e.wave + 1) && e.wave + 1 <= this.session.world.totalWaves && this.session.world.wave === e.wave) {
-          this.time.delayedCall(1200, () => { this.showBanner('BOSS WAVE NEXT', 'Get ready: check the wave preview'); sfx.play('warning'); });
-        }
         sfx.setIntensity(0);
         if (!this.session.world.enemies.some((o) => o.alive && o.def.boss)) sfx.setMusic('battle');
         fx.floatText(MAP_WIDTH / 2, 360, `Wave ${e.wave} cleared  +$${e.bonus}`, '#7ee08a', 24);

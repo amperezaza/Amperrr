@@ -78,10 +78,10 @@ How it works: the game logic, co-op and menus are unchanged. `src/render3d/World
 Mechanics inspired by other tower defense games, with Ironline's own enemies, numbers and art.
 
 - **Armor is a percentage.** An APC blocks 30% of every hit, a Walker 30%, the Juggernaut 40% (cap 80%). Armor pierce ignores a share of it (AP Rounds 40%, Marksman and Railgun all of it) and shred strips it (Shrapnel 20% per hit, up to 60%). The bar under an enemy's health shows its armor.
-- **Trait mixes.** Any wave group can be **Hidden** (needs detection), **Armored** (+25% armor), **Shielded** (a shield worth 60% of its health) or **Elite** (x1.8 health, +10% armor, double bounty, gold dot on its health bar). Examples: hidden armored troopers in wave 14, shielded drones in 16, elite gunships in 18. The wave preview names the traits and warns about them.
+- **Trait mixes.** Any wave group can be **Hidden** (needs detection), **Armored** (+25% armor), **Shielded** (a shield worth 60% of its health) or **Elite** (x1.8 health, +10% armor, double bounty, gold dot on its health bar). Examples: hidden armored troopers in wave 14, shielded drones in 16, elite gunships in 18. There is no wave preview: you see what is coming only when it arrives.
 - **Longer campaign with a steady ramp:** Recruit 20 waves, Regular 25, Veteran 30. Waves 26 to 30 are new Veteran waves built from trait mixes and elite squads (Phantom Armor, Elite Guard, Siege Line, Sky Fortress, Iron Tide).
 - **Cash after every wave:** $60 + $12 per wave number (wave 10 pays $180).
-- **Boss waves** are fixed milestones (7, 10, 13, 15, 20, 24, 25, 28, 30). The preview says BOSS WAVE, a "BOSS WAVE NEXT" banner and alarm play when the wave before is cleared, and the wave starts with a siren and the boss music.
+- **Boss waves** are fixed milestones (7, 10, 13, 15, 20, 24, 25, 28, 30). There is no advance warning; the wave starts with a siren and the boss music.
 - **Placement limits** on every tower, per player: Rifle 12; Gatling, Breacher, Mortar, Flak and Supply Depot 6; Marksman, Cryo and Tesla 5; Railgun, Motor Pool and Command Relay 3; Chopper Pad 2. The shop card shows your count, such as "Limit 2/5".
 - Upgrades still use the two A/B paths.
 

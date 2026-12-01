@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
-import { ENEMIES, MOD_LABEL, type EnemyId, type EnemyMod } from '../config/enemies';
 import { DIFFICULTIES, GAME_HEIGHT, PANEL_WIDTH, PANEL_X } from '../config/game';
 import { TOWERS, type TowerId } from '../config/towers';
 import { ABILITIES } from '../config/abilities';
@@ -353,30 +352,9 @@ export class UIScene extends Phaser.Scene {
         this.infoTitle.setText('Final wave!');
         this.infoBody.setText(['Destroy every enemy on the field to win.', '', `${w.enemies.length} enemies remaining`].join('\n'));
       } else {
-        const wave = w.waves.waves[n - 1];
-        this.infoTitle.setText(`Next: wave ${n}/${w.totalWaves}${wave.title ? ` • ${wave.title}` : ''}`);
-        const counts = new Map<string, { id: EnemyId; mods: EnemyMod[]; n: number }>();
-        for (const grp of wave.groups) {
-          const key = grp.enemy + ':' + (grp.mods ?? []).join(',');
-          const c = counts.get(key) ?? { id: grp.enemy, mods: grp.mods ?? [], n: 0 };
-          c.n += grp.count; counts.set(key, c);
-        }
-        const lines = [...counts.values()].map(({ id, mods, n }) => { const e = ENEMIES[id]; return `${mods.map((k) => MOD_LABEL[k] + ' ').join('')}${e.name} x${n}${e.tag ? `  • ${e.tag}` : ''}`; });
-        const ids = [...new Set(wave.groups.map((grp) => grp.enemy))];
-        const mods = new Set(wave.groups.flatMap((grp) => grp.mods ?? []));
-        const warn: string[] = [];
-        if (ids.some((id) => ENEMIES[id].boss || ENEMIES[id].miniBoss)) lines.unshift('!! BOSS WAVE !!');
-        if (mods.has('hidden')) warn.push('! Hidden: some normal enemies are invisible here. Bring detection.');
-        if (mods.has('elite')) warn.push('! Elite: almost double health and armor, double bounty.');
-        if (mods.has('shielded')) warn.push('! Shielded: a shield soaks hits first. Tesla breaks it fastest.');
-        if (ids.some((id) => ENEMIES[id].stealth)) warn.push('! Stealth: needs detection (Marksman, Rifle Recon 2, Relay Sensor Mast).');
-        if (ids.some((id) => ENEMIES[id].flying || ENEMIES[id].split)) warn.push('! Air: Mortar, Breacher and Cryo can’t hit flyers without upgrades.');
-        for (const id of ids) {
-          const sk = ENEMIES[id].skills;
-          if (sk) warn.push(`! ${ENEMIES[id].name} skills: ${sk.map((k) => k.name + (k.phase === 2 ? ' (half HP)' : '')).join(', ')}. Stun it during the warning to cancel.`);
-        }
-        if (ids.some((id) => ENEMIES[id].attack)) warn.push('! Some enemies hit or stun towers. Relays heal; spread out or intercept.');
-        this.infoBody.setText([...(wave.hint ? [wave.hint, ''] : []), ...lines, '', ...warn, ...(w.wave === 0 ? ['', 'Pick a tower and place it near the road,', 'then press Start Wave (Space).'] : [])].join('\n'));
+        // No preview of what is coming: you find out when the wave arrives.
+        this.infoTitle.setText(`Next: wave ${n}/${w.totalWaves}`);
+        this.infoBody.setText([w.wave === 0 ? 'Pick a tower and place it near the road,\nthen press Start Wave (Space).' : 'Unknown enemies incoming. Be ready for anything.'].join('\n'));
       }
     }
   }
