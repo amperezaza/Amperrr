@@ -268,7 +268,7 @@ export class Views {
   private drawProjectile(p: Projectile, v: SpriteView): void {
     const s = v.sprite;
     s.setPosition(p.x, p.y);
-    if (p.tower.type === 'mortar') {
+    if (p.tower.type === 'mortar' || p.tower.type === 'howitzer') {
       const d = Math.hypot(p.tx - p.x, p.ty - p.y);
       s.setScale(1 + Math.min(0.7, d / 280));
     } else s.setRotation(Math.atan2(p.ty - p.y, p.tx - p.x));

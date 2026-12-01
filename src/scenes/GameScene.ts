@@ -26,7 +26,7 @@ const ABILITY_SOUND: Record<AbilityKind, SfxName> = {
   boost: 'abBoost', blast: 'abBlast', snipe: 'abSnipe', freeze: 'abFreeze', overload: 'abOverload', skyburst: 'abBlast', rally: 'abRally', airdrop: 'abAirdrop', convoy: 'deploy',
 };
 const FIRE_SOUND: Record<string, SfxName> = {
-  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'flak', heli: 'heli',
+  rifle: 'rifle', gatling: 'gatling', breacher: 'breacher', mortar: 'mortar', marksman: 'marksman', cryo: 'cryo', tesla: 'tesla', railgun: 'railgun', flak: 'flak', heli: 'heli', inferno: 'breacher', howitzer: 'mortar', pulse: 'tesla',
 };
 
 /** Range drawn for a tower type before it is built (aura radius for support). */
@@ -616,8 +616,9 @@ export class GameScene extends Phaser.Scene {
         sfx.play(FIRE_SOUND[e.tower.type]);
         break;
       case 'impact':
-        if (e.tower.type === 'mortar') {
+        if (e.tower.type === 'mortar' || e.tower.type === 'howitzer') {
           fx.blast(e.x, e.y, e.splash, 0xff8a3d);
+          if (e.tower.type === 'howitzer') { fx.shake(0.004, 120); sfx.play('boom'); }
           fx.scorch(e.x, e.y, e.splash / 50);
           if (e.splash >= 70) fx.shake(0.003, 90);
           sfx.play('shell');
@@ -661,11 +662,13 @@ export class GameScene extends Phaser.Scene {
         for (let i = 1; i < e.points.length; i++) fx.sparks(e.points[i].x, e.points[i].y, 0xeadcff, 3);
         break;
       case 'snipe':
+        if (e.tower.type === 'pulse') { fx.tracer(e.tower.x, e.tower.y, e.x, e.y, 0xff5ad8, 4); fx.sparks(e.x, e.y, 0xff9ae8, 4); break; }
         fx.tracer(e.tower.x, e.tower.y, e.x, e.y, e.crit ? 0xffd34d : 0xfff1a8, e.crit ? 3 : 2);
         fx.sparks(e.x, e.y, 0xffffff, 5);
         if (e.crit) fx.floatText(e.x, e.y - 20, 'CRIT!', '#ffd34d', 14);
         break;
       case 'blast':
+        if (e.tower.type === 'inferno') { fx.cone(e.tower.x, e.tower.y, e.angle, e.range, e.spread, 0xff6a2a); fx.sparks(e.tower.x + Math.cos(e.angle) * 40, e.tower.y + Math.sin(e.angle) * 40, 0xffb14a, 8); break; }
         fx.cone(e.tower.x, e.tower.y, e.angle, e.range, e.spread, 0xffc98a);
         fx.sparks(e.tower.x + Math.cos(e.angle) * 22, e.tower.y + Math.sin(e.angle) * 22, 0xffc98a, 6);
         break;

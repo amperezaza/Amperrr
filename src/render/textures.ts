@@ -292,6 +292,23 @@ function drawHeadBase(g: G, def: TowerDef, lvl: number): void {
       if (lvl >= 1) { g.fillStyle(a); g.fillCircle(cx - 13, cy - 13, 2.5); g.fillCircle(cx + 13, cy + 13, 2.5); }
       if (lvl >= 2) { g.fillStyle(0xffd34d); g.fillCircle(cx + 13, cy - 13, 2.5); g.fillCircle(cx - 13, cy + 13, 2.5); }
       break;
+    case 'inferno':
+      g.fillStyle(0x2a2a2a); g.fillRect(cx, cy - 4, 20 + lvl, 8);
+      turret(12);
+      g.fillStyle(0xc9452a); g.fillCircle(cx - 8, cy - 7, 4); g.fillCircle(cx - 8, cy + 7, 4);
+      g.fillStyle(a); g.fillCircle(cx + 20 + lvl, cy, 3);
+      break;
+    case 'howitzer':
+      g.fillStyle(0x2a2d24); g.fillRect(cx, cy - 4, 30 + lvl * 2, 8);
+      g.fillStyle(0x000000, 0.3); g.fillRoundedRect(cx - 15, cy - 13, 28, 28, 5);
+      g.fillStyle(c); g.fillRoundedRect(cx - 16, cy - 14, 28, 28, 5);
+      g.fillStyle(a); g.fillRect(cx - 12, cy - 3, 6 + lvl * 2, 6);
+      break;
+    case 'pulse':
+      g.fillStyle(0x23262b); g.fillRect(cx, cy - 3, 24 + lvl * 2, 6);
+      turret(12);
+      g.fillStyle(a); g.fillCircle(cx, cy, 6); g.fillStyle(0xffffff, 0.7); g.fillCircle(cx - 2, cy - 2, 2);
+      break;
     case 'railgun':
       g.fillStyle(0x23262b); g.fillRect(cx, cy - 7, 30, 4); g.fillRect(cx, cy + 3, 30, 4);
       g.fillStyle(a); g.fillRect(cx + 2, cy - 2, 26 + lvl, 4);

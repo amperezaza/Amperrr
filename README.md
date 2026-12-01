@@ -124,6 +124,22 @@ Skills come 40% less often on Recruit and 20% less often on Regular. The next-wa
 
 Bot check: the bot ignores warnings, so bosses are harder for it now. On Regular the counter-aware bot went from 2/9 wins to 1/9, and on average it lost about one wave earlier. Recruit is still 9/9 and Veteran is still 0/9. Players who interrupt skills should do better than the bot.
 
+## Gem towers (v2.0.0)
+
+Three premium towers. Each needs a rank **and** Gems (coins can't buy them); buy them in the Armory (purple buttons). Each has an ability at tier 3.
+
+| Tower | Rank / Gems | Cost in battle | What it does | Paths |
+|---|---|---|---|---|
+| Inferno Projector | 15 / 40 | $350, limit 4 | Short-range flamethrower cone; sets enemies on fire (burn ignores armor and keeps Revenants from walking off). Ability **Firestorm**: 4x damage to everything in range and a 1s stun | Napalm (wider cone, hotter fire, Hellfire) / White Phosphorus (detection, armor melt, hits air, Thermite) |
+| Siege Howitzer | 18 / 70 | $650, limit 2 | Huge range (300), slow 170-damage shells with an 80 px blast that ignore 25% armor. Ability **Bombardment**: 3x fire rate for 5s | Heavy Ordnance (stuns, 3-shell volleys, Earthbreaker) / Bunker Buster (detection, armor pierce, shred, x2 vs bosses) |
+| Pulse Laser | 22 / 110 | $900, limit 2 | Fast energy beam: hits air, sees stealth, breaks shields twice as fast. Ability **Overdrive**: 2x fire rate for 6s | Focus Lens (raw damage, burning beam, Annihilation Beam) / Prism (split and bouncing beams, marking, Prism Array) |
+
+They are strong late but slow to pay off: a Gem tower costs far more than a mid-tier tower, and none of them wins a mode on its own.
+
+## Solo-tower check (v2.0.0)
+
+`tests/balance.test.ts` now checks that **no single tower type can carry Hard**: three Rifles plus only one other tower type (every tower, both paths, fully upgraded) always loses on Hard. With the current numbers the best such run gets to wave 11 of 30 (Mortar or Marksman); Gem towers get to wave 6 at most. Hard needs detection, anti-air and armor answers from different towers.
+
 ## Mortar (v1.9.1)
 
 The Mortar is now a slow, heavy gun: one shell every 1.7 seconds (was 1.25) for 40 damage (was 26) in a slightly wider blast. HE Shells give +28 damage instead of a fire-rate boost, Fire Mission gives +50% fire rate and +20 damage (was double rate), and Barrage is 3x for 3s (was 4x). A fully upgraded Artillery Mortar fires about half as often as before.
@@ -153,7 +169,7 @@ Nightmare's enemies and bosses take ideas (not names, art or numbers) from bosse
 
 **Hardcore** gets a few of these too: Revenants on wave 12, the Foreman on 20, Hexers on 23 and the Iron Tyrant on the final wave.
 
-**Gems** come only from Nightmare: one per 3 waves survived, +2 for reaching wave 8, +3 for wave 15, +5 for wave 25, and +15 for a win (co-op +1). They are shown on the main menu, in the Armory and HQ, and after each match. Gem towers come in the next update.
+**Gems** come only from Nightmare: one per 3 waves survived, +2 for reaching wave 8, +3 for wave 15, +5 for wave 25, and +15 for a win (co-op +1). They are shown on the main menu, in the Armory and HQ, and after each match, and they buy the Gem towers below.
 
 Bot check (v1.9.0): the counter-aware bot reaches waves 7 to 12 on Nightmare (0 of 9 wins), about the same as Hardcore (waves 5 to 10). It uses only the basic tower plans, so the late Nightmare bosses were checked by unit tests, not by a full bot run.
 
@@ -210,7 +226,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v1.9.1 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.0.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

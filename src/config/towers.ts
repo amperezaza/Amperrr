@@ -4,7 +4,7 @@
  * has no per-tower upgrade code. Path rule: only ONE path may go past tier 2
  * (so a tower ends at 4/2, 2/4 or anything below), see src/sim/upgrades.ts.
  */
-export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun' | 'depot' | 'garage' | 'heli';
+export type TowerId = 'rifle' | 'gatling' | 'breacher' | 'mortar' | 'marksman' | 'cryo' | 'tesla' | 'flak' | 'relay' | 'railgun' | 'depot' | 'garage' | 'heli' | 'inferno' | 'howitzer' | 'pulse';
 /** income = makes cash (Supply Depot); summon = sends units down the road (Motor Pool); air = a helicopter you can move (Chopper Pad). */
 export type TowerKind = 'projectile' | 'chain' | 'hitscan' | 'pellets' | 'support' | 'rail' | 'income' | 'summon' | 'air';
 export type DamageType = 'bullet' | 'explosive' | 'energy' | 'cold' | 'fire';
@@ -137,6 +137,64 @@ export const DEFAULT_STATS: TowerStats = {
 const up = (name: string, cost: number, desc: string, m: Omit<UpgradeDef, 'name' | 'cost' | 'desc'>): UpgradeDef => ({ name, cost, desc, ...m });
 
 export const TOWERS: Record<TowerId, TowerDef> = {
+  // ---- Gem towers (rank + Gems from Nightmare) ----
+  inferno: {
+    id: 'inferno', name: 'Inferno Projector', role: 'Flamethrower (Gem tower)', strong: 'Crowds, Revenants, armor (burn ignores it)', weak: 'Short range, ground only, shields soak flames',
+    kind: 'pellets', color: 0x7a3a22, accent: 0xff7a2a, cost: 350, defaultTargeting: 'first', limit: 4,
+    base: { hp: 200, damage: 7, range: 105, fireRate: 2.2, pellets: 6, spread: 0.6, damageType: 'fire', burn: 9, burnDuration: 3 },
+    paths: [
+      { name: 'Napalm', blurb: 'Longer, hotter fires', tiers: [
+        up('Wide Nozzle', 120, 'Wider cone, +15 range.', { add: { spread: 0.25, range: 15 } }),
+        up('Sticky Fuel', 260, 'Burn +8 damage per second, lasts 1s longer.', { add: { burn: 8, burnDuration: 1 } }),
+        up('Firewall', 600, '+4 flames per burst, +3 damage, +20 range.', { add: { pellets: 4, damage: 3, range: 20 } }),
+        up('Hellfire', 1400, 'Burn x2, flames +50% damage and +60% vs slowed or marked enemies.', { mul: { burn: 2, damage: 1.5 }, add: { debuffBonus: 0.6 } }),
+      ] },
+      { name: 'White Phosphorus', blurb: 'Reveals and melts armor', tiers: [
+        up('Glare', 110, 'Detects stealth enemies.', { set: { detect: true } }),
+        up('Corrosive Gel', 280, 'Each hit strips 10% armor (up to 50%).', { add: { shred: 0.1, shredMax: 0.5 } }),
+        up('Flare Mortar', 520, 'Can hit flying enemies, +20 range.', { set: { hitsAir: true }, add: { range: 20 } }),
+        up('Thermite', 1300, 'x2.2 damage, ignores 50% armor.', { mul: { damage: 2.2 }, add: { armorPierce: 0.5 } }),
+      ] },
+    ],
+  },
+  howitzer: {
+    id: 'howitzer', name: 'Siege Howitzer', role: 'Long-range artillery (Gem tower)', strong: 'Big groups, bosses, armor', weak: 'Very slow, ground only, huge cost',
+    kind: 'projectile', color: 0x4a4f3a, accent: 0xffb14a, cost: 650, projectileSpeed: 300, defaultTargeting: 'strong', limit: 2,
+    base: { hp: 260, damage: 170, range: 300, fireRate: 0.3, splash: 80, armorPierce: 0.25, damageType: 'explosive' },
+    paths: [
+      { name: 'Heavy Ordnance', blurb: 'Flatten everything', tiers: [
+        up('Big Shells', 220, '+60 damage, +10 splash.', { add: { damage: 60, splash: 10 } }),
+        up('Concussion', 420, '30% chance to stun for 1s.', { add: { stunChance: 0.3, stunDuration: 1 } }),
+        up('Battery Fire', 900, 'Fires 3 shells per volley.', { add: { multishot: 2 } }),
+        up('Earthbreaker', 2000, '+80% damage, +20 splash.', { mul: { damage: 1.8 }, add: { splash: 20 } }),
+      ] },
+      { name: 'Bunker Buster', blurb: 'Crack bosses open', tiers: [
+        up('Spotter Drone', 180, 'Detects stealth, +40 range.', { set: { detect: true }, add: { range: 40 } }),
+        up('AP Warheads', 400, 'Ignores 50% more armor, +40 damage.', { add: { armorPierce: 0.5, damage: 40 } }),
+        up('Breach Charge', 850, 'Hits strip 25% armor (up to 50%), +50% vs bosses.', { add: { shred: 0.25, shredMax: 0.5, bossBonus: 0.5 } }),
+        up('Siege Breaker', 1900, 'x2 damage vs bosses, fires 40% faster.', { add: { bossBonus: 1 }, mul: { fireRate: 1.4 } }),
+      ] },
+    ],
+  },
+  pulse: {
+    id: 'pulse', name: 'Pulse Laser', role: 'Energy beam (Gem tower)', strong: 'Shields, air, stealth', weak: 'Very expensive, limit 2',
+    kind: 'hitscan', color: 0x3a2a5a, accent: 0xff5ad8, cost: 900, defaultTargeting: 'first', limit: 2,
+    base: { hp: 220, damage: 16, range: 190, fireRate: 3, damageType: 'energy', hitsAir: true, detect: true, armorPierce: 0.2 },
+    paths: [
+      { name: 'Focus Lens', blurb: 'One beam, all the power', tiers: [
+        up('Lens Polish', 250, '+8 damage.', { add: { damage: 8 } }),
+        up('Heat Sink', 500, 'Fires 30% faster.', { mul: { fireRate: 1.3 } }),
+        up('Searing Beam', 1000, '+60% damage, burns for 12 per second.', { mul: { damage: 1.6 }, add: { burn: 12, burnDuration: 2 } }),
+        up('Annihilation Beam', 2200, '+60% damage, +50% vs bosses, ignores 40% more armor.', { mul: { damage: 1.6 }, add: { bossBonus: 0.5, armorPierce: 0.4 } }),
+      ] },
+      { name: 'Prism', blurb: 'Split the beam', tiers: [
+        up('Splitter', 260, 'Fires at 2 targets.', { add: { multishot: 1 } }),
+        up('Refraction', 520, 'Each beam bounces to 2 more enemies.', { add: { chains: 3, chainRange: 110, chainFalloff: 0.1 } }),
+        up('Marking Light', 900, 'Hits mark enemies: +20% damage taken for 3s.', { add: { mark: 0.2, markDuration: 3 } }),
+        up('Prism Array', 2000, 'Fires at 3 targets, +8 damage.', { add: { multishot: 1, damage: 8 } }),
+      ] },
+    ],
+  },
   rifle: {
     id: 'rifle', name: 'Rifle Post', role: 'Cheap all-rounder', strong: 'Early waves, hits air', weak: 'Armor, big health pools',
     kind: 'projectile', color: 0x8fa05a, accent: 0xe8e2b0, cost: 60, projectileSpeed: 900, defaultTargeting: 'first', limit: 12,
@@ -386,4 +444,4 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
 };
 
-export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun', 'depot', 'garage', 'heli'];
+export const TOWER_ORDER: TowerId[] = ['rifle', 'gatling', 'breacher', 'mortar', 'marksman', 'cryo', 'tesla', 'flak', 'relay', 'railgun', 'depot', 'garage', 'heli', 'inferno', 'howitzer', 'pulse'];

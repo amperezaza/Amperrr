@@ -24,7 +24,7 @@ function setup(id: TowerId, tiers: [number, number], enemy: 'trooper' | 'drone' 
 describe('tower abilities', () => {
   it('only some towers have one, unlocked at tier 3 on either path', () => {
     const withAbility = TOWER_ORDER.filter((id) => ABILITIES[id]);
-    expect(withAbility).toEqual(['mortar', 'marksman', 'cryo', 'tesla', 'relay', 'garage']);
+    expect(withAbility).toEqual(['mortar', 'marksman', 'cryo', 'tesla', 'relay', 'garage', 'inferno', 'howitzer', 'pulse']);
     for (const id of TOWER_ORDER) {
       const { w, t } = setup(id, [2, 2]);
       expect(w.hasAbility(t)).toBe(false);

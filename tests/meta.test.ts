@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAPS } from '../src/config/maps';
 import { ECONOMY, TOWER_COMBAT } from '../src/config/game';
-import { addCoins, buyTower, perkRefund, rankReady, TOWER_RANKS, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, exportSave, importSave, type MatchReport } from '../src/core/meta';
+import { addCoins, buyTower, perkRefund, rankReady, TOWER_RANKS, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, exportSave, importSave, GEM_PRICES, GEM_RANKS, type MatchReport } from '../src/core/meta';
 import { World } from '../src/sim/World';
 import { TOWERS } from '../src/config/towers';
 
@@ -26,6 +26,21 @@ describe('coin shop', () => {
     expect(isUnlocked('railgun')).toBe(true);
     expect(meta.coins).toBe(0);
     expect(buyTower('railgun')).toBe(false); // already owned
+  });
+  it('Gem towers need their rank and Gems, and coins do not buy them', () => {
+    meta.coins = 1e6; meta.gems = 0; meta.xp = 0;
+    expect(buyTower('inferno')).toBe(false);
+    let xp = 0; for (let r = 1; r < GEM_RANKS.inferno!; r++) xp += xpToNext(r);
+    meta.xp = xp;
+    expect(buyTower('inferno')).toBe(false); // rank reached, but no gems (coins don't count)
+    meta.gems = GEM_PRICES.inferno! - 1;
+    expect(buyTower('inferno')).toBe(false);
+    meta.gems = GEM_PRICES.inferno! + 5;
+    expect(buyTower('inferno')).toBe(true);
+    expect(isUnlocked('inferno')).toBe(true);
+    expect(meta.gems).toBe(5);
+    expect(meta.coins).toBe(1e6);
+    expect(buyTower('pulse')).toBe(false); // rank 22 not reached
   });
   it('perks are gone: coins a save spent on them come back once', () => {
     expect(perkRefund(undefined)).toBe(0);

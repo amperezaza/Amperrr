@@ -36,6 +36,10 @@ export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
 export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
   mortar: 3, flak: 4, marksman: 5, cryo: 6, depot: 8, gatling: 9, breacher: 10, tesla: 12, garage: 14, relay: 16, heli: 18, railgun: 20,
 };
+/** Gem towers: bought with Gems (Nightmare only) once their rank is reached. */
+export const GEM_PRICES: Partial<Record<TowerId, number>> = { inferno: 40, howitzer: 70, pulse: 110 };
+export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 18, pulse: 22 };
+export const isGemTower = (id: TowerId): boolean => GEM_PRICES[id] !== undefined;
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;
 /** Loadout size, and the rank that adds a sixth slot. */
@@ -243,13 +247,22 @@ export function saveMeta(): void { try { localStorage.setItem(KEY, JSON.stringif
 
 export function isUnlocked(id: TowerId): boolean { return meta.unlocked.includes(id); }
 /** Rank reached for this tower, so it can be bought. */
-export function rankReady(id: TowerId): boolean { return rank() >= (TOWER_RANKS[id] ?? 1); }
+export function rankReady(id: TowerId): boolean { return rank() >= (TOWER_RANKS[id] ?? GEM_RANKS[id] ?? 1); }
+/** Rank a tower needs before it can be bought. */
+export const towerRank = (id: TowerId): number => TOWER_RANKS[id] ?? GEM_RANKS[id] ?? 1;
 export function addCoins(n: number): void { if (n > 0) { meta.coins += n; meta.earned += n; saveMeta(); } }
 
 export function buyTower(id: TowerId): boolean {
-  const price = TOWER_PRICES[id];
-  if (price === undefined || isUnlocked(id) || !rankReady(id) || meta.coins < price) return false;
-  meta.coins -= price; meta.unlocked.push(id);
+  if (isUnlocked(id) || !rankReady(id)) return false;
+  const gems = GEM_PRICES[id], price = TOWER_PRICES[id];
+  if (gems !== undefined) {
+    if (meta.gems < gems) return false;
+    meta.gems -= gems;
+  } else {
+    if (price === undefined || meta.coins < price) return false;
+    meta.coins -= price;
+  }
+  meta.unlocked.push(id);
   const cur = loadout();
   if (cur.length < loadoutSlots()) meta.loadout = [...cur, id].sort((a, b) => TOWER_ORDER.indexOf(a) - TOWER_ORDER.indexOf(b));
   saveMeta();

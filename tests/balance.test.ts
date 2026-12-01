@@ -46,6 +46,13 @@ describe('balance (simulated players)', () => {
     }
   });
 
+  it('no single tower can carry Hard: a Rifle opener plus one tower type always loses', () => {
+    for (const id of TOWER_ORDER) for (const p of ['a', 'b']) {
+      const plan = ['rifle:a', 'rifle:b', 'rifle:a', ...Array(40).fill(`${id}:${p}`)] as PlanItem[];
+      expect(playBot(MAPS[0], plan, true, 20, 'veteran').status, `${id}:${p}`).toBe('defeat');
+    }
+  });
+
   it('no two-tower combination wins every map (no dominant pair)', () => {
     const ids = TOWER_ORDER.filter((t) => t !== 'relay');
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) for (const a of ['a', 'b']) for (const b of ['a', 'b']) {

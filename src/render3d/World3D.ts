@@ -111,6 +111,22 @@ function buildTurret(type: TowerId, color: number, accent: number): THREE.Group 
       for (const z of [-0.08, 0.08]) g.add(mesh(box(0.62, 0.05, 0.05), mat(dark), 0.3, 0.16, z));
       g.add(mesh(box(0.5, 0.04, 0.04), new THREE.MeshLambertMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.6 }), 0.28, 0.16, 0));
       break;
+    case 'inferno':
+      g.add(mesh(box(0.36, 0.26, 0.34), mat(color), 0, 0.13, 0), barrel(0.36, 0.06, 0x2a2a2a, 0.12, 0.16));
+      g.add(mesh(cyl(0.09, 0.09, 0.3, 10), mat(0xc9452a), -0.16, 0.2, 0.12), mesh(cyl(0.09, 0.09, 0.3, 10), mat(0xc9452a), -0.16, 0.2, -0.12));
+      g.add(mesh(sphere(0.05), new THREE.MeshLambertMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.8 }), 0.5, 0.16, 0));
+      break;
+    case 'howitzer': {
+      g.add(mesh(box(0.5, 0.22, 0.46), mat(color), 0, 0.11, 0), mesh(box(0.2, 0.2, 0.3), mat(dark), -0.14, 0.3, 0));
+      const tube = barrel(0.7, 0.07, 0x2a2d24, 0.05, 0.3);
+      tube.rotation.z = 0.35;
+      g.add(tube);
+      break;
+    }
+    case 'pulse':
+      g.add(mesh(cyl(0.2, 0.26, 0.24, 8), mat(color), 0, 0.12, 0), barrel(0.5, 0.05, 0x23262b, 0.1, 0.3));
+      g.add(mesh(sphere(0.13), new THREE.MeshLambertMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.7 }), 0, 0.34, 0));
+      break;
     case 'depot':
       g.add(mesh(box(0.28, 0.24, 0.28), mat(0x6b5a34), -0.14, 0.12, -0.14), mesh(box(0.28, 0.24, 0.28), mat(0x6b5a34), 0.14, 0.12, -0.14));
       g.add(mesh(box(0.3, 0.26, 0.28), mat(0x7a6a40), 0, 0.13, 0.16), mesh(cyl(0.08, 0.08, 0.04, 10), mat(accent), 0, 0.28, 0.16));

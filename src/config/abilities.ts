@@ -39,6 +39,9 @@ export const ABILITIES: Partial<Record<TowerId, AbilityDef>> = {
   cryo: { name: 'Flash Freeze', desc: 'Freezes every enemy in range for 2.5s (bosses less).', kind: 'freeze', cooldown: 40, duration: 2.5, power: 1, top: 1.4 },
   tesla: { name: 'Overload', desc: 'Lightning hits every enemy in range for 3x damage and stuns them for 1s.', kind: 'overload', cooldown: 35, duration: 1, power: 3, top: 1.5 },
   relay: { name: 'Rally', desc: 'Towers in the aura fire 50% faster for 8s and are healed 30%.', kind: 'rally', cooldown: 45, duration: 8, power: 1.5, top: 1.2 },
+  inferno: { name: 'Firestorm', desc: 'Engulfs every enemy in range: 4x damage and a 1s stun.', kind: 'overload', cooldown: 40, duration: 1, power: 4, top: 1.5 },
+  howitzer: { name: 'Bombardment', desc: 'Fires three times as fast for 5s.', kind: 'boost', cooldown: 45, duration: 5, power: 3, top: 1.3 },
+  pulse: { name: 'Overdrive', desc: 'Fires twice as fast for 6s.', kind: 'boost', cooldown: 40, duration: 6, power: 2, top: 1.3 },
   garage: { name: 'Convoy', desc: 'Sends 2 extra units right now, over the limit.', kind: 'convoy', cooldown: 40, power: 2, top: 1.5 },
 };
 
