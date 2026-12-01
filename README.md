@@ -28,7 +28,7 @@ Two players on two devices defend one base together. It works two ways:
 
 - Every finished match pays coins: more per wave on harder modes, a win bonus, and extra for stars. Online co-op pays 20% more.
 - New players start with the **Rifle** only. Its upgrades cover air, stealth (Recon) and armor (AP Rounds), and in bot tests 12 upgraded Rifles win Recruit on every map (they do not win Regular).
-- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Mortar (rank 3 / 200), Flak (4 / 250), Marksman (5 / 300), Cryo (6 / 300), Supply Depot (8 / 500), Gatling (9 / 450), Breacher (10 / 450), Tesla (12 / 650), Motor Pool (14 / 800), Command Relay (16 / 750), Chopper Pad (18 / 1000), Railgun (20 / 1500). Saves from before keep the towers they already had.
+- Every other tower needs **both** a rank and coins: reach the rank, then buy it in the **Armory**. Mortar (rank 3 / 500), Flak (4 / 600), Marksman (5 / 750), Cryo (6 / 750), Supply Depot (8 / 1,200), Gatling (9 / 1,100), Breacher (10 / 1,100), Tesla (12 / 1,600), Motor Pool (14 / 2,000), Command Relay (16 / 1,800), Chopper Pad (18 / 2,500), Railgun (20 / 4,000). A Recruit win pays about 110 coins and a Regular win about 230, plus coins for each new rank and daily quests, so the first new tower takes a few matches and the Railgun takes many. Saves from before keep the towers they already had.
 - Perks are gone. Coins spent on perks were refunded once, at the old prices.
 - Everything is saved on the device. There is no real money and nothing random to buy.
 

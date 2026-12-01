@@ -28,7 +28,7 @@ export interface Meta {
 export const STARTER_TOWERS: TowerId[] = ['rifle'];
 /** Coin price of each locked tower. It can only be bought once you reach its rank. */
 export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
-  mortar: 200, flak: 250, marksman: 300, cryo: 300, depot: 500, gatling: 450, breacher: 450, tesla: 650, garage: 800, relay: 750, heli: 1000, railgun: 1500,
+  mortar: 500, flak: 600, marksman: 750, cryo: 750, depot: 1200, gatling: 1100, breacher: 1100, tesla: 1600, garage: 2000, relay: 1800, heli: 2500, railgun: 4000,
 };
 /** Rank needed before a tower can be bought. */
 export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
