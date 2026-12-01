@@ -66,7 +66,7 @@ Selecting a tower swaps the shop for the tower view (✕ or Esc goes back): HP a
 
 ## 3D battlefield
 
-The battlefield is drawn in 3D by default, with a tilted camera that shows the whole map. Settings has **3D battlefield** (turn off for Classic 2D) and **Low graphics** (no shadows or antialiasing and fewer pixels, for older iPads). Both switch during a battle.
+The battlefield is drawn in 3D by default, with a tilted camera that shows the whole map. Battles are always 3D (the old Classic 2D option was removed; 2D is used only if a device can't start 3D). Settings has **Low graphics** (no shadows or antialiasing and fewer pixels, for older iPads). It switches during a battle.
 
 How it works: the game logic, co-op and menus are unchanged. `src/render3d/World3D.ts` uses Three.js to build simple low-poly models from boxes and cylinders, and reads the World every frame. The Phaser canvas sits on top with a transparent map area, so the side panel, health bars, effects and boss warnings are still Phaser, placed at the projected 3D positions (`src/render/proj.ts`). Taps are traced onto the ground plane to find the tile. Three.js is loaded as a separate file only when 3D is on, and the offline cache includes it.
 
@@ -174,7 +174,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v1.6.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v1.7.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

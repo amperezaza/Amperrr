@@ -16,22 +16,21 @@ export class SettingsScene extends Phaser.Scene {
   create(): void {
     const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.7).setOrigin(0).setInteractive();
-    panel(this, cx - 230, cy - 285, 460, 570);
-    text(this, cx, cy - 245, 'Settings', 34, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
+    panel(this, cx - 230, cy - 260, 460, 520);
+    text(this, cx, cy - 220, 'Settings', 34, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
 
-    this.volumeRow(cy - 195, 'Sound effects', () => settings.sfx, (v) => { settings.sfx = v; sfx.play('click'); });
-    this.volumeRow(cy - 145, 'Music', () => settings.music, (v) => { settings.music = v; });
-    this.toggleRow(cy - 95, 'Screen shake', () => settings.shake, (v) => { settings.shake = v; });
-    this.toggleRow(cy - 45, 'Show build grid', () => settings.showGrid, (v) => { settings.showGrid = v; });
-    this.toggleRow(cy + 5, 'Wave timer', () => settings.autoWaves, (v) => { settings.autoWaves = v; const w = this.wantWorld(); if (w && !w.remote) w.autoWaves = v; });
-    this.toggleRow(cy + 55, '3D battlefield', () => settings.view3d, (v) => { settings.view3d = v; this.gameScene()?.set3D(v); });
-    this.toggleRow(cy + 105, 'Low graphics', () => settings.lowGfx, (v) => { settings.lowGfx = v; const g = this.gameScene(); if (g && settings.view3d) { g.set3D(false); g.set3D(true); } });
+    this.volumeRow(cy - 170, 'Sound effects', () => settings.sfx, (v) => { settings.sfx = v; sfx.play('click'); });
+    this.volumeRow(cy - 120, 'Music', () => settings.music, (v) => { settings.music = v; });
+    this.toggleRow(cy - 70, 'Screen shake', () => settings.shake, (v) => { settings.shake = v; });
+    this.toggleRow(cy - 20, 'Show build grid', () => settings.showGrid, (v) => { settings.showGrid = v; });
+    this.toggleRow(cy + 30, 'Wave timer', () => settings.autoWaves, (v) => { settings.autoWaves = v; const w = this.wantWorld(); if (w && !w.remote) w.autoWaves = v; });
+    this.toggleRow(cy + 80, 'Low graphics', () => settings.lowGfx, (v) => { settings.lowGfx = v; const g = this.gameScene(); if (g) { g.set3D(false); g.set3D(true); } });
 
-    const fs = new Button(this, cx, cy + 170, this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen', () => {
+    const fs = new Button(this, cx, cy + 145, this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen', () => {
       if (this.scale.isFullscreen) this.scale.stopFullscreen(); else this.scale.startFullscreen();
       this.time.delayedCall(200, () => fs.setLabel(this.scale.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'));
     }, { width: 300, height: 46 });
-    new Button(this, cx, cy + 232, 'Done', () => this.close(), { width: 300, height: 50, color: 0xc7902a });
+    new Button(this, cx, cy + 207, 'Done', () => this.close(), { width: 300, height: 50, color: 0xc7902a });
     this.input.keyboard!.on('keydown-ESC', () => this.close());
   }
 

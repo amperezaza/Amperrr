@@ -34,6 +34,8 @@ function save(key: string, value: unknown): void {
 }
 
 export const settings: Settings = load(SETTINGS_KEY, DEFAULTS);
+// Classic 2D was removed from Settings: battles are always 3D (2D stays only as a fallback if 3D can't start).
+settings.view3d = true;
 export function saveSettings(): void { save(SETTINGS_KEY, settings); }
 
 const progress: Record<string, MapProgress> = load(PROGRESS_KEY, {} as Record<string, MapProgress>);
