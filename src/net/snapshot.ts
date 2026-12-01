@@ -312,6 +312,7 @@ export class Mirror {
         case 'ability': if (t) out.push({ type: 'ability', tower: t, name: String(v.n ?? ''), kind: v.k as 'boost', radius: num(v.r), points: Array.isArray(v.p) ? (v.p as number[][]).map(([x, y]) => ({ x, y })) : undefined }); break;
         case 'waveStart': out.push({ type: 'waveStart', wave: num(v.w), early: num(v.e), title: String(v.ti ?? '') || undefined }); break;
         case 'waveCleared': out.push({ type: 'waveCleared', wave: num(v.w), bonus: num(v.b) }); break;
+        case 'refused': out.push({ type: 'refused', x: num(v.x), y: num(v.z), text: String(v.m ?? ''), refund: String(v.t ?? '') }); break;
         case 'victory': out.push({ type: 'victory' }); break;
         case 'defeat': out.push({ type: 'defeat' }); break;
       }

@@ -211,5 +211,7 @@ export type SimEvent =
   | { type: 'ability'; tower: Tower; name: string; kind: AbilityKind; radius: number; points?: { x: number; y: number }[] }
   | { type: 'waveStart'; wave: number; early: number; title?: string }
   | { type: 'waveCleared'; wave: number; bonus: number }
+  /** Co-op: the host refused something the guest asked for (shown only on the guest's screen). */
+  | { type: 'refused'; x: number; y: number; text: string; refund: string }
   | { type: 'victory' }
   | { type: 'defeat' };

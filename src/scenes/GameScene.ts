@@ -244,7 +244,14 @@ export class GameScene extends Phaser.Scene {
       switch (c.c) {
         case 'place': {
           const type = c.t as TowerId, col = Number(c.x), row = Number(c.y);
-          if (TOWERS[type] && w.canPlace(type, col, row) === 'ok') { const t = w.placeTower(type, col, row); if (t) this.fx.burst(t.x, t.y + 10, 0x5ec8ff, 8); this.drawGrid(); }
+          const res = TOWERS[type] ? w.canPlace(type, col, row) : 'invalid';
+          if (res === 'ok') { const t = w.placeTower(type, col, row); if (t) this.fx.burst(t.x, t.y + 10, 0x5ec8ff, 8); this.drawGrid(); }
+          else {
+            // Both players tapped the same tile (or the guest's view was a moment behind): the host's
+            // world decides, nothing is charged, and the guest is told why nothing appeared.
+            const why = res === 'occupied' ? 'Spot taken' : res === 'gold' ? 'Not enough cash' : res === 'limit' ? 'Tower limit reached' : 'Can’t build here';
+            this.outEvents.push({ y: 'refused', x: Math.round((col + 0.5) * TILE), z: Math.round((row + 0.5) * TILE), m: why, t: TOWERS[type] ? type : '' });
+          }
           break;
         }
         case 'up': if (tower && (c.p === 0 || c.p === 1) && w.canUpgrade(tower, c.p) === 'ok') { w.upgradeTower(tower, c.p); this.fx.ring(tower.x, tower.y, 40, 0x5ec8ff, 400); if (s.selected === tower) s.emit('select', tower); } break;
@@ -782,6 +789,13 @@ export class GameScene extends Phaser.Scene {
         sfx.setIntensity(0);
         if (!this.session.world.enemies.some((o) => o.alive && o.def.boss)) sfx.setMusic('battle');
         fx.floatText(MAP_WIDTH / 2, 360, `Wave ${e.wave} cleared  +$${e.bonus}`, '#7ee08a', 24);
+        break;
+      case 'refused':
+        if (this.session.isGuest) {
+          sfx.play('error');
+          fx.floatText(e.x, e.y, e.text + ' (no cash spent)', '#ff6b7f', 14);
+          if (e.refund && this.tally.builtBy[e.refund]) this.tally.builtBy[e.refund]--;
+        }
         break;
       case 'victory':
       case 'defeat':
