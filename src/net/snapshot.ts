@@ -89,6 +89,8 @@ export function encodeSnapshot(w: World, n: number, speedIndex: number, events: 
     ws: w.waves.active.length,
     T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
       TARGET_MODES.indexOf(t.mode), Math.round(t.angle * 100), Math.round(Math.max(0, t.stun) * 10), t.kills, Math.round(t.damageDealt), t.invested, t.fresh ? 1 : 0, t.lastHit < 0.15 ? 1 : 0, t.earned, Math.ceil(t.abilityCd * 10), t.boost > 0 ? Math.ceil(t.boost * 10) : 0, Math.ceil(t.shield),
+      // v2.4 ability timers (tenths of a second): reveal, guard, stasis, bounty boost.
+      Math.ceil((t.revealT ?? 0) * 10), Math.ceil((t.guardT ?? 0) * 10), Math.ceil((t.stasisT ?? 0) * 10), Math.ceil((t.bountyT ?? 0) * 10),
       ...(t.heli ? [ri(t.heli.x), ri(t.heli.y), ri(t.heli.gx), ri(t.heli.gy)] : [])]),
     E: w.enemies.filter((e) => e.alive).map((e) => [e.id, ENEMY_IDS.indexOf(e.def.id), ri(e.x), ri(e.y), Math.round(e.heading * 100), Math.ceil(e.hp), Math.round(e.maxHp), Math.round(e.shred * 100),
       (e.slowTimer > 0 && e.speedMul < 1 ? 1 : 0) | (e.stunTimer > 0 ? 2 : 0) | (e.burnTimer > 0 ? 4 : 0) | (e.vulnTimer > 0 ? 8 : 0) | (e.hitFlash < 0.12 ? 16 : 0) | (e.cloak > 0 ? 32 : 0) | (e.haste > 0 ? 64 : 0) | (e.hidden ? 128 : 0) | (e.elite ? 256 : 0),
@@ -143,7 +145,8 @@ export class Mirror {
     for (const p of this.w.projectiles) { const g = this.goals.get(p); if (g) { p.x += (g.x - p.x) * Math.min(1, dt * 18); p.y += (g.y - p.y) * Math.min(1, dt * 18); } }
     for (const sh of this.w.enemyShots) { const g = this.goals.get(sh); if (g) { sh.x += (g.x - sh.x) * k; sh.y += (g.y - sh.y) * k; } }
     if (this.w.waveTimer > 0) this.w.waveTimer = Math.max(0, this.w.waveTimer - dt);
-    for (const t of this.w.towers) { t.lastHit += dt; if (t.stun > 0) t.stun -= dt; if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt); if (t.boost > 0) t.boost = Math.max(0, t.boost - dt); }
+    for (const t of this.w.towers) { t.lastHit += dt; if (t.stun > 0) t.stun -= dt; if (t.abilityCd > 0) t.abilityCd = Math.max(0, t.abilityCd - dt); if (t.boost > 0) t.boost = Math.max(0, t.boost - dt);
+      for (const k of ['revealT', 'guardT', 'stasisT', 'bountyT'] as const) if (t[k]) t[k] = Math.max(0, t[k]! - dt); }
     for (const t of this.w.towers) {
       const h = t.heli, g = h && this.goals.get(h);
       if (!h || !g) continue;
@@ -159,7 +162,7 @@ export class Mirror {
     const w = this.w, seen = new Set<number>();
     const towerAt = (w as unknown as { towerAt: Map<string, Tower> }).towerAt;
     for (const r of rows) {
-      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0, abilityCd = 0, boost = 0, shield = 0, hx, hy, hgx, hgy] = r;
+      const [id, ti, col, row, a, b, owner, hp, maxHp, mode, angle, stun, kills, dmg, invested, fresh, hit, earned = 0, abilityCd = 0, boost = 0, shield = 0, revealT = 0, guardT = 0, stasisT = 0, bountyT = 0, hx, hy, hgx, hgy] = r;
       seen.add(id);
       let t = this.towerById(id);
       const type = TOWER_ORDER[ti];
@@ -178,6 +181,7 @@ export class Mirror {
       if (t.tiers[0] !== a || t.tiers[1] !== b) { t.tiers = [a, b] as Tiers; t.stats = computeStats(t.def, t.tiers); }
       t.owner = owner; t.hp = hp; t.maxHp = maxHp; t.mode = TARGET_MODES[mode] as TargetMode; t.angle = angle / 100;
       t.stun = stun / 10; t.kills = kills; t.damageDealt = dmg; t.invested = invested; t.fresh = !!fresh; t.earned = earned; t.abilityCd = abilityCd / 10; t.boost = boost / 10; t.shield = shield;
+      t.revealT = revealT / 10; t.guardT = guardT / 10; t.stasisT = stasisT / 10; t.bountyT = bountyT / 10;
       if (hit) t.lastHit = 0;
       if (t.heli && hx !== undefined) { this.goals.set(t.heli, { x: hx, y: hy }); t.heli.gx = hgx; t.heli.gy = hgy; }
     }

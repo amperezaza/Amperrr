@@ -69,6 +69,8 @@ export interface Enemy {
   revived: boolean;
   /** Overcharge already used (Iron Tyrant). */
   overcharged: boolean;
+  /** Speed multiplier from a Cryo Emitter's Chill Field (1 or undefined = none), recomputed every frame. */
+  chill?: number;
 }
 
 /** The Chopper Pad's helicopter: where it is, where it is flying to, and which way it faces. */
@@ -137,6 +139,15 @@ export interface Tower {
   shield: number;
   shieldCap: number;
   shieldRegen: number;
+  /** v2.4 ability timers (optional so co-op mirrors can skip them): stealth sight, damage guard, stun immunity, bounty boost. */
+  revealT?: number;
+  guardT?: number;
+  guardMul?: number;
+  stasisT?: number;
+  bountyT?: number;
+  bountyMul?: number;
+  /** Hot Barrels: seconds the spin is held after losing a target. */
+  spinHold?: number;
 }
 
 /** A vehicle sent by a Motor Pool. It drives from near its garage back up the road toward the enemy spawn. */

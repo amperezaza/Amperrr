@@ -30,15 +30,20 @@ export interface Meta {
 export const STARTER_TOWERS: TowerId[] = ['rifle'];
 /** Coin price of each locked tower. It can only be bought once you reach its rank. */
 export const TOWER_PRICES: Partial<Record<TowerId, number>> = {
-  mortar: 500, flak: 600, marksman: 750, cryo: 750, depot: 1200, gatling: 1100, breacher: 1100, hospital: 1400, tesla: 1600, garage: 2000, relay: 1800, heli: 2500, railgun: 4000, missile: 5000, sonic: 5500,
+  mortar: 500, marksman: 650, flak: 600, cryo: 750, breacher: 900, gatling: 1100, tesla: 1300, depot: 1400, hospital: 1500, relay: 1800, garage: 2000, heli: 2600, railgun: 4000, missile: 5000, sonic: 5500,
 };
-/** Rank needed before a tower can be bought. */
+/**
+ * Rank needed before a tower can be bought (v2.4). Counters arrive before the threats they answer get heavy:
+ * splash (Mortar) and a sniper for armor, stealth and bosses (Marksman) before Hard opens at rank 5,
+ * anti-air (Flak) before the Medium air raids, shield breaking (Tesla) before shielded waves pile up,
+ * and income (Depot) only once Hardcore opens. Spacing is uneven on purpose.
+ */
 export const TOWER_RANKS: Partial<Record<TowerId, number>> = {
-  mortar: 2, flak: 4, marksman: 5, cryo: 7, breacher: 8, depot: 9, gatling: 11, tesla: 13, hospital: 14, garage: 16, relay: 17, heli: 21, railgun: 23, missile: 26, sonic: 28,
+  mortar: 2, marksman: 3, flak: 4, cryo: 6, breacher: 7, gatling: 9, tesla: 10, depot: 11, hospital: 13, relay: 15, garage: 17, heli: 20, railgun: 22, missile: 25, sonic: 27,
 };
 /** Gem towers: bought with Gems (Nightmare only) once their rank is reached. */
 export const GEM_PRICES: Partial<Record<TowerId, number>> = { inferno: 100, howitzer: 180, aegisgen: 220, pulse: 300 };
-export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 19, aegisgen: 20, pulse: 25 };
+export const GEM_RANKS: Partial<Record<TowerId, number>> = { inferno: 15, howitzer: 18, aegisgen: 20, pulse: 24 };
 export const isGemTower = (id: TowerId): boolean => GEM_PRICES[id] !== undefined;
 /** Veteran opens at this rank. */
 export const VETERAN_RANK = 5;

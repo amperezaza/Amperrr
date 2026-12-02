@@ -104,7 +104,7 @@ describe('targeting: air, ground and stealth', () => {
 describe('armor, resistances and debuffs', () => {
   it('armor reduces weak hits; armor pierce restores them', () => {
     const plain = damageOf('bulwark', 'rifle', [0, 0], 10);
-    const ap = damageOf('bulwark', 'rifle', [2, 0], 10);
+    const ap = damageOf('bulwark', 'rifle', [3, 0], 10); // v2.4: AP 30% at tier 2 + 10% at tier 3 = 40%
     expect(plain).toBeCloseTo(7); // armor 30%
     expect(ap).toBeCloseTo(10);
     expect(damageOf('bulwark', 'marksman', [0, 0], 10)).toBeCloseTo(10);
@@ -270,7 +270,7 @@ describe('tower defence', () => {
     w.update(0.02);
     const hp = t.hp;
     internals(w).damageTower(t, 40);
-    expect(hp - t.hp).toBeCloseTo(30);
+    expect(hp - t.hp).toBeCloseTo(32); // Field Armor: 20% in v2.4
 
     const j = setup('juggernaut');
     const near = tower(j.w, 'rifle', [0, 0], 2, 3);

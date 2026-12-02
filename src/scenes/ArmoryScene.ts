@@ -43,8 +43,9 @@ export class ArmoryScene extends Phaser.Scene {
       this.page.add(this.add.image(x + 44, y + 51, `head-${id}-0`).setScale(0.9).setRotation(-Math.PI / 2).setAlpha(owned ? 1 : 0.5));
       this.page.add(text(this, x + 90, y + 12, def.name, 19, owned ? COLORS.text : COLORS.muted, { fontStyle: 'bold' }));
       this.page.add(text(this, x + 90, y + 38, `${def.role}  •  $${def.cost} in battle`, 13, COLORS.muted));
-      this.page.add(text(this, x + 90, y + 58, `Good vs: ${def.strong}`, 12, '#9fd8a8', { wordWrap: { width: 300 } }));
-      this.page.add(text(this, x + 90, y + 82, owned ? '' : rankReady(id) ? 'Rank reached: buy to unlock' : `Needs rank ${towerRank(id)}`, 13, rankReady(id) ? COLORS.good : COLORS.gold));
+      this.page.add(text(this, x + 90, y + 57, `Good vs: ${def.strong}`, 11, '#9fd8a8', { wordWrap: { width: 300 } }));
+      if (def.passive) this.page.add(text(this, x + 90, y + 79, `Passive: ${def.passive.name}. ${def.passive.desc}`, 11, '#e8c87a', { wordWrap: { width: 305 } }));
+      if (!owned) this.page.add(text(this, x + 465, y + 90, rankReady(id) ? 'Rank reached' : `Needs rank ${towerRank(id)}`, 12, rankReady(id) ? COLORS.good : COLORS.gold).setOrigin(0.5, 0.5));
       if (owned) this.page.add(text(this, x + 525, y + 53, price === undefined && gems === undefined ? 'Starter' : 'Unlocked', 15, COLORS.good, { fontStyle: 'bold' }).setOrigin(1, 0.5));
       else {
         const b = gems !== undefined

@@ -134,3 +134,25 @@ describe('Co-op sync', () => {
     expect(maxParts).toBeLessThanOrEqual(6); // stays within the room's send budget at 5 snapshots a second
   });
 });
+
+describe('v2.4 ability timers in co-op', () => {
+  it('a guest sees Spotter Flare stealth sight and Stasis Field from the host', () => {
+    const host = new World(map, { seed: 7, players: 2, difficulty: 'recruit' });
+    const guest = new World(map, { seed: 1, players: 2, difficulty: 'recruit' });
+    guest.activePlayer = 1;
+    const mirror = new Mirror(guest);
+    host.wallets.forEach((w) => { w.gold = 1e6; });
+    const rifle = host.placeTower('rifle', 4, 4)!;
+    const friend = host.placeTower('mortar', 5, 4) ?? host.placeTower('mortar', 4, 5)!;
+    for (let i = 0; i < 3; i++) host.upgradeTower(rifle, 1);
+    expect(host.useAbility(rifle)).toBe(true);
+    mirror.apply(encodeSnapshot(host, 1, 0, encodeEvents(host.drainEvents())));
+    const g = guest.towers.find((t) => t.id === friend.id)!;
+    expect(g.revealT).toBeGreaterThan(5);
+    expect(g.detects).toBe(true);
+    mirror.update(10);
+    guest.refreshAuras();
+    expect(g.revealT).toBe(0);
+    expect(g.detects).toBe(false);
+  });
+});
