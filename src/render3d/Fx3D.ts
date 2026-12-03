@@ -10,7 +10,14 @@ interface Particle { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; vx: number;
 interface Ring { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; life: number; max: number; from: number; to: number }
 interface Beam { group: THREE.Group; mats: THREE.MeshBasicMaterial[]; life: number; max: number }
 
-const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Hard caps on live effects. Every particle, ring and beam segment is its own draw call, so a late
+ * Nightmare wave with dozens of towers and every ability firing used to pile up thousands of them
+ * and stall the GPU for seconds on iPad. When a cap is reached the oldest effect is reused.
+ */
+const MAX_PARTS = 320, MAX_PARTS_LOW = 140, MAX_RINGS = 48, MAX_BEAMS = 40, MAX_BEAMS_LOW = 20;
 
 export class Fx3D {
   private readonly parts: Particle[] = [];
@@ -25,6 +32,8 @@ export class Fx3D {
   private readonly discGeo = new THREE.CircleGeometry(1, 24);
   private readonly beamGeo = new THREE.BoxGeometry(1, 1, 1);
 
+  private readonly maxParts: number;
+  private readonly maxBeams: number;
   private readonly light: THREE.PointLight | null;
   private lightLife = 0;
   private lightMax = 1;
@@ -37,6 +46,8 @@ export class Fx3D {
 
   constructor(private readonly scene: THREE.Scene, private readonly low: boolean) {
     // One flash light, kept in the scene at zero strength so shaders never recompile.
+    this.maxParts = low ? MAX_PARTS_LOW : MAX_PARTS;
+    this.maxBeams = low ? MAX_BEAMS_LOW : MAX_BEAMS;
     this.light = low ? null : new THREE.PointLight(0xffa04a, 0, 7, 1.6);
     if (this.light) scene.add(this.light);
   }
@@ -84,7 +95,8 @@ export class Fx3D {
   }
 
   private part(geo: THREE.BufferGeometry, color: number, additive: boolean): Particle {
-    let p = this.freeParts.pop();
+    // At the cap, reuse the oldest live particle (it is already in the scene).
+    let p = this.parts.length >= this.maxParts ? this.parts.shift() : this.freeParts.pop();
     if (!p) {
       const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
       p = { mesh: new THREE.Mesh(geo, mat), mat, vx: 0, vy: 0, vz: 0, life: 0, max: 1, grow: 0, gravity: 0, fade: true, spin: 0 };
@@ -94,7 +106,8 @@ export class Fx3D {
     p.mat.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
     p.mat.opacity = 1;
     p.mesh.visible = true;
-    this.scene.add(p.mesh);
+    p.mesh.rotation.set(0, 0, 0);
+    if (!p.mesh.parent) this.scene.add(p.mesh);
     this.parts.push(p);
     return p;
   }
@@ -137,7 +150,7 @@ export class Fx3D {
 
   /** A flat ring on the ground that grows from `from` to `radius` (world pixels) and fades. */
   ring(x: number, y: number, radius: number, color: number, duration: number, from = 0.2): void {
-    let r = this.freeRings.pop();
+    let r = this.rings.length >= MAX_RINGS ? this.rings.shift() : this.freeRings.pop();
     if (!r) {
       const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
       const mesh = new THREE.Mesh(this.ringGeo, mat);
@@ -152,7 +165,7 @@ export class Fx3D {
     r.life = r.max = duration / 1000;
     r.from = (radius / TILE) * from; r.to = radius / TILE;
     r.mesh.visible = true;
-    this.scene.add(r.mesh);
+    if (!r.mesh.parent) this.scene.add(r.mesh);
     this.rings.push(r);
   }
 
@@ -170,6 +183,7 @@ export class Fx3D {
 
   /** Glowing beams through a list of points (tracers, lightning, rail shots). */
   beam(points: { x: number; y: number; h: number }[], color: number, width: number, duration: number, jagged = 0): void {
+    if (this.beams.length >= this.maxBeams) this.dropBeam(0);
     const group = new THREE.Group(), mats: THREE.MeshBasicMaterial[] = [];
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i < points.length; i++) {
@@ -194,13 +208,34 @@ export class Fx3D {
       for (const [m, k] of [[core, 1], [glow, 3]] as const) {
         const seg = new THREE.Mesh(this.beamGeo, m);
         seg.position.copy(tmpA).add(tmpB).multiplyScalar(0.5);
-        seg.quaternion.setFromUnitVectors(up, tmpB.clone().sub(tmpA).normalize());
+        seg.quaternion.setFromUnitVectors(up, tmpC.copy(tmpB).sub(tmpA).normalize());
         seg.scale.set(w * k, len, w * k);
         group.add(seg);
       }
     }
     this.scene.add(group);
     this.beams.push({ group, mats, life: duration, max: duration });
+  }
+
+  private dropBeam(i: number): void {
+    const b = this.beams[i];
+    this.scene.remove(b.group);
+    for (const m of b.mats) m.dispose();
+    this.beams.splice(i, 1);
+  }
+
+  /** Live effect counts (for tests and debugging). */
+  get counts(): { parts: number; rings: number; beams: number; pooled: number } {
+    return { parts: this.parts.length, rings: this.rings.length, beams: this.beams.length, pooled: this.freeParts.length + this.freeRings.length };
+  }
+
+  /** Frees every effect's GPU resources (end of a battle). */
+  dispose(): void {
+    while (this.beams.length) this.dropBeam(this.beams.length - 1);
+    for (const p of [...this.parts, ...this.freeParts]) { this.scene.remove(p.mesh); p.mat.dispose(); }
+    for (const r of [...this.rings, ...this.freeRings, ...this.scorches]) { this.scene.remove(r.mesh); r.mat.dispose(); }
+    this.parts.length = this.freeParts.length = this.rings.length = this.freeRings.length = this.scorches.length = 0;
+    for (const g of [this.cube, this.ball, this.ringGeo, this.discGeo, this.beamGeo]) g.dispose();
   }
 
   update(dt: number): void {
@@ -216,7 +251,11 @@ export class Fx3D {
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
       p.life -= dt;
-      if (p.life <= 0) { this.scene.remove(p.mesh); this.parts.splice(i, 1); this.freeParts.push(p); continue; }
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh); this.parts.splice(i, 1);
+        if (this.freeParts.length < this.maxParts) this.freeParts.push(p); else p.mat.dispose();
+        continue;
+      }
       p.vy -= p.gravity * dt;
       const m = p.mesh;
       m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt;
@@ -243,7 +282,7 @@ export class Fx3D {
     for (let i = this.beams.length - 1; i >= 0; i--) {
       const b = this.beams[i];
       b.life -= dt;
-      if (b.life <= 0) { this.scene.remove(b.group); for (const m of b.mats) m.dispose(); this.beams.splice(i, 1); continue; }
+      if (b.life <= 0) { this.dropBeam(i); continue; }
       const a = b.life / b.max;
       b.mats[0].opacity = a; b.mats[1].opacity = 0.5 * a;
     }

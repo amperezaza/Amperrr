@@ -15,6 +15,9 @@ export interface Fx3DLike {
   beam(points: { x: number; y: number; h: number }[], color: number, width: number, duration: number, jagged?: number): void;
 }
 
+/** Most floating texts shown at once; small ones beyond this are skipped (big announcements always show). */
+const MAX_TEXTS = 24;
+
 interface Bolt { pts: { x: number; y: number }[]; life: number; max: number; color: number; width: number }
 interface Cone { x: number; y: number; angle: number; range: number; spread: number; life: number; max: number; color: number }
 
@@ -24,6 +27,8 @@ export class Effects {
   private readonly sparkEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly rings: Phaser.GameObjects.Image[] = [];
   private readonly texts: Phaser.GameObjects.Text[] = [];
+  /** Floating texts on screen now. Each one is a canvas texture, so they are capped (see floatText). */
+  private liveTexts = 0;
   private readonly lines: Phaser.GameObjects.Graphics;
   private bolts: Bolt[] = [];
   private cones: Cone[] = [];
@@ -147,6 +152,9 @@ export class Effects {
   }
 
   floatText(x: number, y: number, str: string, color: string, size = 16): void {
+    // Big fights call this dozens of times a second (CRIT!, STUNNED...). Every new Phaser text is a
+    // canvas and a GPU texture, which used to grow without limit and run iPad Safari out of memory.
+    if (this.liveTexts >= MAX_TEXTS && size < 18) return;
     let t = this.texts.pop();
     if (!t) {
       t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: 'bold', stroke: '#000', strokeThickness: 3 })
@@ -155,10 +163,15 @@ export class Effects {
     }
     // In 3D the text floats above the spot (the 2D callers already lift it a little).
     const p = this.proj === FLAT ? { x, y } : this.at(x, y + 24, 0.8);
-    t.setText(str).setColor(color).setFontSize(size).setPosition(p.x, p.y).setAlpha(1).setVisible(true).setActive(true);
+    // Each setter redraws the text's canvas, so only call the ones that change something.
+    if (t.text !== str) t.setText(str);
+    if (t.style.color !== color) t.setColor(color);
+    if (t.style.fontSize !== `${size}px`) t.setFontSize(size);
+    t.setPosition(p.x, p.y).setAlpha(1).setVisible(true).setActive(true);
+    this.liveTexts++;
     this.scene.tweens.add({
       targets: t, y: p.y - 32, alpha: 0, duration: 800, ease: 'Quad.Out',
-      onComplete: () => { t!.setVisible(false).setActive(false); this.texts.push(t!); },
+      onComplete: () => { this.liveTexts--; t!.setVisible(false).setActive(false); this.texts.push(t!); },
     });
   }
 
