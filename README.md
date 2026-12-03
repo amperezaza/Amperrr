@@ -230,20 +230,22 @@ Changes from the v2.2.0 audit:
 - Wave spikes smoothed: Armored Column (wave 12: 6 APCs, fewer elite extras on Hard), Last Push (wave 24: weaker Warlord, fewer escorts), and Nightmare's Hex Line, Cursed Ground, Elite Column and Hex Storm.
 - Bot results after the pass (3 builds x 3 maps): Easy 9/9 wins; Medium best wave 19 (most now reach 15 to 18); Hard 10 to 15; Hardcore 7 to 10; Nightmare 8 to 13.
 
-## Rewards by mode (v2.1.0)
+## Rewards by mode (v2.4.1)
 
 Easy is for learning, not grinding. Each harder mode pays much more:
 
 | Mode | Coins per wave | Win bonus | XP multiplier | Gems |
 |---|---|---|---|---|
-| Easy | 1 | 10 | x0.4 | - |
-| Medium | 4 | 100 | x1 | - |
-| Hard | 8 | 260 | x1.8 | - |
-| Hardcore | 13 | 480 | x2.6 | - |
+| Easy | 1 | 8 | x0.4 | - |
+| Medium | 4 | 80 | x1 | - |
+| Hard | 8 | 210 | x1.8 | - |
+| Hardcore | 13 | 385 | x2.6 | - |
 | Endless | 9 | (no win) | x2 | - |
-| Nightmare | 18 | 700 | x3.4 | yes |
+| Nightmare | 18 | 560 | x3.4 | yes |
 
 A full Easy win (about 60 coins) now pays less than losing Medium at wave 10.
+
+v2.4.1: win bonuses were cut by 20%, so a full win pays about 8-11% fewer coins (Medium 230 to 210, Hard 530 to 480, Hardcore 900 to 805, Nightmare 1,270 to 1,130). Coins per wave and Gems are unchanged. Match XP is about 13-15% higher: the base is now 9 XP per wave plus 70 for a win (was 8 and 60), times the mode's multiplier (a full Medium win gives 295 XP instead of 260, Nightmare 1,156 instead of 1,020).
 
 ## Tower categories (v2.1.0)
 
@@ -363,7 +365,7 @@ Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pas
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.4.0 • 2026-12-01`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.4.1 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 
