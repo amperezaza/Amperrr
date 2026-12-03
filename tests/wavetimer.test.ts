@@ -14,6 +14,8 @@ const waves: WaveDef[] = [
 ];
 const run = (w: World, s: number, on?: (e: SimEvent) => void) => { for (let t = 0; t < s; t += 1 / 30) { w.update(1 / 30); for (const e of w.drainEvents()) on?.(e); } };
 
+const clear = (w: World) => { for (const e of [...w.enemies]) if (e.alive) (w as unknown as { kill(e: unknown): void }).kill(e); };
+
 describe('wave timer (each wave has its own timer)', () => {
   it('is off unless asked for, and wave 1 waits for the player', () => {
     const off = new World(map, { waves });
@@ -69,5 +71,69 @@ describe('wave timer (each wave has its own timer)', () => {
     new Mirror(guest).apply(encodeSnapshot(host, 1, 0, encodeEvents([])));
     expect(guest.waveTimer).toBeCloseTo(host.waveTimer, 0);
     expect(guest.canStartWave()).toBe(true);
+  });
+
+  it('auto-skips with a 3s countdown once a wave has fully spawned and the map is clear', () => {
+    const w = new World(map, { waves, autoWaves: true });
+    w.startNextWave();
+    run(w, 6.5); // all 6 brutes have spawned
+    expect(w.autoSkip).toBe(false);
+    const bonus = w.earlyBonusNow();
+    clear(w);
+    run(w, 0.1);
+    expect(w.enemies.length).toBe(0);
+    expect(w.autoSkip).toBe(true);
+    expect(w.waveTimer).toBeLessThanOrEqual(3);
+    expect(w.canStartWave()).toBe(true); // skip still works during the countdown
+    expect(w.earlyBonusNow()).toBeGreaterThan(0);
+    expect(w.earlyBonusNow()).toBeLessThanOrEqual(bonus);
+    const g = w.economy.gold, locked = w.earlyBonusNow();
+    let early = -1;
+    run(w, 2.7, (e) => { if (e.type === 'waveStart') early = e.early; });
+    expect(w.wave).toBe(1);
+    run(w, 0.4, (e) => { if (e.type === 'waveStart') early = e.early; });
+    expect(w.wave).toBe(2);
+    expect(early).toBe(locked);
+    expect(w.economy.gold - g).toBeGreaterThanOrEqual(locked); // plus wave 1 clear bonus
+    expect(w.autoSkip).toBe(false);
+  });
+  it('does not auto-skip during a gap between groups', () => {
+    const gap: WaveDef[] = [
+      { groups: [{ enemy: 'trooper', count: 2, interval: 0.5, delay: 0 }, { enemy: 'trooper', count: 2, interval: 0.5, delay: 15 }] },
+      { groups: [{ enemy: 'trooper', count: 2, interval: 1, delay: 0 }] },
+    ];
+    const w = new World(map, { waves: gap, autoWaves: true });
+    w.startNextWave();
+    run(w, 2);
+    clear(w);
+    run(w, 8);
+    expect(w.enemies.length).toBe(0);
+    expect(w.autoSkip).toBe(false);
+    expect(w.wave).toBe(1);
+    run(w, 6); // second group arrives at 15s
+    expect(w.enemies.length).toBeGreaterThan(0);
+    clear(w);
+    run(w, 0.2);
+    expect(w.autoSkip).toBe(true);
+    run(w, 3.1);
+    expect(w.wave).toBe(2);
+  });
+  it('waits for the player when the wave timer is off, and never auto-skips the last wave', () => {
+    const off = new World(map, { waves });
+    off.startNextWave(); run(off, 6.5);
+    clear(off);
+    run(off, 5);
+    expect(off.wave).toBe(1);
+    expect(off.autoSkip).toBe(false);
+  });
+  it('the co-op guest sees the auto-skip countdown', () => {
+    const host = new World(map, { waves, autoWaves: true, players: 2 });
+    host.startNextWave(); run(host, 6.5);
+    clear(host);
+    run(host, 0.1);
+    const guest = new World(map, { waves, players: 2 });
+    new Mirror(guest).apply(encodeSnapshot(host, 1, 0, encodeEvents([])));
+    expect(guest.autoSkip).toBe(true);
+    expect(guest.waveTimer).toBeLessThanOrEqual(3);
   });
 });

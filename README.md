@@ -52,6 +52,21 @@ Wave 1 waits for you. From then on every wave runs on its own timer, which start
 
 In bot tests the timer didn't change results (Recruit 9/9 wins either way, Regular 2/9, Veteran 0/9): the bots clear most waves inside the timer and skip as soon as the road is clear.
 
+**Auto-skip (v2.6.0).** With the wave timer on, once every enemy of the wave has spawned and none are left on the map, the next wave starts after a **3-second countdown** ("Wave cleared! Wave N in 3" at the top of the map, with ticks). It pays the same early-call bonus that pressing Skip at that moment would, so you no longer have to tap Skip to earn it; you can still tap Skip during the countdown to go right away. A lull between two groups of the same wave does not trigger it: auto-skip waits until the wave's last group has spawned. It never fires before the last wave, and it is off when Settings > Wave timer is off (then you call each wave yourself). In co-op the host runs it and the guest sees the same countdown.
+
+**Waves in two pushes (v2.6.0).** Waves used to send every group within about 10-15 seconds. Some now come in two pushes with a 4-8 second lull between them (same enemies and counts, the later group just starts later): Medium/Hard 2, 9, 11, 14, 17, 19, 22, 26, 27, 29 and Nightmare 5, 11, 16, 19, 26, 28. Timers are long enough for the later push (at least 25s after the last spawn).
+
+Bot check (`CMP=1 npx vitest run tests/autoskip-compare.test.ts`, smart bots, 3 plans x 3 maps, wave timer on), before and after v2.6.0:
+
+| Mode | Bot that taps Skip: avg wave / cash | Bot that never taps Skip: avg wave / cash / match time |
+|---|---|---|
+| Medium | 15.8 / 6776 → 15.9 / 6848 | 14.6 / 5563 / 932s → 14.6 / 5967 / 553s |
+| Hard | 10.6 / 3452 → 10.7 / 3554 | 10.6 / 3320 / 583s → 10.6 / 3421 / 388s |
+| Hardcore | 9.7 / 2677 → 9.3 / 2482 | 8.0 / 1901 / 373s → 9.7 / 2635 / 360s |
+| Nightmare | 9.9 / 3697 → 10.4 / 4039 | 10.2 / 3918 / 573s → 9.7 / 3381 / 411s |
+
+Players who already tapped Skip see about the same result. Players who waited for the timer now play about 30-40% shorter matches and get the early-call cash they used to miss. Coins, XP and Gems after a match depend on waves reached and wins, not match length, so per-match rewards are unchanged.
+
 ## Tower abilities
 
 Abilities belong to an upgrade **path**, not the tower (v2.3.0). A path's ability unlocks at tier 3 of that path and gets stronger at tier 4. The upgrade card says which ability a path gives, or "No ability on this path". Select the tower and press the ability button (or **R**). Each has a cooldown and a gold ring shows it is ready.
@@ -427,7 +442,7 @@ Stress test used: Rustport on Nightmare, 85 towers of every type fully upgraded,
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.5.1 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.6.0 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

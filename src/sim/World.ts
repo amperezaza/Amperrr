@@ -48,6 +48,10 @@ export class World {
   /** Seconds until the next wave starts by itself (-1 = no timer running), and the full length of the current wave's timer. */
   waveTimer = -1;
   waveDuration = 0;
+  /** True during the short countdown after a wave is fully spawned and cleared (auto-skip). */
+  autoSkip = false;
+  /** Early-call bonus locked in when the auto-skip countdown started. */
+  private autoBonus = 0;
   /** Wave timer setting (off: waves only start when a player calls them). */
   autoWaves: boolean;
   readonly waves: WaveScheduler;
@@ -171,12 +175,14 @@ export class World {
     if (this.status !== 'playing') return false;
     if (this.remote) return this.remote.canStart;
     // With the wave timer, skip opens SKIP_AFTER seconds into the wave, even while it is still arriving.
-    if (this.timed) return !this.waves.allStarted && this.waveDuration - this.waveTimer >= SKIP_AFTER;
+    if (this.timed) return !this.waves.allStarted && (this.autoSkip || this.waveDuration - this.waveTimer >= SKIP_AFTER);
     return this.waves.canStart();
   }
   /** Gold bonus for calling the next wave now. */
   earlyBonusNow(): number {
     if (this.remote) return this.remote.early;
+    // Auto-skip countdown: the bonus locked in when the road cleared.
+    if (this.timed && this.autoSkip) return this.autoBonus;
     // Wave timer: the full early-call bonus when skipping right away, less as the timer runs down.
     if (this.timed) return Math.round(Economy.earlyBonus(this.wave + 1) * Math.max(0, Math.min(1, this.waveTimer / (this.waveDuration - SKIP_AFTER))));
     return this.enemies.length > 0 ? Economy.earlyBonus(this.wave + 1) : 0;
@@ -485,6 +491,8 @@ export class World {
   /** A wave just started: fresh towers lose full refunds, and its timer starts (if on and more waves follow). */
   private beginWave(wave: number): void {
     for (const t of this.towers) t.fresh = false;
+    this.autoSkip = false;
+    this.autoBonus = 0;
     if (this.autoWaves && !this.remote && !this.waves.allStarted) { this.waveDuration = this.waveTimerFor(wave); this.waveTimer = this.waveDuration; }
     else this.waveTimer = -1;
   }
@@ -495,13 +503,22 @@ export class World {
    */
   private tickWaveTimer(dt: number): void {
     if (!this.timed) return;
+    // Auto-skip: every enemy of every running wave has spawned and none are left on the map,
+    // so the next wave comes after a short countdown. Gaps between groups don't count (still spawning).
+    if (!this.autoSkip && !this.waves.allStarted && !this.waves.spawning && this.enemies.length === 0) {
+      this.autoBonus = this.earlyBonusNow();
+      this.autoSkip = true;
+      this.waveTimer = Math.min(this.waveTimer, AUTO_SKIP_DELAY);
+    }
     this.waveTimer -= dt;
     if (this.waveTimer > 0) return;
+    const early = this.autoSkip ? this.autoBonus : 0;
     const w = this.waves.start(true);
     if (!w) { this.waveTimer = -1; return; }
     this.extendEndless();
+    if (early > 0) this.payAll(early);
     this.beginWave(w.wave);
-    this.events.push({ type: 'waveStart', wave: w.wave, early: 0, title: this.waves.waves[w.wave - 1].title });
+    this.events.push({ type: 'waveStart', wave: w.wave, early, title: this.waves.waves[w.wave - 1].title });
   }
 
   private spawnEnemy(id: EnemyId, wave: ActiveWave, dist: number, hpMul = 1, mods?: EnemyMod[]): Enemy {
@@ -1500,6 +1517,8 @@ export class World {
 
 /** Seconds into a timed wave before it can be skipped. */
 const SKIP_AFTER = 10;
+/** Seconds of countdown before the next wave once the current one is fully spawned and cleared. */
+export const AUTO_SKIP_DELAY = 3;
 /** Collision radius of a Motor Pool unit. */
 const UNIT_RADIUS = 12;
 
