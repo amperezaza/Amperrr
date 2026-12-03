@@ -1,0 +1,14 @@
+/**
+ * Firebase project for cloud save (Google sign-in + Firestore).
+ * Paste the values from Firebase console > Project settings > Your apps > Web app (SDK setup and configuration > Config).
+ * These values are public by design (every Firebase web app ships them); the Firestore security rules in
+ * firestore.rules are what keep each player's save private. Leave apiKey empty to hide cloud save.
+ */
+export const FIREBASE_CONFIG = {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  appId: '',
+};
+
+export const cloudConfigured = (): boolean => !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.authDomain);

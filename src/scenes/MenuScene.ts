@@ -7,6 +7,9 @@ import { getProgress, saveSettings, settings } from '../core/storage';
 import { loadout, meta, modeOpen, openDifficulty, rankInfo, refreshQuests } from '../core/meta';
 import { Button } from '../ui/Button';
 import { VERSION_LABEL } from '../version';
+import { cloudPoke, onCloudData, onCloudStatus } from '../core/cloud';
+import { cloudConfigured } from '../core/cloudConfig';
+import { cloudBadge, openCloudDialog } from '../ui/cloudDialog';
 import { COLORS, panel, text } from '../ui/theme';
 
 /** Title screen with map select and a short how-to-play page. */
@@ -34,12 +37,27 @@ export class MenuScene extends Phaser.Scene {
 
     this.input.once('pointerdown', () => sfx.unlock());
     this.showMain();
+    // Cloud save: refresh the badge, and redraw coins and rank when another device's progress arrives.
+    const offStatus = onCloudStatus((st) => { if (this.cloudText?.active) { const b = cloudBadge(st); this.cloudText.setText(b.text).setColor(b.color); } });
+    const offData = onCloudData(() => { if (this.onMain && this.scene.isActive()) this.showMain(); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { offStatus(); offData(); document.getElementById('ironline-cloud')?.remove(); });
+    cloudPoke();
+  }
+
+  private cloudText?: Phaser.GameObjects.Text;
+  private onMain = false;
+
+  private openCloud(): void {
+    this.input.enabled = false;
+    if (this.input.keyboard) this.input.keyboard.enabled = false;
+    openCloudDialog(() => { this.input.enabled = true; if (this.input.keyboard) this.input.keyboard.enabled = true; });
   }
 
   private clear(): void { this.page?.destroy(); this.page = this.add.container(0, 0); }
 
   private showMain(): void {
     this.clear();
+    this.onMain = true;
     const cx = GAME_WIDTH / 2;
     this.page.add([
       new Button(this, cx, 350, 'Play', () => this.showMaps(), { width: 490, height: 62, fontSize: 28, color: 0xb5652b, icon: 'icon-play', iconScale: 1.2 }),
@@ -49,8 +67,16 @@ export class MenuScene extends Phaser.Scene {
       new Button(this, cx + 125, 482, 'HQ', () => this.scene.start('HQ'), { width: 240, height: 52, color: 0x5a3b7a, icon: 'icon-hq' }),
       new Button(this, cx - 125, 542, 'Tutorial', () => { settings.tutorialDone = false; saveSettings(); this.startMap(MAPS[0].id, 'recruit'); }, { width: 240, height: 52, icon: 'icon-book' }),
       new Button(this, cx + 125, 542, 'Settings', () => { this.scene.pause(); this.scene.launch('Settings', { from: 'Menu' }); }, { width: 240, height: 52, icon: 'icon-gear' }),
-      new Button(this, cx, 602, 'Stats & Backup', () => this.scene.start('Stats'), { width: 490, height: 46, fontSize: 18, color: 0x34405f, icon: 'icon-stats' }),
+      ...(cloudConfigured()
+        ? [new Button(this, cx - 125, 602, 'Stats & Backup', () => this.scene.start('Stats'), { width: 240, height: 46, fontSize: 17, color: 0x34405f, icon: 'icon-stats' }),
+          new Button(this, cx + 125, 602, 'Cloud Save', () => this.openCloud(), { width: 240, height: 46, fontSize: 17, color: 0x2f5a85, icon: 'icon-cloud' })]
+        : [new Button(this, cx, 602, 'Stats & Backup', () => this.scene.start('Stats'), { width: 490, height: 46, fontSize: 18, color: 0x34405f, icon: 'icon-stats' })]),
     ]);
+    if (cloudConfigured()) {
+      const b = cloudBadge();
+      this.cloudText = text(this, cx, 636, b.text, 13, b.color).setOrigin(0.5, 0);
+      this.page.add(this.cloudText);
+    }
     const info = rankInfo(meta.xp), quests = refreshQuests(), open = quests.filter((q) => !q.done).length;
     this.page.add(text(this, 24, 18, `Rank ${info.rank}`, 22, COLORS.text, { fontStyle: 'bold' }));
     const bar = this.add.graphics();
@@ -67,6 +93,7 @@ export class MenuScene extends Phaser.Scene {
 
   private showMaps(): void {
     this.clear();
+    this.onMain = false;
     const diffY = 318;
     this.page.add(text(this, GAME_WIDTH / 2, diffY - 34, 'Difficulty', 16, COLORS.muted).setOrigin(0.5));
     const diffBtns = DIFFICULTY_ORDER.map((id, i) => {

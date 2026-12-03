@@ -1,6 +1,7 @@
 import { DIFFICULTIES, type DifficultyId } from '../config/game';
 import { ENEMIES, type EnemyId } from '../config/enemies';
 import { TOWERS, TOWER_ORDER, type TowerId } from '../config/towers';
+import { notifySaved } from './saveEvents';
 
 /**
  * Progress between matches, saved on this device: coins, rank and XP, unlocked towers, the
@@ -251,7 +252,9 @@ function readStats(raw: unknown): LifetimeStats {
 }
 
 export const meta: Meta = load();
-export function saveMeta(): void { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* storage unavailable */ } }
+export function saveMeta(): void { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* storage unavailable */ } notifySaved(); }
+/** Re-reads progress from storage (after the cloud save replaced it). */
+export function reloadMeta(): void { Object.assign(meta, load()); }
 
 export function isUnlocked(id: TowerId): boolean { return meta.unlocked.includes(id); }
 /** Rank reached for this tower, so it can be bought. */
@@ -319,6 +322,7 @@ export function importSave(code: string): boolean {
   try { data = JSON.parse(decodeURIComponent(escape(atob(c.slice(BACKUP_PREFIX.length))))); } catch { return false; }
   if (!data || typeof data !== 'object' || !data[META_KEY] || typeof data[META_KEY] !== 'object') return false;
   try { for (const k of BACKUP_KEYS) if (data[k] && typeof data[k] === 'object') localStorage.setItem(k, JSON.stringify(data[k])); } catch { return false; }
+  notifySaved(); // a signed-in player's cloud save picks up the restored progress
   return true;
 }
 

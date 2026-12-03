@@ -13,6 +13,7 @@ import { MenuScene } from './scenes/MenuScene';
 import { PauseScene } from './scenes/PauseScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { UIScene } from './scenes/UIScene';
+import { initCloud } from './core/cloud';
 import './style.css';
 
 /**
@@ -53,6 +54,8 @@ const game = new SafeGame({
   banner: false,
   scene: [BootScene, MenuScene, ArmoryScene, LoadoutScene, HQScene, StatsScene, CoopScene, GameScene, UIScene, PauseScene, SettingsScene, GameOverScene],
 });
+
+initCloud();
 
 // Unlock audio on the first gesture anywhere on the page.
 const unlock = () => sfx.unlock();

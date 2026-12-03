@@ -1,4 +1,5 @@
 /** Persistent settings and progress (localStorage, fails silently in private mode). */
+import { notifySaved } from './saveEvents';
 export interface Settings {
   sfx: number; // 0..1
   music: number; // 0..1
@@ -18,7 +19,7 @@ export interface Settings {
 export interface MapProgress { won: boolean; bestWave: number; stars: number }
 
 const SETTINGS_KEY = 'ironline:settings';
-const PROGRESS_KEY = 'ironline:progress';
+export const PROGRESS_KEY = 'ironline:progress';
 const DEFAULTS: Settings = { sfx: 0.7, music: 0.4, shake: true, showGrid: true, difficulty: 'regular', autoWaves: true, view3d: true, lowGfx: false };
 
 function load<T>(key: string, fallback: T): T {
@@ -44,6 +45,14 @@ export function recordResult(mapId: string, diff: string, won: boolean, wave: nu
   const p = getProgress(mapId, diff);
   progress[`${mapId}:${diff}`] = { won: p.won || won, bestWave: Math.max(p.bestWave, wave), stars: Math.max(p.stars, stars) };
   save(PROGRESS_KEY, progress);
+  notifySaved();
+}
+/** Every map result, for cloud save. */
+export function allProgress(): Record<string, MapProgress> { return progress; }
+/** Re-reads map results from storage (after the cloud save replaced them). */
+export function reloadProgress(): void {
+  for (const k of Object.keys(progress)) delete progress[k];
+  Object.assign(progress, load(PROGRESS_KEY, {} as Record<string, MapProgress>));
 }
 
 /** 3 stars: lose at most 2 lives; 2 stars: keep at least half. */

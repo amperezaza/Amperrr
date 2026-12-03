@@ -1,0 +1,19 @@
+rules_version = '2';
+// Ironline cloud save. Paste this into Firebase console > Firestore Database > Rules and press Publish.
+// Each signed-in player can read and write only their own save: saves/{their user id}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /saves/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['blob', 'rev', 'version', 'xp', 'updatedAt'])
+        && request.resource.data.blob is string && request.resource.data.blob.size() < 400000
+        && request.resource.data.rev is int
+        && (resource == null || request.resource.data.rev == resource.data.rev + 1);
+    }
+    // Nothing else in the database is readable or writable.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
