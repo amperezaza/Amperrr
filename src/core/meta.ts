@@ -68,7 +68,7 @@ export function perkRefund(perks: unknown): number {
 /** Coins for a finished match: per wave survived, a win bonus and stars. Easy pays very little; each harder mode pays much more, so harder modes are the best grind. */
 export const COIN_RULES = {
   perWave: { recruit: 1, regular: 4, veteran: 8, hardcore: 13, endless: 9, nightmare: 18 } as Record<DifficultyId, number>,
-  win: { recruit: 10, regular: 100, veteran: 260, hardcore: 480, endless: 0, nightmare: 700 } as Record<DifficultyId, number>,
+  win: { recruit: 8, regular: 80, veteran: 210, hardcore: 385, endless: 0, nightmare: 560 } as Record<DifficultyId, number>,
   perStar: 10,
   /** Online co-op pays a little more for playing together. */
   coopMul: 1.2,
@@ -105,7 +105,7 @@ export const XP_MUL: Record<DifficultyId, number> = { recruit: 0.4, regular: 1, 
 
 export function xpFor(diff: DifficultyId, waves: number, won: boolean, online: boolean): number {
   const mul = XP_MUL[diff];
-  return Math.round((waves * 8 + (won ? 60 : 0)) * mul * (online ? 1.2 : 1));
+  return Math.round((waves * 9 + (won ? 70 : 0)) * mul * (online ? 1.2 : 1));
 }
 
 // ------------------------------------------------------------------ daily quests
