@@ -63,7 +63,7 @@ Since v2.4.0 every tower has an ability on **both** paths (path A / path B):
 | Tower | Path A | Path B |
 |---|---|---|
 | Rifle Post | Suppressing Fire (2x rate 5s) | Spotter Flare (towers within 160 see stealth 6s) |
-| Mortar Pit | Barrage | Fire Mission |
+| Mortar Pit | Barrage (3x rate 3s, 40s) | Fire Mission (3x blast with knockback, ground only, 40s) |
 | Flak Battery | Skyburst | Flak Curtain (freeze) |
 | Marksman Nest | Called Shot | Target Designator (marks all in range +25%) |
 | Cryo Emitter | Flash Freeze | Shatter Pulse (1.5x + 0.8s stun) |
@@ -84,6 +84,41 @@ Since v2.4.0 every tower has an ability on **both** paths (path A / path B):
 | Aegis Generator | Barrier Pulse | Stasis Field (no stuns in the aura 8s) |
 
 **All** skips crowd control and defensive abilities (freezes, Overload-style stuns, Target Designator, Brace, Take Cover, Stasis Field): save those for a boss wind-up or a rocket volley.
+
+## Tower roles by stage (v2.5.0)
+
+**Mortar is ground only.** The Artillery path's Airburst Fuze is replaced by **Delay Fuze** (+15 splash, +8 damage), so no Mortar can hit flying enemies, and **Fire Mission skips flyers** too. In return the Mortar ability nerfs from v2.3.1 and v2.3.2 are undone: Fire Mission is 3x damage again, pushes ground enemies back 50, and has a 40s cooldown (tier 4: 1.4x); Barrage is 3x fire rate for 3s, 40s cooldown. The global stacking rules stay (repeat blasts on one enemy lose 40% each, only the first blast in a few seconds pushes, crowd control has diminishing returns).
+
+Each tower now has a clear stage. Tested with `tests/stages.test.ts` (`STAGES=1 npx vitest run tests/stages.test.ts --reporter=verbose`): the match jumps to waves 1-8, 9-16 or 17-25 with the cash a good player would have by then, 35% goes to Rifles and the rest to one tower type, lives are unlimited, and the score is the share of enemy HP killed. The table shows how much the tower adds over spending the same cash on Rifles (Medium / Hard, percentage points, average of all 3 maps, best path). "Can't afford" means the tower costs more than the cash available in waves 1-8:
+
+| Tower | Stage | Early | Mid | Late |
+|---|---|---|---|---|
+| Marksman | Early (and boss duty later) | +18 / +4 | +12 / +17 | +17 / +13 |
+| Tesla | Early to mid (cheap, hits air) | +1 / -5 | +4 / +11 | +17 / +11 |
+| Cryo | Early to mid support (slows; low damage alone) | -5 / -23 | -15 / -10 | -2 / -4 |
+| Mortar | Mid (ground groups) | -2 / -3 | +13 / +17 | +19 / +19 |
+| Breacher | Mid | -4 / -5 | +20 / +23 | +18 / +24 |
+| Gatling | Mid to late (swarms, air) | -2 / -7 | +4 / +8 | +13 / +11 |
+| Inferno | Mid to late (crowds, burn) | -3 / -9 | -4 / -7 | +6 / +9 |
+| Pulse Laser | Mid to late | can't afford | +22 / +30 | +23 / +29 |
+| Motor Pool | Mid to late | -4 / -3 | +9 / +17 | +27 / +23 |
+| Railgun | Late | can't afford | +21 / +27 | +48 / +44 |
+| Siege Howitzer | Late | can't afford | +11 / +8 | +50 / +21 |
+| Missile Battery | Late | can't afford | +12 / +20 | +32 / +30 |
+| Flak | Late air waves | -20 / -36 | +2 / +11 | +21 / +26 |
+| Chopper Pad | Late (move it to the leak) | -7 / -25 | -19 / -10 | +7 / +14 |
+| Sonic Emitter | Late crowd control | -4 / -13 | -2 / +2 | +7 / +8 |
+
+Changes:
+
+- **Railgun** (was strong at every stage, +14 early, +29 mid): costs 600 in battle (was 420), base damage 210 (was 240). Now it can't be bought in the first waves and stays the best late answer.
+- **Gatling** (weak everywhere): base damage 6 (was 5), High-Cycle Motor +50% rate (was +35%), Tungsten Rounds ignores 45% armor and +4 damage (was 35% and +3).
+- **Inferno**: range 115 (was 105), burn 11/s (was 9), Sticky Fuel +10/s (was +8).
+- **Sonic Emitter**: fires 1.4/s (was 1.2), base damage 14 (was 12), Concussion Wave +8 damage (was +6).
+- **Chopper Pad**: Rocket Pods +10 damage and 45 splash (was +8 and 35), Guided Missiles +30 damage (was +25). The test leaves the helicopter over its pad, so it underrates it.
+- Supply Depot, Field Hospital, Command Relay and Aegis Generator don't attack and aren't in the table. The Depot pays back best when bought early; the Relay, Hospital and Aegis matter from mid game, when enemies start hitting towers.
+
+Fire Mission check (Artillery Mortars on path B with late-game cash, waves 17-25): pressing All adds +5.4 points of enemy HP killed on Medium (was +3.9 with the nerfed version) and +3.0 on Hard (was +1.9). All balance tests still pass, including no single tower carrying Medium, Hard, Hardcore, Nightmare or Endless with or without abilities.
 
 ## Tower passives (v2.4.0)
 
@@ -333,7 +368,7 @@ Every tower has exactly two paths with four tiers each. Both paths can reach tie
 | Rifle Post | Cheap all-rounder, hits air | Marksmanship: armor piercing, rate, crits | Recon: range, stealth detection, marks, 3 targets |
 | Gatling Nest | Swarms and air | Overdrive: spin-up, rate, tungsten AP, twin mount | Suppression: slow, double damage to air, burning |
 | Breacher | Close-range brawler | Slugger: AP slugs, knockback, stun, fire | Bulwark: HP, toughness, draws enemy fire, thorns |
-| Mortar Pit | Ground splash | Heavy Shells: damage, 3-shell volleys, stun | Artillery: range, airburst vs air, armor shred, fire rate |
+| Mortar Pit | Ground splash, never hits air | Heavy Shells: damage, 2-shell volleys, stun | Artillery: range, delay fuze splash, armor shred, fire rate |
 | Marksman Nest | Armor-piercing sniper, sees stealth | Elite Sniper: damage, crits, boss damage | Spotter: hits air, marks, stealth aura, ricochet |
 | Cryo Emitter | Slows (ground) | Deep Freeze: stronger slows, freezes | Brittle: splash, armor shred, shatter mark, hits air |
 | Tesla Coil | Chain lightning, hits air | Overcharge: more arcs, stun | Capacitor: disarm, bonus vs slowed, single ion lance |
@@ -347,7 +382,7 @@ All upgrades are data in `src/config/towers.ts` (add / multiply / set on stats).
 
 | Threat | Examples | Counters |
 |---|---|---|
-| Flying | Scout Drone, Kamikaze, Gunship, drones from Carriers | Rifle, Gatling (Flak Belts), Tesla, Flak, Mortar Airburst, Marksman Sky Sights |
+| Flying | Scout Drone, Kamikaze, Gunship, drones from Carriers | Rifle, Gatling (Flak Belts), Tesla, Flak, Marksman Sky Sights (Mortar can't hit air) |
 | Stealth | Ghost | Marksman, Rifle Recon Optics, Relay Sensor Mast, Overwatch or Radar auras |
 | Armor | Bulwark APC, Gunship, bosses | Armor pierce (Marksman, Railgun, Rifle AP, Tungsten), shred (Shrapnel, Brittle Frost), burn |
 | Resistances | Shock Trooper (energy), Brute (cold), Juggernaut (fire, explosive) | Mix damage types |
@@ -377,7 +412,7 @@ Stress test used: Rustport on Nightmare, 85 towers of every type fully upgraded,
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.4.2 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.5.0 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 
