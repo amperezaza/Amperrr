@@ -66,6 +66,9 @@ export class GameScene extends Phaser.Scene {
   private baseImg!: Phaser.GameObjects.Image;
   private banner!: Phaser.GameObjects.Text;
   private bannerSub!: Phaser.GameObjects.Text;
+  /** "Wave N in 3" while the auto-skip countdown runs. */
+  private autoSkipText!: Phaser.GameObjects.Text;
+  private autoSkipShown = -1;
   private ghostBase!: Phaser.GameObjects.Image;
   private ended = false;
   // Online co-op
@@ -126,6 +129,8 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5).setDepth(50).setAlpha(0);
     this.bannerSub = text(this, MAP_WIDTH / 2, 340, '', 22, '#ffe9a8', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 })
       .setOrigin(0.5).setDepth(50).setAlpha(0);
+    this.autoSkipText = text(this, MAP_WIDTH / 2, 230, '', 30, '#ffe9a8', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 5 })
+      .setOrigin(0.5).setDepth(50).setVisible(false);
 
     this.setupInput();
     s.on('build', () => { this.pendingTouch = null; this.drawGrid(); });
@@ -620,6 +625,21 @@ export class GameScene extends Phaser.Scene {
     this.drawTelegraphs(dt);
     this.fx.update(dt);
     this.drawOverlay();
+    this.updateAutoSkip();
+  }
+
+  /** Visible countdown once a wave is fully spawned and cleared and the next one is about to start. */
+  private updateAutoSkip(): void {
+    const w = this.session.world;
+    const n = w.autoSkip && w.status === 'playing' && w.waveTimer > 0 ? Math.ceil(w.waveTimer) : -1;
+    if (n === this.autoSkipShown) return;
+    this.autoSkipShown = n;
+    this.autoSkipText.setVisible(n > 0);
+    if (n <= 0) return;
+    this.autoSkipText.setText(`Wave cleared! Wave ${w.wave + 1} in ${n}`);
+    this.tweens.killTweensOf(this.autoSkipText);
+    this.autoSkipText.setScale(1.25);
+    this.tweens.add({ targets: this.autoSkipText, scale: 1, duration: 220, ease: 'Back.Out' });
   }
 
   private handleEvent(e: SimEvent): void {

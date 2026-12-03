@@ -25,7 +25,7 @@ export function bestTile(w: World, range: number): [number, number] | null {
   return best;
 }
 
-export interface BotResult { status: string; wave: number; lives: number; towers: number; lost: number; leaks: Record<string, number>; by: Record<string, number>; tiers: string[]; lifeLog: number[] }
+export interface BotResult { status: string; wave: number; earned: number; time: number; lives: number; towers: number; lost: number; leaks: Record<string, number>; by: Record<string, number>; tiers: string[]; lifeLog: number[] }
 
 const parse = (p: PlanItem): [TowerId, 0 | 1] => { const [id, path] = p.split(':'); return [id as TowerId, path === 'b' ? 1 : 0]; };
 
@@ -34,7 +34,7 @@ const parse = (p: PlanItem): [TowerId, 0 | 1] => { const [id, path] = p.split(':
  * uncovered road), keeps the tower count growing with the wave number, and otherwise buys the cheapest
  * available upgrade, preferring each tower's chosen path and topping the other path up to tier 2.
  */
-export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowers = 30, difficulty: DifficultyId = 'regular', seed = 1, smart = false, autoWaves = false, abilities = false): BotResult {
+export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowers = 30, difficulty: DifficultyId = 'regular', seed = 1, smart = false, autoWaves = false, abilities = false, passive = false): BotResult {
   const w = new World(map, { difficulty, seed, autoWaves });
   const pref = new Map<Tower, 0 | 1>();
   let next = 0;
@@ -134,12 +134,13 @@ export function playBot(map: MapDef, plan: PlanItem[], upgrade: boolean, maxTowe
   for (let frame = 0; frame < 60 * 60 * 45 && w.status === 'playing'; frame++) {
     if (frame % 30 === 0) spend();
     if (abilities && frame % 30 === 15 && w.enemies.length > 0) w.useAllAbilities();
-    if (w.enemies.length === 0 && w.canStartWave()) w.startNextWave();
+    // A passive bot only presses Start for wave 1 and lets the wave timer do the rest.
+    if (w.enemies.length === 0 && w.canStartWave() && (!passive || w.wave === 0)) w.startNextWave();
     w.update(1 / 60);
     for (const ev of w.drainEvents()) { if (ev.type === 'leak') leaks[ev.def.id] = (leaks[ev.def.id] ?? 0) + 1; if (ev.type === 'waveCleared') lifeLog[ev.wave - 1] = w.economy.lives; }
   }
   return {
-    status: w.status, wave: w.wave, lives: w.economy.lives, towers: w.towers.length, lost: w.towersLost, leaks,
+    status: w.status, wave: w.wave, earned: w.economy.totalEarned, time: Math.round(w.time), lives: w.economy.lives, towers: w.towers.length, lost: w.towersLost, leaks,
     by: Object.fromEntries(Object.entries(w.towerDamageBy).map(([k, v]) => [k, Math.round(v)])),
     tiers: w.towers.map((t) => `${t.type}${t.tiers.join('')}`), lifeLog,
   };

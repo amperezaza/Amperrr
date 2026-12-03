@@ -19,6 +19,8 @@ export interface Snapshot {
   n: number;
   /** Wave timer seconds left (-1 = none). */
   wt?: number;
+  /** 1 while the auto-skip countdown runs. */
+  as?: number;
   g: number[]; l: number; kl: number; tl: number; te: number[]; w: number; cs: 0 | 1; eb: number; st: World['status']; sp: number; ws: number;
   /** id, type, col, row, tierA, tierB, owner, hp, maxHp, mode, angle*100, stun*10, kills, damage, invested, fresh, hitRecently */
   T?: number[][];
@@ -84,7 +86,7 @@ const ri = Math.round;
 export function encodeSnapshot(w: World, n: number, speedIndex: number, events: Record<string, unknown>[], withTowers = true): Snapshot {
   return {
     n,
-    wt: w.waveTimer < 0 ? -1 : Math.round(w.waveTimer * 10) / 10,
+    wt: w.waveTimer < 0 ? -1 : Math.round(w.waveTimer * 10) / 10, as: w.autoSkip ? 1 : 0,
     g: w.wallets.map((x) => x.gold), kl: w.kills, tl: w.towersLost, te: w.wallets.map((x) => x.totalEarned), l: w.wallets[0].lives, w: w.wave, cs: w.canStartWave() ? 1 : 0, eb: w.earlyBonusNow(), st: w.status, sp: speedIndex,
     ws: w.waves.active.length,
     T: !withTowers ? undefined : w.towers.map((t) => [t.id, TOWER_ORDER.indexOf(t.type), t.col, t.row, t.tiers[0], t.tiers[1], t.owner, Math.ceil(t.hp), Math.round(t.maxHp),
@@ -127,6 +129,7 @@ export class Mirror {
     w.kills = s.kl ?? 0; w.towersLost = s.tl ?? 0;
     w.remote = { canStart: !!s.cs, early: s.eb };
     w.waveTimer = s.wt ?? -1;
+    w.autoSkip = !!s.as;
     w.waves.started = s.w;
     w.status = s.st;
     if (s.T) this.syncTowers(s.T);
