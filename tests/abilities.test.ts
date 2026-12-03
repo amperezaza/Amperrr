@@ -51,6 +51,24 @@ describe('tower abilities', () => {
     expect(ts.every((t) => t.abilityCd > 0)).toBe(true);
     expect(w.useAllAbilities()).toBe(0);
   });
+  it('stacked Fire Missions all deal full damage, but only the first pushes the enemy back', () => {
+    const w = new World(map, { waves: wave('brute', 1), difficulty: 'recruit' });
+    w.economy.gold = 1e6;
+    const ms = [w.placeTower('mortar', 4, 3) ?? w.placeTower('mortar', 2, 3)!, w.placeTower('mortar', 2, 4) ?? w.placeTower('mortar', 4, 4)!];
+    for (const m of ms) for (let i = 0; i < 3; i++) w.upgradeTower(m, 1);
+    w.startNextWave();
+    w.update(0.05);
+    const e = w.enemies[0];
+    e.hp = e.maxHp = 1e6;
+    for (let i = 0; i < 1200 && !(w.canUseAbility(ms[0]) === 'ok' && w.canUseAbility(ms[1]) === 'ok'); i++) w.update(1 / 60);
+    const hp0 = e.hp;
+    expect(w.useAbility(ms[0])).toBe(true);
+    const first = hp0 - e.hp, dist1 = e.dist;
+    expect(w.useAbility(ms[1])).toBe(true);
+    expect(hp0 - e.hp - first).toBeCloseTo(first, 0);
+    expect(e.dist).toBe(dist1);
+  });
+
   it('Barrage speeds up the mortar for its duration, then goes on cooldown', () => {
     const { w, t } = setup('mortar', [3, 0]);
     w.startNextWave();

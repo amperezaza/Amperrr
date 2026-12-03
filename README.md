@@ -78,7 +78,7 @@ Since v2.4.0 every tower has an ability on **both** paths (path A / path B):
 | Tower | Path A | Path B |
 |---|---|---|
 | Rifle Post | Suppressing Fire (2x rate 5s) | Spotter Flare (towers within 160 see stealth 6s) |
-| Mortar Pit | Barrage (3x rate 3s, 40s) | Fire Mission (3x blast with knockback, ground only, 40s) |
+| Mortar Pit | Barrage (3x rate 3s, 40s) | Fire Mission (3x blast with knockback, ground only, 45s) |
 | Flak Battery | Skyburst | Flak Curtain (freeze) |
 | Marksman Nest | Called Shot | Target Designator (marks all in range +25%) |
 | Cryo Emitter | Flash Freeze | Shatter Pulse (1.5x + 0.8s stun) |
@@ -100,9 +100,24 @@ Since v2.4.0 every tower has an ability on **both** paths (path A / path B):
 
 **All** skips crowd control and defensive abilities (freezes, Overload-style stuns, Target Designator, Brace, Take Cover, Stasis Field): save those for a boss wind-up or a rocket volley.
 
+## Stacked blasts at full damage (v2.5.1)
+
+The rule that made repeat ability blasts on one enemy weaker (40% less each time, down to 20%) is gone: every Fire Mission, Hold the Line, Shockwave, Rocket Run, Rail Sweep and Prism Burst now deals full damage, even when many land at once. Only the first blast in a few seconds still pushes an enemy back, so a wave can't be held in place.
+
+To keep this from getting too strong, Fire Mission's cooldown is 45s (was 40s); its 3x damage, 1.4x tier-4 bonus and knockback are unchanged.
+
+Test (Hard, Activate All every half second, enemies that leaked out of 450, average of 3 maps):
+
+| Build | v2.5.0 (with the rule) | Rule removed, no other change | v2.5.1 |
+|---|---|---|---|
+| 6 Artillery Mortars, 150 brutes with 12x HP | 187 | 174 | 180 |
+| 21 blast towers (6 Mortar, 6 Breacher, 3 Sonic, 3 Railgun, 3 Pulse Laser, 2 Chopper), 150 brutes with 60x HP | 143 | 126 | 150 |
+
+Bosses die about as fast as before (Hollow Sovereign 32.9s vs 32.3s without the rule). All balance tests still pass, including no single tower carrying Medium, Hard, Hardcore, Nightmare or Endless while spamming abilities.
+
 ## Tower roles by stage (v2.5.0)
 
-**Mortar is ground only.** The Artillery path's Airburst Fuze is replaced by **Delay Fuze** (+15 splash, +8 damage), so no Mortar can hit flying enemies, and **Fire Mission skips flyers** too. In return the Mortar ability nerfs from v2.3.1 and v2.3.2 are undone: Fire Mission is 3x damage again, pushes ground enemies back 50, and has a 40s cooldown (tier 4: 1.4x); Barrage is 3x fire rate for 3s, 40s cooldown. The global stacking rules stay (repeat blasts on one enemy lose 40% each, only the first blast in a few seconds pushes, crowd control has diminishing returns).
+**Mortar is ground only.** The Artillery path's Airburst Fuze is replaced by **Delay Fuze** (+15 splash, +8 damage), so no Mortar can hit flying enemies, and **Fire Mission skips flyers** too. In return the Mortar ability nerfs from v2.3.1 and v2.3.2 are undone: Fire Mission is 3x damage again, pushes ground enemies back 50, and has a 40s cooldown (45s since v2.5.1, see below; tier 4: 1.4x); Barrage is 3x fire rate for 3s, 40s cooldown. Only the first blast in a few seconds pushes an enemy, and crowd control has diminishing returns.
 
 Each tower now has a clear stage. Tested with `tests/stages.test.ts` (`STAGES=1 npx vitest run tests/stages.test.ts --reporter=verbose`): the match jumps to waves 1-8, 9-16 or 17-25 with the cash a good player would have by then, 35% goes to Rifles and the rest to one tower type, lives are unlimited, and the score is the share of enemy HP killed. The table shows how much the tower adds over spending the same cash on Rifles (Medium / Hard, percentage points, average of all 3 maps, best path). "Can't afford" means the tower costs more than the cash available in waves 1-8:
 
@@ -187,7 +202,7 @@ How it was tested: 4 copies of each tower maxed on its ability path, against a s
 Many Mortars firing Fire Mission together could keep a wave from ever reaching the base. Now:
 
 - Fire Mission no longer pushes enemies back (it is pure damage), and its cooldown is 60s (was 45s).
-- Every ability blast on the same enemy (Mortar, Breacher, Sonic) does 40% less than the one before, down to 20%, and fades after a few seconds.
+- Every ability blast on the same enemy (Mortar, Breacher, Sonic) does 40% less than the one before, down to 20%, and fades after a few seconds. (Removed in v2.5.1.)
 - Breacher and Sonic blasts push back 30 (was 50), and only the first blast in a few seconds pushes a given enemy.
 
 Test: 8 Mortars (path B tier 4) against 150 tough brutes on Hard. Without abilities 84 got through. Pressing All every half second let 38 through in v2.3.1 and 60 now.

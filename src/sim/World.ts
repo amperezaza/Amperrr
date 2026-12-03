@@ -335,11 +335,11 @@ export class World {
         break;
       case 'blast':
         for (const e of inside()) {
-          // Stacking blasts (many Mortars, Breachers or Sonics at once) fall off fast: each recent blast on
-          // this enemy cuts the next one's damage by 40% (down to 20%), and only the first one in a few seconds pushes it back.
+          // Every blast deals full damage, even when many land on one enemy at once (v2.5.1), but only the
+          // first one in a few seconds pushes it back, so stacked blasts can't hold a wave in place.
           const heat = e.blastHeat ?? 0;
           e.blastHeat = heat + 1;
-          this.hit(e, dmg * Math.max(0.2, 0.6 ** heat), t);
+          this.hit(e, dmg, t);
           if (e.alive && !e.def.flying && !e.def.boss && heat < 1 && (a.push ?? 30) > 0) e.dist = Math.max(0, e.dist - (a.push ?? 30) * bigScale(e) * cc(e, 0.25));
         }
         break;
