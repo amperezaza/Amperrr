@@ -49,7 +49,7 @@ export interface Enemy {
   stunGuard: number;
   /** Crowd-control resistance from recent ability freezes, stuns and knockbacks (0-0.75, fades 0.1/s). */
   ccResist?: number;
-  /** Recent ability blasts on this enemy (fades 0.25/s); each one weakens the next blast. */
+  /** Recent ability blasts on this enemy (fades 0.25/s); only the first one pushes it back. */
   blastHeat?: number;
   /** Can't attack towers. */
   disarmTimer: number;
