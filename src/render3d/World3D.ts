@@ -30,13 +30,22 @@ type Mat = THREE.MeshLambertMaterial;
 const matCache = new Map<number, Mat>();
 function mat(color: number): Mat {
   let m = matCache.get(color);
-  if (!m) { m = new THREE.MeshLambertMaterial({ color }); matCache.set(color, m); }
+  if (!m) { m = new THREE.MeshLambertMaterial({ color }); matCache.set(color, m); shared.add(m); }
   return m;
+}
+/** Materials and geometries shared by every battle (never disposed). */
+const shared = new WeakSet<object>();
+/** Frees the materials that belong only to this object (glowing parts, ghost tints), not the shared ones. */
+function disposeOwn(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!shared.has(m)) m.dispose();
+  });
 }
 const geoCache = new Map<string, THREE.BufferGeometry>();
 function geo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
   let g = geoCache.get(key);
-  if (!g) { g = make(); geoCache.set(key, g); }
+  if (!g) { g = make(); geoCache.set(key, g); shared.add(g); }
   return g;
 }
 const box = (w: number, h: number, d: number) => geo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
@@ -267,7 +276,10 @@ export class World3D {
   private readonly v = new THREE.Vector3();
   private readonly projMat = new Map<string, THREE.MeshBasicMaterial>();
 
+  private readonly low: boolean;
+
   constructor(private readonly host: HTMLElement, private readonly phaserCanvas: HTMLCanvasElement, map: MapDef, world: World, opts: { low: boolean }) {
+    this.low = opts.low;
     this.renderer = new THREE.WebGLRenderer({ antialias: !opts.low, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.low ? 1 : 2));
     this.renderer.shadowMap.enabled = !opts.low;
@@ -463,7 +475,7 @@ export class World3D {
       seen.add(t.id);
       let v = this.towers.get(t.id);
       const look = headLook(t.tiers) + (t.tiers[0] + t.tiers[1]);
-      if (v && v.look !== look) { this.scene.remove(v.root); v = undefined; }
+      if (v && v.look !== look) { this.scene.remove(v.root); disposeOwn(v.root); v = undefined; }
       if (!v) {
         v = buildTower(t);
         v.look = look;
@@ -476,16 +488,24 @@ export class World3D {
       const recoil = t.lastHit < 0.1 ? 0.02 : 0;
       v.root.position.y = (t === selected ? 0.04 : 0) - recoil;
     }
-    for (const [id, v] of this.towers) if (!seen.has(id)) { this.scene.remove(v.root); this.towers.delete(id); }
+    for (const [id, v] of this.towers) if (!seen.has(id)) { this.scene.remove(v.root); disposeOwn(v.root); this.towers.delete(id); }
   }
+
+  /** Whether enemies cast shadows. Turned off in big crowds: every shadow doubles that enemy's draw calls. */
+  private enemyShadows = true;
 
   private syncEnemies(world: World, dt: number): void {
     const seen = new Set<number>();
+    const shadows = !this.low && world.enemies.length < (this.enemyShadows ? 70 : 50);
+    if (shadows !== this.enemyShadows) {
+      this.enemyShadows = shadows;
+      for (const v of this.enemies.values()) v.root.traverse((o) => { o.castShadow = shadows; });
+    }
     for (const e of world.enemies) {
       if (!e.alive) continue;
       seen.add(e.id);
       let v = this.enemies.get(e.id);
-      if (!v) { v = buildEnemy(e.def); this.scene.add(v.root); this.enemies.set(e.id, v); v.root.rotation.y = -e.heading; }
+      if (!v) { v = buildEnemy(e.def); if (!shadows) v.root.traverse((o) => { o.castShadow = false; }); this.scene.add(v.root); this.enemies.set(e.id, v); v.root.rotation.y = -e.heading; }
       const h = v.flying ? FLY_H + Math.sin(this.clock * 3 + e.id) * 0.06 : 0;
       v.root.position.set(e.x / TILE, h, e.y / TILE);
       // Turn smoothly toward the heading (or the tower it is shooting).
@@ -562,7 +582,7 @@ export class World3D {
       seen.add(t.id);
       const look = headLook(t.tiers);
       let v = this.helis.get(t.id);
-      if (v && v.look !== look) { this.scene.remove(v.root); v = undefined; }
+      if (v && v.look !== look) { this.scene.remove(v.root); disposeOwn(v.root); v = undefined; }
       if (!v) {
         const root = new THREE.Group(), body = new THREE.Group();
         const gun = look === 'a3' || look === 'a4', fast = look === 'b3' || look === 'b4';
@@ -591,11 +611,11 @@ export class World3D {
       v.body.rotation.z = moving ? -0.18 : 0; // nose down while flying
       v.rotor.rotation.y += dt * (t.stun > 0 ? 3 : 35);
     }
-    for (const [id, v] of this.helis) if (!seen.has(id)) { this.scene.remove(v.root); this.helis.delete(id); }
+    for (const [id, v] of this.helis) if (!seen.has(id)) { this.scene.remove(v.root); disposeOwn(v.root); this.helis.delete(id); }
   }
 
   private syncGhost(g: Ghost | null): void {
-    if (this.ghost && (!g || g.type !== this.ghost.type)) { this.scene.remove(this.ghost.root); this.ghost = null; }
+    if (this.ghost && (!g || g.type !== this.ghost.type)) { this.scene.remove(this.ghost.root); disposeOwn(this.ghost.root); this.ghost = null; }
     if (!g) return;
     if (!this.ghost) {
       const fake = { def: TOWERS[g.type], type: g.type, tiers: [0, 0], x: 0, y: 0 } as unknown as Tower;
@@ -677,7 +697,24 @@ export class World3D {
   barHeight(e: Enemy): number { return (e.def.flying ? FLY_H : 0) + (e.def.radius / TILE) * 2.5 * (e.def.shape === 'walker' ? 1.3 : 1) + 0.15; }
 
   destroy(): void {
+    // Free everything this battle put on the GPU and release the WebGL context right away. iPad Safari
+    // only allows a few live contexts and little GPU memory, so leftovers from earlier battles used to
+    // pile up until the game stalled or the 3D view froze.
+    this.fx.dispose();
+    this.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      if (!shared.has(o.geometry)) o.geometry.dispose();
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (shared.has(m)) continue;
+        (m as THREE.MeshBasicMaterial).map?.dispose();
+        m.dispose();
+      }
+    });
+    for (const m of this.projMat.values()) m.dispose();
+    this.scene.clear();
+    this.renderer.renderLists.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.canvas.remove();
     this.phaserCanvas.style.zIndex = '';
   }

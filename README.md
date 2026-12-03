@@ -363,9 +363,21 @@ Veteran adds elite squads to every wave (new enemy types and tower attackers, no
 
 Three maps: Dustline Outpost (desert), Rustport Docks (urban) and Whiteridge Pass (snow).
 
+## Freeze fixes (v2.4.2)
+
+The game could sometimes freeze mid-battle, mostly on iPad. Causes found and fixed:
+- **One error stopped the game for good.** Phaser asks the browser for the next frame only after the current frame finishes, so any error thrown during a frame ended the loop and the screen froze. Each scene's update and every frame are now guarded: the error is logged once to the console (`[Ironline] frame error`) and play goes on.
+- **Effects piled up without limit.** Every 3D particle, ring and beam is its own draw call. A late Nightmare wave with many towers firing every ability reached 3,500+ draw calls and 2,000+ pooled particles. Live effects are now capped (320 particles, 48 rings, 40 beams; 140 / 48 / 20 on Low graphics), reusing the oldest when full. Peak draw calls in the same stress test fell to about 2,300.
+- **Floating texts grew without limit.** Each CRIT! / STUNNED label is a canvas and a GPU texture; the pool reached 150. At most 24 small labels show at once now (big announcements always show), and labels are only redrawn when their text, color or size change.
+- **Big crowds doubled their draw calls with shadows.** Enemies stop casting shadows when more than 70 are on the field (back on below 50).
+- **GPU memory from earlier battles was kept.** Leaving a battle now frees its 3D meshes, materials and textures and releases the WebGL context at once (iPad Safari allows only a few). Towers, choppers and the placement ghost also free their own materials when upgraded or sold.
+- **Music caught up after a stall.** After a slow frame or switching apps, the music scheduler played every missed note at once (hundreds of sounds), making the stall worse. It now skips ahead.
+
+Stress test used: Rustport on Nightmare, 85 towers of every type fully upgraded, all abilities fired every 0.25s, waves started back to back up to 280 enemies at once, at 2x speed, and 4 battles in a row. No errors, memory stayed flat.
+
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.4.1 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.4.2 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 

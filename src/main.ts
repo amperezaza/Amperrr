@@ -15,7 +15,29 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { UIScene } from './scenes/UIScene';
 import './style.css';
 
-const game = new Phaser.Game({
+/**
+ * Phaser runs every frame from one requestAnimationFrame callback and only asks for the next frame
+ * after the current one finishes. A single error thrown anywhere in a frame (a rare boss skill, a
+ * co-op message, an effect) used to stop that chain for good, and the game froze with no way out.
+ * This keeps the loop alive: the error is logged, the frame is skipped and play goes on.
+ */
+const seenErrors = new Set<string>();
+function reportFrameError(err: unknown): void {
+  const key = String((err as Error)?.stack ?? err);
+  if (seenErrors.size < 20 && !seenErrors.has(key)) { seenErrors.add(key); console.error('[Ironline] frame error (game kept running):', err); }
+}
+// Each scene's update is guarded on its own, so one scene's error doesn't stop the others or the drawing.
+const sceneStep = Phaser.Scenes.Systems.prototype.step;
+Phaser.Scenes.Systems.prototype.step = function (this: Phaser.Scenes.Systems, time: number, delta: number): void {
+  try { sceneStep.call(this, time, delta); } catch (err) { reportFrameError(err); }
+};
+class SafeGame extends Phaser.Game {
+  step(time: number, delta: number): void {
+    try { super.step(time, delta); } catch (err) { reportFrameError(err); }
+  }
+}
+
+const game = new SafeGame({
   type: Phaser.AUTO,
   parent: 'game',
   width: GAME_WIDTH,

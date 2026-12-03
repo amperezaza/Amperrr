@@ -273,6 +273,9 @@ class SoundEngine {
     this.nextNoteTime = this.ctx!.currentTime + 0.1;
     const tick = () => {
       const ctx = this.ctx!;
+      // After a stall (a slow frame, or the iPad switching apps) don't play every missed note at once:
+      // that started hundreds of sounds in one go and made the stall worse. Skip ahead instead.
+      if (this.nextNoteTime < ctx.currentTime - 0.1) this.nextNoteTime = ctx.currentTime + 0.05;
       while (this.nextNoteTime < ctx.currentTime + 0.25) {
         const t = this.nextNoteTime;
         const s = this.step % 16, bar = Math.floor(this.step / 16);
