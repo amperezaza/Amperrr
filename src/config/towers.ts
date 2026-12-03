@@ -223,12 +223,12 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'sonic', name: 'Sonic Emitter', role: 'Crowd control', strong: 'Rushes, crowds, enemies that attack towers', weak: 'Low damage, short range, ground only',
     kind: 'pellets', color: 0x4a5a6a, accent: 0x9ae8ff, cost: 450, defaultTargeting: 'first', limit: 3,
     passive: { id: 'resonantHull', name: 'Resonant Hull', desc: 'Takes 15% less damage and can\'t be stunned for longer than 1s.' },
-    base: { hp: 240, damage: 12, range: 120, fireRate: 1.2, pellets: 6, spread: 0.9, damageType: 'energy', slow: 0.7, slowDuration: 1, knockback: 10, armor: 0.15 },
+    base: { hp: 240, damage: 14, range: 120, fireRate: 1.4, pellets: 6, spread: 0.9, damageType: 'energy', slow: 0.7, slowDuration: 1, knockback: 10, armor: 0.15 },
     paths: [
       { name: 'Resonance', blurb: 'Shake them apart', tiers: [
         up('Amplifier', 200, '+6 damage.', { add: { damage: 6 } }),
         up('Shatter Tone', 420, '+50% damage to slowed or stunned enemies.', { add: { debuffBonus: 0.5 } }),
-        up('Concussion Wave', 900, '15% chance to stun for 0.8s, +6 damage.', { add: { stunChance: 0.15, stunDuration: 0.8, damage: 6 } }),
+        up('Concussion Wave', 900, '15% chance to stun for 0.8s, +8 damage.', { add: { stunChance: 0.15, stunDuration: 0.8, damage: 8 } }),
         up('Sonic Boom', 2000, 'x2.5 damage, stronger knockback.', { add: { knockback: 12 }, mul: { damage: 2.5 } }),
       ] },
       { name: 'Dampening', blurb: 'Shut them down', tiers: [
@@ -244,11 +244,11 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'inferno', name: 'Inferno Projector', role: 'Flamethrower', strong: 'Crowds, Revenants, armor (burn ignores it)', weak: 'Short range, ground only, shields soak flames',
     kind: 'pellets', color: 0x7a3a22, accent: 0xff7a2a, cost: 350, defaultTargeting: 'first', limit: 4,
     passive: { id: 'fuelTanks', name: 'Fuel Tanks', desc: 'When destroyed, bursts into flame: enemies within 80 burn 25/s for 4s.' },
-    base: { hp: 200, damage: 7, range: 105, fireRate: 2.2, pellets: 6, spread: 0.6, damageType: 'fire', burn: 9, burnDuration: 3 },
+    base: { hp: 200, damage: 7, range: 115, fireRate: 2.2, pellets: 6, spread: 0.6, damageType: 'fire', burn: 11, burnDuration: 3 },
     paths: [
       { name: 'Napalm', blurb: 'Longer, hotter fires', tiers: [
         up('Wide Nozzle', 120, 'Wider cone, +15 range.', { add: { spread: 0.25, range: 15 } }),
-        up('Sticky Fuel', 260, 'Burn +8/s, lasts 1s longer.', { add: { burn: 8, burnDuration: 1 } }),
+        up('Sticky Fuel', 260, 'Burn +10/s, lasts 1s longer.', { add: { burn: 10, burnDuration: 1 } }),
         up('Firewall', 600, '+4 flames, +3 damage, +20 range.', { add: { pellets: 4, damage: 3, range: 20 } }),
         up('Hellfire', 1400, 'Burn x2, flames +50% damage and +60% vs slowed or marked.', { add: { debuffBonus: 0.6 }, mul: { burn: 2, damage: 1.5 } }),
       ] },
@@ -324,12 +324,12 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'gatling', name: 'Gatling Nest', role: 'Sustained fire', strong: 'Swarms, fast units, air', weak: 'Armor (until tier 3), spin-up delay',
     kind: 'projectile', color: 0x6f7a86, accent: 0xffd27a, cost: 170, projectileSpeed: 1000, defaultTargeting: 'first', limit: 6,
     passive: { id: 'hotBarrels', name: 'Hot Barrels', desc: 'Keeps its spin for 3s after losing a target.' },
-    base: { hp: 160, damage: 5, range: 125, fireRate: 10, spinUp: 2.5, spinMin: 0.3, hitsAir: true },
+    base: { hp: 160, damage: 6, range: 125, fireRate: 10, spinUp: 2.5, spinMin: 0.3, hitsAir: true },
     paths: [
       { name: 'Overdrive', blurb: 'More bullets, faster', tiers: [
         up('Greased Bearings', 70, 'Spins up twice as fast, +1 damage.', { add: { spinMin: 0.2, damage: 1 }, mul: { spinUp: 0.5 } }),
-        up('High-Cycle Motor', 135, '+35% fire rate.', { mul: { fireRate: 1.35 } }),
-        up('Tungsten Rounds', 420, 'Ignores 35% armor, +3 damage.', { add: { armorPierce: 0.35, damage: 3 } }),
+        up('High-Cycle Motor', 135, '+50% fire rate.', { mul: { fireRate: 1.5 } }),
+        up('Tungsten Rounds', 420, 'Ignores 45% armor, +4 damage.', { add: { armorPierce: 0.45, damage: 4 } }),
         up('Twin Mount', 950, 'Fires at 2 targets, +35% rate.', { add: { multishot: 1 }, mul: { fireRate: 1.35 } }),
       ] },
       { name: 'Suppression', blurb: 'Control and anti-air', tiers: [
@@ -361,7 +361,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     ],
   },
   mortar: {
-    id: 'mortar', name: 'Mortar Pit', role: 'Splash damage', strong: 'Ground groups, slowed enemies', weak: 'Air (until Airburst), fast units, slow shells',
+    id: 'mortar', name: 'Mortar Pit', role: 'Splash damage', strong: 'Ground groups, slowed enemies', weak: 'Air (never hits flyers), fast units, slow shells',
     kind: 'projectile', color: 0x5d6b45, accent: 0xff9a4d, cost: 100, projectileSpeed: 360, defaultTargeting: 'first', limit: 6,
     passive: { id: 'rangingFire', name: 'Ranging Fire', desc: '+15% damage to slowed, stunned or marked enemies.' },
     base: { hp: 130, damage: 40, range: 150, fireRate: 0.6, splash: 60, damageType: 'explosive', debuffBonus: 0.15 },
@@ -372,9 +372,9 @@ export const TOWERS: Record<TowerId, TowerDef> = {
         up('Cluster Shells', 420, 'Fires 2 shells per volley.', { add: { multishot: 1 } }),
         up('Earthshaker', 950, 'x1.6 damage, 30% chance to stun for 0.8s.', { add: { stunChance: 0.3, stunDuration: 0.8 }, mul: { damage: 1.6 } }),
       ] },
-      { name: 'Artillery', blurb: 'Range, air bursts and armor shred', tiers: [
+      { name: 'Artillery', blurb: 'Range, armor shred and big fire missions', tiers: [
         up('Range Tables', 60, '+40 range, +10 damage.', { add: { range: 40, damage: 10 } }),
-        up('Airburst Fuze', 135, 'Can hit flying enemies (60% damage to them).', { add: { airBonus: -0.4 }, set: { hitsAir: true } }),
+        up('Delay Fuze', 135, '+15 splash, +8 damage. Still can\'t hit flying enemies.', { add: { splash: 15, damage: 8 } }),
         up('Shrapnel', 320, 'Each hit strips 20% armor (up to 60%).', { add: { shred: 0.2, shredMax: 0.6 } }),
         up('Fire Mission', 850, 'Fires 50% faster, +40 range, +30 damage.', { add: { range: 40, damage: 30 }, mul: { fireRate: 1.5 } }),
       ] },
@@ -482,9 +482,9 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   railgun: {
     id: 'railgun', name: 'Railgun', role: 'Heavy line piercer', strong: 'Armor, bosses, lines of enemies', weak: 'Slow, ground only (base), draws fire',
-    kind: 'rail', color: 0x3d4a5c, accent: 0x7fe7ff, cost: 420, defaultTargeting: 'strong', limit: 3,
+    kind: 'rail', color: 0x3d4a5c, accent: 0x7fe7ff, cost: 600, defaultTargeting: 'strong', limit: 3,
     passive: { id: 'reactivePlating', name: 'Reactive Plating', desc: 'Takes 20% less damage.' },
-    base: { hp: 220, damage: 240, range: 270, fireRate: 0.33, lineWidth: 18, armorPierce: 1, damageType: 'energy', armor: 0.2 },
+    base: { hp: 220, damage: 210, range: 270, fireRate: 0.33, lineWidth: 18, armorPierce: 1, damageType: 'energy', armor: 0.2 },
     paths: [
       { name: 'Capacitor Bank', blurb: 'Raw power', tiers: [
         up('Coolant', 170, '+20% fire rate.', { mul: { fireRate: 1.2 } }),
@@ -548,8 +548,8 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     paths: [
       { name: 'Gunship', blurb: 'More firepower', tiers: [
         up('Heavy Guns', 200, '+5 damage, ignores 20% armor.', { add: { damage: 5, armorPierce: 0.2 } }),
-        up('Rocket Pods', 420, 'Rockets: +8 damage and small splash.', { add: { damage: 8, splash: 35 } }),
-        up('Guided Missiles', 950, '+25 damage, +50% vs bosses, a bit slower.', { add: { damage: 25, bossBonus: 0.5 }, mul: { fireRate: 0.8 } }),
+        up('Rocket Pods', 420, 'Rockets: +10 damage and splash.', { add: { damage: 10, splash: 45 } }),
+        up('Guided Missiles', 950, '+30 damage, +50% vs bosses, a bit slower.', { add: { damage: 30, bossBonus: 0.5 }, mul: { fireRate: 0.8 } }),
         up('Attack Gunship', 1900, 'x1.7 damage and fires at two targets.', { add: { multishot: 1 }, mul: { damage: 1.7 } }),
       ] },
       { name: 'Avionics', blurb: 'Faster, sees more', tiers: [

@@ -55,7 +55,7 @@ const ab = (name: string, desc: string, kind: AbilityKind, cooldown: number, pow
 
 export const ABILITIES: Partial<Record<TowerId, Pair>> = {
   rifle: [ab('Suppressing Fire', 'Fires twice as fast for 5s.', 'boost', 40, 2, 1.3, 5), { ...ab('Spotter Flare', 'Towers within 160 can see stealth for 6s.', 'reveal', 35, 6, 1.5), radius: 160 }],
-  mortar: [ab('Barrage', 'Fires 2.5 times as fast for 4s.', 'boost', 45, 2.5, 1.2, 4), { ...ab('Fire Mission', 'Shells everything in range for 2x damage.', 'blast', 60, 2, 1.3), push: 0 }],
+  mortar: [ab('Barrage', 'Fires three times as fast for 3s.', 'boost', 40, 3, 1.25, 3), { ...ab('Fire Mission', 'Shells every ground enemy in range for 3x damage and pushes it back.', 'blast', 40, 3, 1.4), push: 50 }],
   flak: [ab('Skyburst', 'A 4x burst on every flying enemy in range.', 'skyburst', 35, 4, 1.4), ab('Flak Curtain', 'Freezes every enemy in range for 1.5s (bosses less).', 'freeze', 45, 1, 1.3, 1.5)],
   marksman: [ab('Called Shot', 'A 4x shot on the strongest enemy in range.', 'snipe', 35, 4, 1.4), ab('Target Designator', 'Marks every enemy in range: +25% damage taken for 5s.', 'markAll', 40, 0.25, 1.4, 5)],
   cryo: [ab('Flash Freeze', 'Freezes every enemy in range for 2s (bosses less).', 'freeze', 45, 1, 1.3, 2), ab('Shatter Pulse', 'Hits everything in range for 1.5x damage and stuns them for 0.8s.', 'overload', 45, 1.5, 1.3, 0.8)],

@@ -68,8 +68,18 @@ describe('targeting: air, ground and stealth', () => {
     expect(flak3.kills).toBe(1);
   });
 
-  it('Mortar Airburst can hit flyers but only for 60% damage', () => {
-    expect(damageOf('drone', 'mortar', [0, 2], 100)).toBeCloseTo(60);
+  it('Mortar never hits flyers on any path, and Fire Mission skips them too', () => {
+    for (const tiers of [[4, 2], [2, 4]] as [number, number][]) {
+      const air = setup('drone');
+      air.e.hp = air.e.maxHp = 1e6;
+      const m = tower(air.w, 'mortar', tiers, 2, 3);
+      expect(m.stats.hitsAir).toBe(false);
+      run(air.w, 1);
+      if (tiers[1] === 4) { expect(air.w.canUseAbility(m)).toBe('none'); m.abilityCd = 0; }
+      air.w.useAbility(m);
+      run(air.w, 1);
+      expect(m.damageDealt).toBe(0);
+    }
   });
 
   it('Marksman needs Sky Sights (B1) to shoot flyers', () => {
