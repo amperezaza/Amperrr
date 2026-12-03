@@ -5,10 +5,10 @@
  * firestore.rules are what keep each player's save private. Leave apiKey empty to hide cloud save.
  */
 export const FIREBASE_CONFIG = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: '',
+  apiKey: 'AIzaSyC7E0ku87NzuESYXgTziYi3-ZrNM6284bo',
+  authDomain: 'ironline-e66ab.firebaseapp.com',
+  projectId: 'ironline-e66ab',
+  appId: '1:185202112538:web:cfae96e13282397ecb79a3',
 };
 
 export const cloudConfigured = (): boolean => !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.authDomain);
