@@ -12,6 +12,7 @@ const cloud = new Map<string, Doc>();
 const users = { a: { uid: 'uid-a', displayName: 'Player A', email: 'a@example.com' }, b: { uid: 'uid-b', displayName: 'Player B', email: 'b@example.com' } };
 let nextUser: { uid: string } = users.a;
 let online = true;
+let popupCalls = 0;
 
 vi.mock('../src/core/cloudConfig', () => ({ FIREBASE_CONFIG: { apiKey: 'k', authDomain: 'd', projectId: 'p', appId: 'a' }, cloudConfigured: () => true }));
 vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }));
@@ -26,7 +27,8 @@ vi.mock('firebase/auth', () => {
     getRedirectResult: async () => null,
     onAuthStateChanged: (auth: { currentUser: unknown; cbs: ((u: unknown) => void)[] }, cb: (u: unknown) => void) => { auth.cbs.push(cb); queueMicrotask(() => cb(auth.currentUser)); },
     GoogleAuthProvider: class { setCustomParameters() {} },
-    signInWithPopup: async (auth: { currentUser: unknown; cbs: ((u: unknown) => void)[] }) => { auth.currentUser = nextUser; for (const cb of auth.cbs) cb(nextUser); },
+    signInWithPopup: async (auth: { currentUser: unknown; cbs: ((u: unknown) => void)[] }) => {
+      popupCalls++; auth.currentUser = nextUser; for (const cb of auth.cbs) cb(nextUser); },
     signInWithRedirect: async () => undefined,
     signOut: async (auth: { currentUser: unknown; cbs: ((u: unknown) => void)[] }) => { auth.currentUser = null; for (const cb of auth.cbs) cb(null); },
   };
@@ -109,8 +111,12 @@ describe('cloud save sync (fake Firebase)', () => {
     play(ipad, 1200, 500);
     expect(ipad.cloud.cloudStatus()).toBe('signed-out');
     expect(cloud.size).toBe(0);
+    await expect(ipad.cloud.signIn()).rejects.toThrow(/loading/);
     await ipad.cloud.prepareCloud();
-    await ipad.cloud.signIn();
+    // Safari on iPad only allows a popup opened in the same tick as the tap: no await before it.
+    const pending = ipad.cloud.signIn();
+    expect(popupCalls).toBe(1);
+    await pending;
     await flush();
     expect(cloudMeta().xp).toBe(1200);
     expect(ipad.cloud.cloudStatus()).toBe('synced');

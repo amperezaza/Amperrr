@@ -58,7 +58,7 @@ Setup (one time, free Firebase Spark plan):
 4. Build > Firestore Database > Create database (production mode, any region). Rules tab: paste `firestore.rules` from this repository and Publish. The rules let a signed-in player read and write only `saves/{their user id}`, cap the save size and require each write to bump the revision by one.
 5. Project settings (gear) > Your apps > Web (`</>`), register an app (no Hosting). Copy `apiKey`, `authDomain`, `projectId` and `appId` into `src/core/cloudConfig.ts`. These values are public in every Firebase web app; the rules are what protect the saves. With `apiKey` empty, the Cloud Save button is hidden.
 
-Sign-in uses a Google popup (falling back to a full-page redirect if the popup is blocked). It needs the game served over HTTPS from an authorized domain, so it does not work from the offline play zip opened as a local file. The cloud code is in `src/core/cloud.ts` (sync), `src/core/cloudMerge.ts` (merge rules) and `src/ui/cloudDialog.ts` (dialog); `tests/cloud.test.ts` plays two fake devices against a fake Firebase (first sign-in, PC to iPad and back, offline merge, reload, account switch).
+Sign-in uses a Google popup, opened in the same tick as the tap so Safari on iPad allows it (v2.7.1). There is no full-page redirect fallback: the game (github.io) and Firebase's sign-in page (firebaseapp.com) are different sites, and Safari's storage partitioning breaks redirect sign-in with "Unable to process request due to missing initial state". If pop-ups are blocked, the dialog says how to allow them. It needs the game served over HTTPS from an authorized domain, so it does not work from the offline play zip opened as a local file. The cloud code is in `src/core/cloud.ts` (sync), `src/core/cloudMerge.ts` (merge rules) and `src/ui/cloudDialog.ts` (dialog); `tests/cloud.test.ts` plays two fake devices against a fake Firebase (first sign-in, PC to iPad and back, offline merge, reload, account switch).
 
 ## Rank, loadout and daily quests
 
@@ -462,7 +462,7 @@ Stress test used: Rustport on Nightmare, 85 towers of every type fully upgraded,
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.7.0 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.7.1 • 2026-12-04`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 
