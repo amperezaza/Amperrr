@@ -73,6 +73,8 @@ type FB = {
   fs: typeof import('firebase/firestore/lite');
 };
 let fbPromise: Promise<FB> | null = null;
+/** Firebase once loaded, so sign-in can open its popup with no await in between (Safari on iPad blocks popups opened later). */
+let fbLoaded: FB | null = null;
 function loadFirebase(): Promise<FB> {
   fbPromise ??= (async () => {
     const [{ initializeApp }, authMod, fs] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite')]);
@@ -82,12 +84,12 @@ function loadFirebase(): Promise<FB> {
       popupRedirectResolver: authMod.browserPopupRedirectResolver,
     });
     const db = fs.getFirestore(app);
-    // Finishes a sign-in that had to fall back to a full-page redirect.
+    // Finishes a sign-in from an older version that used a full-page redirect.
     authMod.getRedirectResult(auth).catch(() => undefined);
     authMod.onAuthStateChanged(auth, (u) => { void userChanged(u); });
     return { auth, authMod, db, fs };
   })();
-  fbPromise.catch(() => { fbPromise = null; });
+  fbPromise.then((f) => { fbLoaded = f; }, () => { fbPromise = null; });
   return fbPromise;
 }
 
@@ -114,23 +116,26 @@ async function userChanged(u: import('firebase/auth').User | null): Promise<void
   await syncNow();
 }
 
-/** Opens Google sign-in. Must be called straight from a tap after prepareCloud() finished. */
-export async function signIn(): Promise<void> {
-  const { auth, authMod } = await loadFirebase();
+/**
+ * Opens the Google sign-in popup. Call it straight from a tap, after prepareCloud() finished: the popup is
+ * opened in the same tick as the tap, because Safari blocks popups opened after an await.
+ * Popup only, never a full-page redirect: the game (github.io) and Firebase's sign-in page (firebaseapp.com)
+ * are different sites, and Safari's storage partitioning breaks the redirect flow ("missing initial state").
+ */
+export function signIn(): Promise<void> {
+  const fb = fbLoaded;
+  if (!fb) return Promise.reject(new Error('Still loading, tap again in a moment.'));
+  const { auth, authMod } = fb;
   const provider = new authMod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  try {
-    setStatus('loading');
-    await authMod.signInWithPopup(auth, provider);
-  } catch (e) {
+  const popup = authMod.signInWithPopup(auth, provider);
+  setStatus('loading');
+  return popup.then(() => undefined, (e) => {
     const code = (e as { code?: string })?.code ?? '';
-    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-      await authMod.signInWithRedirect(auth, provider);
-      return;
-    }
-    setStatus(state.uid ? 'error' : 'signed-out', code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' ? '' : friendly(code));
+    const quiet = code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled';
+    setStatus(state.uid ? 'error' : 'signed-out', quiet ? '' : friendly(code));
     throw e;
-  }
+  });
 }
 
 export async function signOut(): Promise<void> {
@@ -143,6 +148,8 @@ export async function signOut(): Promise<void> {
 function friendly(code: string): string {
   if (code === 'auth/unauthorized-domain') return 'This website is not on the Firebase authorized domains list yet.';
   if (code === 'auth/network-request-failed') return 'No internet connection.';
+  if (code === 'auth/popup-blocked') return 'The sign-in window was blocked. Allow pop-ups for this site (iPad: Settings > Apps > Safari > Block Pop-ups off), then tap Sign in again.';
+  if (code === 'auth/operation-not-supported-in-this-environment') return 'Sign-in does not work in this app window. Open the game in Safari and sign in there.';
   if (code === 'auth/operation-not-allowed') return 'Google sign-in is not turned on in Firebase yet.';
   return code ? `Sign-in failed (${code}).` : 'Sign-in failed.';
 }
