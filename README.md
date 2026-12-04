@@ -462,7 +462,7 @@ Stress test used: Rustport on Nightmare, 85 towers of every type fully upgraded,
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.7.1 • 2026-12-04`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.7.2 • 2026-12-04`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear. Since v2.7.2 the page itself is always fetched fresh when online (only the files it loads come from the offline cache), and the game checks for a new version each time it comes back to the front. If the game ever stays on the IRONLINE loading text for 12 seconds, it shows "Tap here to reload", which drops the offline cache (not your progress) and reloads; a page that fails to load its game file does this once by itself.
 
 ## Develop
 

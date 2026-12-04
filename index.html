@@ -18,6 +18,32 @@
     <div id="app"><div id="game"></div></div>
     <div id="loading">IRONLINE</div>
     <div id="rotate">Turn your phone sideways for the best view.</div>
+    <script>
+      // Boot watchdog: if the game has not started (loading text still up), offer a clean reload that drops
+      // the offline cache. A script that fails to load (an old cached page asking for files from an older
+      // version) triggers that once by itself.
+      (function () {
+        function hard() {
+          try { sessionStorage.setItem('ironline:hardReload', String(Date.now())); } catch (e) {}
+          var jobs = [];
+          try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+          try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+          Promise.all(jobs).then(function () { location.reload(); }, function () { location.reload(); });
+        }
+        function recent() { try { return Date.now() - Number(sessionStorage.getItem('ironline:hardReload') || 0) < 60000; } catch (e) { return true; } }
+        window.addEventListener('error', function (ev) {
+          var t = ev && ev.target;
+          if (t && t.tagName === 'SCRIPT' && document.getElementById('loading') && !recent()) hard();
+        }, true);
+        setTimeout(function () {
+          var el = document.getElementById('loading');
+          if (!el) return;
+          el.style.flexDirection = 'column'; el.style.cursor = 'pointer';
+          el.innerHTML = 'IRONLINE<div style="font-size:15px;color:#9aa3c0;margin-top:14px;letter-spacing:0;font-weight:normal">Taking too long? Tap here to reload.</div>';
+          el.addEventListener('click', hard);
+        }, 12000);
+      })();
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
