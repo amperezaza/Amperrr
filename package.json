@@ -1,7 +1,7 @@
 {
   "name": "ironline-td",
   "private": true,
-  "version": "2.6.0",
+  "version": "2.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@types/three": "^0.187.0",
+    "firebase": "^13.4.0",
     "peerjs": "^1.5.5",
     "phaser": "^3.90.0",
     "three": "^0.187.0"

@@ -178,6 +178,7 @@ export function generateTextures(scene: Phaser.Scene): void {
     g.fillCircle(14, 14, 9); g.fillStyle(0x1d2335); g.fillCircle(14, 14, 4);
   });
   bake('icon-stats', 28, 28, () => { g.fillStyle(0x5ec8ff); g.fillRect(4, 14, 5, 11); g.fillStyle(0x7ee08a); g.fillRect(11, 8, 5, 17); g.fillStyle(0xffd34d); g.fillRect(18, 3, 5, 22); });
+  bake('icon-cloud', 28, 28, () => { g.fillStyle(0x9fd8ff); g.fillCircle(9, 16, 6); g.fillCircle(15, 11, 8); g.fillCircle(21, 16, 5); g.fillRect(9, 16, 12, 6); g.fillCircle(9, 16, 6); g.fillStyle(0x2f6fa8); g.fillTriangle(15, 12, 11, 17, 19, 17); g.fillRect(13, 16, 4, 5); });
   bake('icon-book', 28, 28, () => { g.fillStyle(0x5ec8ff); g.fillRoundedRect(3, 4, 11, 20, 2); g.fillStyle(0x7ee08a); g.fillRoundedRect(14, 4, 11, 20, 2); g.fillStyle(W); g.fillRect(13, 4, 2, 20); });
   bake('icon-back', 28, 28, () => { g.fillStyle(W); g.fillTriangle(3, 14, 13, 5, 13, 23); g.fillRect(12, 11, 13, 6); });
   bake('icon-home', 28, 28, () => { g.fillStyle(W); g.fillTriangle(14, 2, 2, 13, 26, 13); g.fillRect(6, 12, 16, 13); g.fillStyle(0x1d2335); g.fillRect(12, 17, 5, 8); });

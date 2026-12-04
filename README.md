@@ -40,6 +40,26 @@ Two players on two devices defend one base together. It works two ways:
 
 **Stats & Save Backup** on the main menu shows career totals (wins, kills, bosses, best wave per mode), damage per tower and the enemies you defeat most. Progress lives in the browser; **Export** gives a text code with everything (rank, coins, unlocks, stats, map stars), and **Import** on another device or browser restores it.
 
+## Cloud save with Google sign-in (v2.7.0)
+
+**Cloud Save** on the main menu signs in with a Google account and keeps rank, XP, coins, Gems, unlocked towers, loadout, daily quests, stats and map stars in the cloud, so the same progress shows up on an iPad, a phone and a computer. Settings (volume, Low graphics and so on) stay per device. Signing in is optional: guests play exactly as before, and Firebase is not even downloaded until someone opens Cloud Save. The line under the menu buttons shows the state (Guest, Cloud: saved, syncing, offline).
+
+How it syncs:
+- Every save is written to the device first, then pushed to the cloud about 4 seconds later (and right away when the app goes to the background). Offline play keeps working and syncs when the connection comes back.
+- Opening the menu, or coming back to the app, pulls changes made on another device (at most every 30 seconds).
+- Each cloud write has a revision number. If only one side changed since the last sync, that side wins. If both changed (one device played offline, or the first sign-in of a device that already has progress), the two saves are **merged**: the one with more progress (rank XP, then lifetime coins earned) is kept whole, towers unlocked on either device stay unlocked, and each map keeps its best result and stars. Nothing a player earned is lost; the smaller save's coins and quests are the part that gives way.
+- Signing out keeps the progress on the device. Signing in on the same device with a **different** Google account loads that account's own cloud save instead of mixing the two (if that account has no cloud save yet, the device's progress becomes its first save).
+- Export / Import codes still work. An imported code counts as new progress and is synced (merged with the cloud if the cloud changed too).
+
+Setup (one time, free Firebase Spark plan):
+1. https://console.firebase.google.com > Add project. Analytics is not needed.
+2. Build > Authentication > Get started > Sign-in method > Google > Enable, pick a support email, Save.
+3. Authentication > Settings > Authorized domains > Add domain: the GitHub Pages host, for example `amperezaza.github.io` (`localhost` is there already for `npm run dev`).
+4. Build > Firestore Database > Create database (production mode, any region). Rules tab: paste `firestore.rules` from this repository and Publish. The rules let a signed-in player read and write only `saves/{their user id}`, cap the save size and require each write to bump the revision by one.
+5. Project settings (gear) > Your apps > Web (`</>`), register an app (no Hosting). Copy `apiKey`, `authDomain`, `projectId` and `appId` into `src/core/cloudConfig.ts`. These values are public in every Firebase web app; the rules are what protect the saves. With `apiKey` empty, the Cloud Save button is hidden.
+
+Sign-in uses a Google popup (falling back to a full-page redirect if the popup is blocked). It needs the game served over HTTPS from an authorized domain, so it does not work from the offline play zip opened as a local file. The cloud code is in `src/core/cloud.ts` (sync), `src/core/cloudMerge.ts` (merge rules) and `src/ui/cloudDialog.ts` (dialog); `tests/cloud.test.ts` plays two fake devices against a fake Firebase (first sign-in, PC to iPad and back, offline merge, reload, account switch).
+
 ## Rank, loadout and daily quests
 
 - **Rank:** every match gives XP (more on harder modes, for a win, and in co-op). Each new rank pays coins and puts new towers up for sale (see above). XP to the next rank is 120 + 60 per rank. **Hard opens at rank 5, Endless at 8, Hardcore at 10 and Nightmare at 15.**
@@ -442,7 +462,7 @@ Stress test used: Rustport on Nightmare, 85 towers of every type fully upgraded,
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.6.0 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.7.0 • 2026-12-03`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear.
 
 ## Develop
 
@@ -464,7 +484,7 @@ src/
   scenes/    Boot, Menu, Coop (lobby), Game, UI (side panel), Pause, Settings, GameOver
   ui/        button and theme helpers
   audio/     Web Audio sound effects and music
-  core/      session state shared by scenes, saved settings and progress
+  core/      session state shared by scenes, saved settings and progress, cloud save (Firebase)
   net/       online co-op: room connection, message splitting, battle snapshots and the guest's mirror
 tests/       Vitest tests: rules, every upgrade path and lock, counters, and bots that play full games
 ```
