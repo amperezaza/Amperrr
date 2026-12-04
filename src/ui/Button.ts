@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/Sfx';
 import { COLORS, text } from './theme';
+import { wasDrag } from './phone';
 
 export interface ButtonOptions {
   width?: number;
@@ -47,10 +48,11 @@ export class Button extends Phaser.GameObjects.Container {
       ev.stopPropagation();
       this.pressed = true; this.redraw();
     });
-    this.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+    this.on('pointerup', (ptr: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       if (!this.pressed) return;
       this.pressed = false; this.redraw();
+      if (wasDrag(this.scene, ptr)) return; // the finger scrolled the menu
       if (!this.enabled) { sfx.play('error'); return; }
       if (opts.sound !== false) sfx.play('click');
       this.onClick();

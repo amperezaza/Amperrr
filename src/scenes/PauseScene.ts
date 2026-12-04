@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
+import { fitMenu } from '../ui/phone';
 
 export class PauseScene extends Phaser.Scene {
   private mapId = '';
@@ -11,8 +12,10 @@ export class PauseScene extends Phaser.Scene {
   init(data: { mapId: string; difficulty: string; online?: boolean }): void { this.mapId = data.mapId; this.difficulty = data.difficulty; this.online = !!data.online; }
 
   create(): void {
+    fitMenu(this, { center: true, top: 150, bottom: 570 });
     const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.65).setOrigin(0).setInteractive();
+    // Wider than the design so it also covers the sides of a wide phone screen.
+    this.add.rectangle(-400, 0, GAME_WIDTH + 800, GAME_HEIGHT, 0x05070d, 0.65).setOrigin(0).setInteractive();
     panel(this, cx - 170, cy - 190, 340, 380);
     text(this, cx, cy - 150, this.online ? 'Menu' : 'Paused', 38, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
     if (this.online) text(this, cx, cy - 116, 'Online co-op keeps running while this is open.', 14, COLORS.muted).setOrigin(0.5);

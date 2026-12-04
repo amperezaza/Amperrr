@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from './audio/Sfx';
-import { GAME_HEIGHT, GAME_WIDTH } from './config/game';
+import { GAME_HEIGHT } from './config/game';
+import { CANVAS_WIDTH } from './config/screen';
 import { ArmoryScene } from './scenes/ArmoryScene';
 import { BootScene } from './scenes/BootScene';
 import { HQScene } from './scenes/HQScene';
@@ -41,7 +42,7 @@ class SafeGame extends Phaser.Game {
 const game = new SafeGame({
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_WIDTH,
+  width: CANVAS_WIDTH,
   height: GAME_HEIGHT,
   backgroundColor: '#0f1322',
   // Transparent so the 3D battlefield can show through under the map area; the canvas CSS background keeps 2D looking the same.

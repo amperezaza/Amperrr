@@ -40,6 +40,16 @@ Two players on two devices defend one base together. It works two ways:
 
 **Stats & Save Backup** on the main menu shows career totals (wins, kills, bosses, best wave per mode), damage per tower and the enemies you defeat most. Progress lives in the browser; **Export** gives a text code with everything (rank, coins, unlocks, stats, map stars), and **Import** on another device or browser restores it.
 
+## Phone layout (v2.8.0)
+
+The game is designed for a 1280 x 720 screen and scaled to fit, which on a phone held sideways is only about half size. Phones now get their own layout (iPad and computers are unchanged):
+
+- **Full screen:** the canvas is widened to the phone's shape, so there are no black bars at the sides.
+- **Battle panel:** the side panel takes that extra width and is drawn about 1.5x bigger, laid out wide and short: the two upgrade paths sit side by side, the wave, All, speed and pause buttons are wider, keyboard hints are left out, and the smallest text is a size up. The tutorial bubble is bigger too.
+- **Menus:** every menu is zoomed in about 1.3x. The main menu and map select are rearranged to fit one screen; other pages (Armory, Loadout, HQ, Stats, Co-op) scroll with a finger drag, and a drag never presses the button it started on. The Settings and results dialogs zoom only as far as they still fit.
+
+A phone is a touch screen whose short side is at most 500 CSS pixels; it is decided once at start-up. Add `?ui=phone` or `?ui=desktop` to the address to force a layout. Phones with a 16:9 screen (for example iPhone SE or 8) get the bigger menus, but their battle panel keeps the normal layout because the screen has no spare width. Code: `src/config/screen.ts` (detection, canvas width, menu zoom), `src/ui/phone.ts` (menu zoom and drag scrolling), and the `PH` layout constants at the top of `src/scenes/UIScene.ts`.
+
 ## Cloud save with Google sign-in (v2.7.0)
 
 **Cloud Save** on the main menu signs in with a Google account and keeps rank, XP, coins, Gems, unlocked towers, loadout, daily quests, stats and map stars in the cloud, so the same progress shows up on an iPad, a phone and a computer. Settings (volume, Low graphics and so on) stay per device. Signing in is optional: guests play exactly as before, and Firebase is not even downloaded until someone opens Cloud Save. The line under the menu buttons shows the state (Guest, Cloud: saved, syncing, offline).
@@ -462,7 +472,7 @@ Stress test used: Rustport on Nightmare, 85 towers of every type fully upgraded,
 
 ## Version
 
-The main menu shows the version and build date in the bottom-right corner (for example `v2.7.2 • 2026-12-04`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear. Since v2.7.2 the page itself is always fetched fresh when online (only the files it loads come from the offline cache), and the game checks for a new version each time it comes back to the front. If the game ever stays on the IRONLINE loading text for 12 seconds, it shows "Tap here to reload", which drops the offline cache (not your progress) and reloads; a page that fails to load its game file does this once by itself.
+The main menu shows the version and build date in the bottom-right corner (for example `v2.8.0 • 2026-12-04`). It comes from `version` in `package.json`, which is bumped for every release. The game is cached for offline play, so after an update the new version can take one extra reload to appear. Since v2.7.2 the page itself is always fetched fresh when online (only the files it loads come from the offline cache), and the game checks for a new version each time it comes back to the front. If the game ever stays on the IRONLINE loading text for 12 seconds, it shows "Tap here to reload", which drops the offline cache (not your progress) and reloads; a page that fails to load its game file does this once by itself.
 
 ## Develop
 
