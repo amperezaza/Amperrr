@@ -6,6 +6,7 @@ import { buyTower, GEM_PRICES, isUnlocked, meta, rank, rankReady, TOWER_PRICES, 
 import { Button } from '../ui/Button';
 import { categoryTabs } from '../ui/categoryTabs';
 import { COLORS, panel, text } from '../ui/theme';
+import { fitMenu } from '../ui/phone';
 
 /** Spend coins (and Gems) from matches to unlock towers, one category at a time. Each needs a rank first. */
 export class ArmoryScene extends Phaser.Scene {
@@ -14,6 +15,7 @@ export class ArmoryScene extends Phaser.Scene {
   constructor() { super('Armory'); }
 
   create(): void {
+    fitMenu(this);
     this.cameras.main.setBackgroundColor('#0f1322');
     text(this, GAME_WIDTH / 2, 50, 'ARMORY', 50, COLORS.gold, { fontStyle: 'bold', stroke: '#2a1c05', strokeThickness: 6 }).setOrigin(0.5);
     this.page = this.add.container(0, 0);

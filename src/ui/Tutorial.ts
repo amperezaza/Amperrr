@@ -19,6 +19,8 @@ export interface TutorialHost {
   cardsSpot(): Spot;
   /** World pixels to screen (3D or 2D). */
   screen(x: number, y: number): { x: number; y: number };
+  /** Size of the speech bubble (bigger on phones). */
+  scale?: number;
 }
 
 interface Step { say: string; spot: () => Spot | null; done: () => boolean }
@@ -108,13 +110,14 @@ export class Tutorial {
   /** Puts the bubble beside its target: left of the side panel, or above a map tile. */
   private layout(): void {
     const spot = this.steps[this.i].spot();
-    const pad = 14, bw = 358, bh = this.msg.height + 62;
+    const k = this.host.scale ?? 1;
+    const pad = 14, bw = 358, bh = this.msg.height + 62, sw = bw * k, sh = bh * k;
     let x: number, y: number;
-    if (!spot) { x = MAP_WIDTH / 2 - bw / 2; y = 90; }
-    else if (spot.x >= MAP_WIDTH - 4) { x = MAP_WIDTH - bw - 22; y = Phaser.Math.Clamp(spot.y + spot.h / 2 - bh / 2, 10, 720 - bh - 10); }
+    if (!spot) { x = MAP_WIDTH / 2 - sw / 2; y = 90; }
+    else if (spot.x >= MAP_WIDTH - 4) { x = MAP_WIDTH - sw - 22; y = Phaser.Math.Clamp(spot.y + spot.h / 2 - sh / 2, 10, 720 - sh - 10); }
     else {
-      x = Phaser.Math.Clamp(spot.x + spot.w / 2 - bw / 2, 10, MAP_WIDTH - bw - 10);
-      y = spot.y - bh - 18;
+      x = Phaser.Math.Clamp(spot.x + spot.w / 2 - sw / 2, 10, MAP_WIDTH - sw - 10);
+      y = spot.y - sh - 18;
       if (y < 10) y = spot.y + spot.h + 18;
     }
     const b = this.bubbleBg;
@@ -125,7 +128,7 @@ export class Tutorial {
     this.msg.setPosition(pad, pad);
     this.count.setPosition(pad, bh - 28);
     this.skip.setPosition(bw - 46, bh - 22);
-    this.bubble.setPosition(Math.round(x), Math.round(y));
+    this.bubble.setPosition(Math.round(x), Math.round(y)).setScale(k);
   }
 
   update(dt: number): void {

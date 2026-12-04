@@ -6,6 +6,7 @@ import { recordResult, starsFor } from '../core/storage';
 import { meta, recordMatch } from '../core/meta';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
+import { fitMenu } from '../ui/phone';
 
 interface Result { won: boolean; mapId: string; difficulty: DifficultyId; wave: number; total: number; lives: number; startLives: number; earned: number; kills: number; towersLost: number; online?: boolean;
   killsBy?: Record<string, number>; builtBy?: Record<string, number>; damageBy?: Record<string, number> }
@@ -16,6 +17,7 @@ export class GameOverScene extends Phaser.Scene {
   init(data: Result): void { this.r = data; }
 
   create(): void {
+    fitMenu(this, { center: true, top: 72, bottom: 700, fit: true });
     sfx.setMusic('menu');
     const r = this.r, cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
     const endless = !!DIFFICULTIES[r.difficulty].endless;
@@ -24,7 +26,8 @@ export class GameOverScene extends Phaser.Scene {
     if (!r.online) recordResult(r.mapId, r.difficulty, r.won, r.wave, stars);
     const rw = recordMatch({ difficulty: r.difficulty, won: r.won, waves: r.wave, stars, online: !!r.online, kills: r.kills, killsBy: r.killsBy ?? {}, builtBy: r.builtBy ?? {}, damageBy: r.damageBy ?? {} });
 
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.72).setOrigin(0).setInteractive();
+    // Wider than the design so it also covers the sides of a wide phone screen.
+    this.add.rectangle(-400, 0, GAME_WIDTH + 800, GAME_HEIGHT, 0x05070d, 0.72).setOrigin(0).setInteractive();
     panel(this, cx - 260, cy - 280, 520, 616);
     const title = text(this, cx, cy - 175, endless ? `Endless: wave ${r.wave}` : r.won ? 'Mission Complete' : 'Base Overrun', 46, r.won || endless ? COLORS.gold : COLORS.bad, { fontStyle: 'bold' }).setOrigin(0.5);
     title.setScale(0.6);

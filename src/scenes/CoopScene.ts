@@ -9,6 +9,7 @@ import { hostSquad, joinSquad, newNumericCode, type P2PError } from '../net/p2p'
 import { getLobby, type Lobby, type Peer } from '../net/room';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
+import { fitMenu } from '../ui/phone';
 
 interface Squad { code: string; map: string; diff: string; rejoin: boolean }
 
@@ -38,6 +39,7 @@ export class CoopScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitMenu(this);
     this.cameras.main.setBackgroundColor('#0f1322');
     text(this, GAME_WIDTH / 2, 70, 'ONLINE CO-OP', 54, COLORS.gold, { fontStyle: 'bold', stroke: '#2a1c05', strokeThickness: 6 }).setOrigin(0.5);
     text(this, GAME_WIDTH / 2, 120, 'Two players, two devices, one base. Shared lives, separate cash and towers.', 18, COLORS.muted).setOrigin(0.5);

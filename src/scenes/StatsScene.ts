@@ -6,6 +6,7 @@ import { meta, rank } from '../core/meta';
 import { openBackupDialog } from '../ui/backupDialog';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
+import { fitMenu } from '../ui/phone';
 
 const fmt = (n: number): string => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`);
 
@@ -14,6 +15,7 @@ export class StatsScene extends Phaser.Scene {
   constructor() { super('Stats'); }
 
   create(): void {
+    fitMenu(this);
     this.cameras.main.setBackgroundColor('#0f1322');
     const cx = GAME_WIDTH / 2, st = meta.stats;
     text(this, cx, 56, 'STATS & SAVE', 50, COLORS.gold, { fontStyle: 'bold', stroke: '#2a1c05', strokeThickness: 6 }).setOrigin(0.5);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COLS, GAME_HEIGHT, MAP_WIDTH, ROWS, TILE } from '../config/game';
+import { CANVAS_WIDTH } from '../config/screen';
 import type { EnemyDef } from '../config/enemies';
 import type { MapDef } from '../config/maps';
 import { TOWERS, type TowerId } from '../config/towers';
@@ -424,7 +425,7 @@ export class World3D {
   /** Keeps the 3D canvas exactly under the map part of the Phaser canvas. */
   resize(): void {
     const r = this.phaserCanvas.getBoundingClientRect(), hr = this.host.getBoundingClientRect();
-    const w = r.width * (W / 1280), h = r.height;
+    const w = r.width * (W / CANVAS_WIDTH), h = r.height;
     if (w < 2 || h < 2) return;
     Object.assign(this.canvas.style, { left: `${r.left - hr.left}px`, top: `${r.top - hr.top}px`, width: `${w}px`, height: `${h}px` });
     this.renderer.setSize(w, h, false);

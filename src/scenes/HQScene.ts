@@ -5,12 +5,14 @@ import { TOWERS, TOWER_ORDER } from '../config/towers';
 import { EXTRA_SLOT_RANK, meta, questText, rankInfo, rankReward, refreshQuests, TOWER_RANKS, GEM_RANKS } from '../core/meta';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
+import { fitMenu } from '../ui/phone';
 
 /** Headquarters: your rank and what the next ranks give, and today's quests. */
 export class HQScene extends Phaser.Scene {
   constructor() { super('HQ'); }
 
   create(): void {
+    fitMenu(this);
     this.cameras.main.setBackgroundColor('#0f1322');
     const cx = GAME_WIDTH / 2;
     text(this, cx, 56, 'HEADQUARTERS', 50, COLORS.gold, { fontStyle: 'bold', stroke: '#2a1c05', strokeThickness: 6 }).setOrigin(0.5);

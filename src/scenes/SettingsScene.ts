@@ -6,6 +6,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config/game';
 import { saveSettings, settings } from '../core/storage';
 import { Button } from '../ui/Button';
 import { COLORS, panel, text } from '../ui/theme';
+import { fitMenu } from '../ui/phone';
 
 /** Overlay used from both the main menu and the pause menu. */
 export class SettingsScene extends Phaser.Scene {
@@ -14,8 +15,10 @@ export class SettingsScene extends Phaser.Scene {
   init(data: { from: string }): void { this.from = data.from ?? 'Menu'; }
 
   create(): void {
+    fitMenu(this, { center: true, top: 96, bottom: 628, fit: true });
     const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070d, 0.7).setOrigin(0).setInteractive();
+    // Wider than the design so it also covers the sides of a wide phone screen.
+    this.add.rectangle(-400, 0, GAME_WIDTH + 800, GAME_HEIGHT, 0x05070d, 0.7).setOrigin(0).setInteractive();
     panel(this, cx - 230, cy - 260, 460, 520);
     text(this, cx, cy - 220, 'Settings', 34, COLORS.text, { fontStyle: 'bold' }).setOrigin(0.5);
 

@@ -1,12 +1,17 @@
 /** Global layout and balance constants. All tunable numbers live in src/config. */
-export const GAME_WIDTH = 1280;
-export const GAME_HEIGHT = 720;
+import { CANVAS_WIDTH, DESIGN_HEIGHT, DESIGN_WIDTH } from './screen';
+
+/** Design size: every scene is laid out for 1280 x 720 (see screen.ts for phones). */
+export const GAME_WIDTH = DESIGN_WIDTH;
+export const GAME_HEIGHT = DESIGN_HEIGHT;
 export const TILE = 60;
 export const COLS = 16;
 export const ROWS = 12;
 export const MAP_WIDTH = COLS * TILE; // 960
 export const PANEL_X = MAP_WIDTH;
 export const PANEL_WIDTH = GAME_WIDTH - MAP_WIDTH; // 320
+/** Panel width on the actual canvas (wider on wide phones). */
+export const PANEL_CANVAS_WIDTH = CANVAS_WIDTH - MAP_WIDTH;
 
 export const ECONOMY = {
   startGold: 250,
