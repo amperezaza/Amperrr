@@ -64,7 +64,12 @@ window.addEventListener('keydown', unlock, { once: true });
 
 // Offline support: cache the game when served from a real website (not inside a sandboxed frame).
 if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window.self) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* offline mode unavailable */ }); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      // Look for a new version whenever the game comes back to the front (Safari keeps tabs alive for days).
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => undefined); });
+    }).catch(() => { /* offline mode unavailable */ });
+  });
 }
 
 if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;
