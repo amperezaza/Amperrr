@@ -46,7 +46,7 @@ export const COMBAT = {
 /** Wave modifiers on single enemies (see EnemyMod). */
 export const MODS = { armored: 0.25, shield: 0.6, eliteHp: 1.8, eliteArmor: 0.1, eliteReward: 2 };
 
-export const GAME_SPEEDS = [1, 2] as const;
+export const GAME_SPEEDS = [1, 2, 3] as const;
 
 /** Enemy health multiplier for a 1-based wave number. */
 export function waveHpScale(wave: number): number {

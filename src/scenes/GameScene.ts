@@ -605,7 +605,8 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const s = this.session;
     const real = Math.min(delta / 1000, 0.1);
-    const dt = real * s.speed;
+    // At most 0.2s of game time per frame: a slow device at 3x just runs a bit slower instead of piling up sim steps.
+    const dt = Math.min(real * s.speed, 0.2);
     this.tweens.timeScale = s.speed;
     if (s.isGuest) this.guestTick(real);
     else {
