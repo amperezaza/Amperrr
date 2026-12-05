@@ -66,17 +66,32 @@ export function perkRefund(perks: unknown): number {
   return n;
 }
 
-/** Coins for a finished match: per wave survived, a win bonus and stars. Easy pays very little; each harder mode pays much more, so harder modes are the best grind. */
+/** Coins for a finished match: per wave survived, a win bonus and stars (Endless pays by ENDLESS_REWARD instead). Easy pays very little; each harder mode pays much more, so harder modes are the best grind. */
 export const COIN_RULES = {
-  perWave: { recruit: 1, regular: 4, veteran: 8, hardcore: 13, endless: 9, nightmare: 18 } as Record<DifficultyId, number>,
+  perWave: { recruit: 1, regular: 4, veteran: 8, hardcore: 13, endless: 0, nightmare: 18 } as Record<DifficultyId, number>,
   win: { recruit: 8, regular: 80, veteran: 210, hardcore: 385, endless: 0, nightmare: 560 } as Record<DifficultyId, number>,
   perStar: 10,
   /** Online co-op pays a little more for playing together. */
   coopMul: 1.2,
 };
 
+/**
+ * Endless has no win, so its pay grows with the wave reached instead: wave i is worth
+ * `base + curve * min(i, cap)^2`. Dying early pays very little; the pay per wave keeps rising
+ * until the cap, so one long run always earns more per minute than several short ones
+ * (tests/meta.test.ts checks this). Wave 30 pays about a Hard win; past it the curve takes off.
+ */
+export const ENDLESS_REWARD = { coinBase: 1, coinCurve: 0.05, xpBase: 2, xpCurve: 0.06, capWave: 50 };
+function endlessSum(waves: number, base: number, curve: number): number {
+  let n = 0;
+  for (let i = 1; i <= waves; i++) n += base + curve * Math.min(i, ENDLESS_REWARD.capWave) ** 2;
+  return n;
+}
+
 export function coinsFor(diff: DifficultyId, waves: number, won: boolean, stars: number, online: boolean): number {
-  const base = waves * COIN_RULES.perWave[diff] + (won ? COIN_RULES.win[diff] + stars * COIN_RULES.perStar : 0);
+  const base = DIFFICULTIES[diff].endless
+    ? endlessSum(waves, ENDLESS_REWARD.coinBase, ENDLESS_REWARD.coinCurve)
+    : waves * COIN_RULES.perWave[diff] + (won ? COIN_RULES.win[diff] + stars * COIN_RULES.perStar : 0);
   return Math.round(base * (online ? COIN_RULES.coopMul : 1));
 }
 
@@ -105,6 +120,7 @@ export const rankReward = (r: number): number => 40 + 10 * r;
 export const XP_MUL: Record<DifficultyId, number> = { recruit: 0.4, regular: 1, veteran: 1.8, hardcore: 2.6, endless: 2, nightmare: 3.4 };
 
 export function xpFor(diff: DifficultyId, waves: number, won: boolean, online: boolean): number {
+  if (DIFFICULTIES[diff].endless) return Math.round(endlessSum(waves, ENDLESS_REWARD.xpBase, ENDLESS_REWARD.xpCurve) * (online ? 1.2 : 1));
   const mul = XP_MUL[diff];
   return Math.round((waves * 9 + (won ? 70 : 0)) * mul * (online ? 1.2 : 1));
 }
