@@ -8,7 +8,7 @@ A military tower defense game for the browser, built with Phaser 3, TypeScript a
 - Select a tower to see its stats and its two upgrade paths. Click a path card (or press Q for path A, E for path B) to buy the next tier. On touch screens, tap the card once to arm it and again to buy.
 - T changes targeting, Delete sells. Towers sold before the next wave starts are refunded in full.
 - Start each wave with Space. Calling the next wave while enemies are still on the field earns bonus cash.
-- F changes game speed (1x or 2x; 2x is the fastest). Esc or P pauses.
+- F changes game speed (1x, 2x, 3x). Esc or P pauses.
 - **Tutorial:** a brand-new player's first match is guided step by step (pick the Rifle, build on the glowing tile, start the wave, select the tower, buy an upgrade). Skip ends it; **Tutorial** on the main menu replays it on Dustline Outpost (Recruit).
 - Modes: **Easy** is 20 waves and towers can't be destroyed; **Medium** is 25 waves; **Hard** (rank 5) is 30 waves with elite squads, harder hits and 10 lives; **Hardcore** (rank 10) is 30 waves with elite squads, 8 lives, 20% more enemy health, harder hits and less cash.
 - **Endless** (rank 8): Hard rules, but after wave 30 the late-game waves come round again with health still climbing and more elite, shielded, armored and hidden squads. Your best wave is saved; stars for reaching waves 30, 40 and 50.
@@ -39,6 +39,10 @@ Two players on two devices defend one base together. It works two ways:
 ## Stats and save backup
 
 **Stats & Save Backup** on the main menu shows career totals (wins, kills, bosses, best wave per mode), damage per tower and the enemies you defeat most. Progress lives in the browser; **Export** gives a text code with everything (rank, coins, unlocks, stats, map stars), and **Import** on another device or browser restores it.
+
+## 3x speed is back (v2.8.1)
+
+The speed button cycles 1x, 2x, 3x again (F on a keyboard). In co-op either player can pick it. To keep 3x smooth on slower phones and iPads, a frame never advances the battle more than 0.2 seconds: if the device can't keep up, 3x simply runs a little slower rather than stuttering.
 
 ## Phone layout (v2.8.0)
 
