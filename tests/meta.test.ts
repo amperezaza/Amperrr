@@ -3,6 +3,8 @@ import { MAPS } from '../src/config/maps';
 import { ECONOMY, TOWER_COMBAT } from '../src/config/game';
 import { addCoins, buyTower, perkRefund, rankReady, TOWER_RANKS, coinsFor, EXTRA_SLOT_RANK, isUnlocked, loadout, LOADOUT_SLOTS, loadoutSlots, MAX_RANK, meta, modeOpen, openDifficulty, questsFor, questText, rankInfo, rankReward, recordMatch, refreshQuests, STARTER_TOWERS, toggleLoadout, TOWER_PRICES, VETERAN_RANK, xpFor, xpToNext, exportSave, importSave, GEM_PRICES, GEM_RANKS, type MatchReport } from '../src/core/meta';
 import { World } from '../src/sim/World';
+import { endlessWave, modeWaves } from '../src/config/waves';
+import { WaveScheduler } from '../src/sim/waves';
 import { TOWERS } from '../src/config/towers';
 
 describe('coin shop', () => {
@@ -11,6 +13,39 @@ describe('coin shop', () => {
     expect(coinsFor('veteran', 10, false, 0, false)).toBeGreaterThan(coinsFor('regular', 10, false, 0, false));
     expect(coinsFor('regular', 12, false, 0, false)).toBeLessThan(coinsFor('regular', 20, true, 1, false));
     expect(coinsFor('regular', 20, true, 3, true)).toBeGreaterThan(coinsFor('regular', 20, true, 3, false));
+  });
+  it('Endless pays little for an early death and much more for a late one', () => {
+    const c = (w: number) => coinsFor('endless', w, false, 0, false), x = (w: number) => xpFor('endless', w, false, false);
+    expect(c(10)).toBeLessThan(coinsFor('veteran', 10, false, 0, false) / 2);
+    expect(c(10)).toBeLessThan(40);
+    // Wave 30 is about a Hard win; wave 50 is several times that.
+    expect(c(30)).toBeGreaterThan(coinsFor('veteran', 30, true, 0, false) * 0.9);
+    expect(c(30)).toBeLessThan(coinsFor('veteran', 30, true, 3, false) * 1.15);
+    expect(x(30)).toBeGreaterThan(xpFor('veteran', 30, true, false) * 0.9);
+    expect(c(50)).toBeGreaterThan(c(30) * 4);
+    for (let w = 2; w <= 80; w++) {
+      expect(c(w) - c(w - 1)).toBeGreaterThanOrEqual(c(w - 1) - c(w - 2) - 1);
+      expect(x(w)).toBeGreaterThan(x(w - 1));
+    }
+    expect(coinsFor('endless', 30, false, 0, true)).toBeGreaterThan(c(30));
+  });
+  it('Endless cannot be farmed with short runs: one long run always pays more per minute', () => {
+    const waves = [...modeWaves('endless', 30)];
+    for (let n = 31; n <= 70; n++) waves.push(endlessWave(n));
+    const w = new World(MAPS[0], { difficulty: 'endless', waves });
+    // Two paces: waiting out every wave timer, or rushing (next wave 15s after the last spawn,
+    // about what auto-skip allows). Short runs also pay a 20s restart (menu, map, loadout).
+    const timer = (i: number) => w.waveTimerFor(i);
+    const rush = (i: number) => { const sp = WaveScheduler.expand(w.waves.waves[i - 1]); return (sp.length ? sp[sp.length - 1].t : 0) + 15; };
+    const time = (n: number, f: (i: number) => number) => { let t = 0; for (let i = 1; i <= n; i++) t += f(i); return t; };
+    const pays = [(n: number) => coinsFor('endless', n, false, 0, false), (n: number) => xpFor('endless', n, false, false)];
+    for (const pay of pays) {
+      for (const pace of [timer, rush]) {
+        let bestShort = 0;
+        for (let s = 1; s <= 20; s++) bestShort = Math.max(bestShort, pay(s) / (time(s, pace) + 20));
+        for (let long = 30; long <= 70; long++) expect(pay(long) / time(long, pace)).toBeGreaterThan(bestShort * 1.5);
+      }
+    }
   });
   it('starts with a starter set that covers air, stealth and armor, and sells the rest', () => {
     for (const id of STARTER_TOWERS) expect(isUnlocked(id)).toBe(true);

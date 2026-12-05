@@ -40,6 +40,22 @@ Two players on two devices defend one base together. It works two ways:
 
 **Stats & Save Backup** on the main menu shows career totals (wins, kills, bosses, best wave per mode), damage per tower and the enemies you defeat most. Progress lives in the browser; **Export** gives a text code with everything (rank, coins, unlocks, stats, map stars), and **Import** on another device or browser restores it.
 
+## Endless rewards grow with the wave you reach (v2.8.2)
+
+Endless used to pay a flat 9 coins and 18 XP per wave, so dying early paid the most per minute. Now each wave is worth more than the one before it: wave *i* pays 1 + 0.05 x i² coins and 2 + 0.06 x i² XP (the growth stops at wave 50, after that every wave pays the same as wave 50). Online co-op still adds 20%.
+
+| Wave reached | Coins (old) | XP (old) |
+|---|---|---|
+| 5 | 8 (45) | 13 (90) |
+| 10 | 29 (90) | 43 (180) |
+| 20 | 164 (180) | 212 (360) |
+| 30 | 503 (270) | 627 (540) |
+| 40 | 1,147 (360) | 1,408 (720) |
+| 50 | 2,196 (450) | 2,676 (900) |
+| 60 | 3,456 (540) | 4,196 (1,080) |
+
+Reaching wave 30 pays about the same as a full Hard win (480 coins, 612 XP). With the wave timers, coins per minute climb from about 3 when dying at wave 10 to about 13.5 at wave 30 and 29 at wave 50 (a Nightmare win is still the best grind and the only source of Gems). `tests/meta.test.ts` checks that at the same pace, a run to wave 30 or more always pays at least 1.5x more per minute than any run that ends by wave 20, counting a 20s restart for each short run.
+
 ## 3x speed is back (v2.8.1)
 
 The speed button cycles 1x, 2x, 3x again (F on a keyboard). In co-op either player can pick it. To keep 3x smooth on slower phones and iPads, a frame never advances the battle more than 0.2 seconds: if the device can't keep up, 3x simply runs a little slower rather than stuttering.
@@ -339,7 +355,7 @@ Easy is for learning, not grinding. Each harder mode pays much more:
 | Medium | 4 | 80 | x1 | - |
 | Hard | 8 | 210 | x1.8 | - |
 | Hardcore | 13 | 385 | x2.6 | - |
-| Endless | 9 | (no win) | x2 | - |
+| Endless | grows with the wave (see v2.8.2) | (no win) | (see v2.8.2) | - |
 | Nightmare | 18 | 560 | x3.4 | yes |
 
 A full Easy win (about 60 coins) now pays less than losing Medium at wave 10.
